@@ -18,7 +18,8 @@ The program initializes GLFW and returns either an error message or a success me
 In PowerShell, inside the project folder:
 
 ```powershell
-g++ -std=c++20 -Wall -Wextra -Wpedantic main.cpp -o voxel.exe
+g++ -std=c++20 -Wall -Wextra -Wpedantic -DGLFW_DLL -DGLFW_INCLUDE_NONE -c main.cpp -o main.o
+g++ main.o -o voxel.exe -lglfw3
 .\voxel.exe
 ``` 
 
