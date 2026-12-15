@@ -1,26 +1,36 @@
 # VOXEL LAB 
 
-Projeto para estudos em C++, Computação Gráfica, e Game Engines com propósito de desenvolver um jogo Voxel com geração procedural de terreno.
+A study project focused on learning C++, Computer Graphics, and game engines, centered on a game featuring procedural world generation with voxels!
 
-## ESTADO ATUAL DO PROJETO
+## PROJECT STATUS
 
-O programa mostra "Meu primeiro voxel!" no terminal e termina com código de saída zero.
+The program displays "Meu primeiro voxel!" in the terminal and terminates with an exit code of zero.
 
-## AMBIENTE UTILIZADO
+## ENVIRONMENT
 
 - Windows
-- GCC 16.2.0 instalado pelo MSYS2 UCRT64 e acessível no PATH
-- Compilação em C++20
+- GCC 16.2.0 installed by MSYS2 UCRT64 and accessible at PATH
+- Compilation in C++20
 
-## COMPILAR E EXECUTAR 
+## COMPILE AND RUN 
 
-No PowerShell, dentro da pasta do projeto:
+In PowerShell, inside the project folder:
 
 ```powershell
 g++ -std=c++20 -Wall -Wextra -Wpedantic main.cpp -o voxel.exe
 .\voxel.exe
 ``` 
 
- ## APRENDIZADO ATÉ AQUI
+## TECHNICAL DIRECTION
 
- Aprendi a diferença entre código-fonte e executável, a compilar pelo terminal e a testar uma alteração. Também experimentei um erro de sintaxe e sua correção.
+The project will be developed in C++20, featuring a custom renderer that initially uses OpenGL 3.3 Core. We will use GLFW for window management and input, and GLAD 2 to load OpenGL functions.
+
+Our goal is to achieve lower resource consumption in scenarios comparable to Minecraft Java running with optimization mods. This objective will be evaluated through formal measurements; no performance comparisons exist yet.
+
+## SETTING UP GLFW ON WINDOWS
+
+Install via the MSYS2 UCRT64 terminal using the mingw-w64-ucrt-x86_64-glfw package. The library must correspond to the compiler's UCRT64 environment.
+
+## LEARNING SO FAR
+
+I learned the difference between source code and an executable, how to compile via the terminal, and how to test a change. I also encountered a syntax error and learned how to fix it.
