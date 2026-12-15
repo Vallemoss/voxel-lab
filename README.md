@@ -4,13 +4,14 @@ A study project focused on learning C++, Computer Graphics, and game engines, ce
 
 ## PROJECT STATUS
 
-The program displays "Meu primeiro voxel!" in the terminal and terminates with an exit code of zero.
+The program initializes GLFW and returns either an error message or a success message along with the GLFW version; it returns 1 for an error and 0 for success.
 
 ## ENVIRONMENT
 
 - Windows
 - GCC 16.2.0 installed by MSYS2 UCRT64 and accessible at PATH
 - Compilation in C++20
+- GLFW version: 3.5.1 Win32 WGL Null EGL OSMesa MinGW-w64 DLL
 
 ## COMPILE AND RUN 
 
