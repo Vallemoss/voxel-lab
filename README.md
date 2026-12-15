@@ -16,12 +16,10 @@ O programa mostra "Meu primeiro voxel!" no terminal e termina com código de sa�
 
 No PowerShell, dentro da pasta do projeto:
 
-'''
-
- g++ -std=c++20 -Wall -Wextra -Wpedantic main.cpp -o voxel.exe    *COMPILAR*
- .\voxel.exe    *EXECUTAR*
-
- '''  
+```powershell
+g++ -std=c++20 -Wall -Wextra -Wpedantic main.cpp -o voxel.exe
+.\voxel.exe
+``` 
 
  ## APRENDIZADO ATÉ AQUI
 
