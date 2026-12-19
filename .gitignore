@@ -7,3 +7,6 @@ build/
 
 # Machine-specific IntelliSense configuration.
 .vscode/c_cpp_properties.json
+
+# Personal checkpoint guides are stored outside this repository.
+/docs/

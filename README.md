@@ -1,14 +1,28 @@
 # VOXEL LAB
 
-A learning project in C++ and computer graphics, with the long-term goal of building an original voxel exploration and construction game with procedural terrain.
+A study project focused on learning C++, Computer Graphics, and Game Engines, centered on a game featuring procedural world generation with voxels!
 
 ## PROJECT STATUS
 
-Checkpoint 3.6 draws a centered orange square over a dark blue background. Four shared vertices and six indices form two triangles, using vertex and fragment shaders, a VAO, a VBO and an EBO. A centered square viewport preserves equal pixel dimensions when the framebuffer is resized.
+Implemented an indexed square displaying an original 64 × 64 grass-side texture. Four vertices contain positions and UVs, and six indices form two triangles. stb_image decodes the PNG, which I upload to OpenGL and sample in a fragment shader. A centered square viewport preserves pixel proportions during resizing.
 
-**Checkpoint 3.6 validated.** The developer reports that all indexed-square acceptance tests passed. The earlier shader diagnostics and null-source guard remain regression checks. The first 64 × 64 texture is the next milestone; its artwork is awaiting visual approval.
+Validated texture orientation, filtering, repeated UVs, resizing, failure diagnostics and normal shutdown. My next rendering milestone is a textured cube with depth testing. The current main.cpp still draws the textured square.
 
-Startup messages report the GLFW and OpenGL context versions. Normal window closure returns exit code 0. Initialization, missing shader source, shader compilation and program linking failures produce English diagnostics and return exit code 1.
+Startup messages report GLFW, the OpenGL context and the loaded image path and dimensions. Normal closure returns 0. The existing initialization, shader and texture-input guards report failures in English and return 1.
+
+## LICENSE AND AUTHORSHIP
+
+Copyright (c) 2026 Vallemoss.
+
+The original project material is available under the custom [Voxel Lab Local Use and Contribution License 1.1](LICENSE). This is source-available software with restricted redistribution.
+
+- You may study, compile, run and locally modify the covered material for your own use, and keep private copies.
+- You may create GitHub forks, publish your source changes within those forks and submit pull requests to this repository.
+- Other redistribution or republication of covered source, binaries, assets or documentation requires prior written permission, even when credit is provided.
+- Preserve copyright, license and authorship notices. Identify your own changes without claiming authorship of the original project or presenting your fork as an official release.
+- Third-party components retain their own licenses. I list their notices in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The full LICENSE defines the permissions and restrictions. My canonical repository is [Vallemoss/voxel-lab](https://github.com/Vallemoss/voxel-lab).
 
 ## TECHNICAL DIRECTION
 
@@ -17,9 +31,9 @@ Startup messages report the GLFW and OpenGL context versions. Normal window clos
 - Use GLFW for windows, context creation and input.
 - Use GLAD 2 to load OpenGL functions.
 - Keep world data independent of rendering details.
-- Learn through small, working milestones with explicit tests and Git history.
+- Develop through small, working milestones with explicit tests and Git history.
 
-Our long-term performance goal is lower resource consumption in scenarios comparable to Minecraft Java Edition with optimization mods. Performance comparisons have not been made yet. Future measurements will document hardware, settings, scene complexity and simulation differences.
+The long-term performance goal of this project is lower resource consumption in scenarios comparable to Minecraft Java Edition with optimization mods. I have not made that comparison yet. I will document hardware, settings, scene complexity and simulation differences when measuring it.
 
 ## VISUAL COMMITMENTS
 
@@ -31,11 +45,11 @@ Our long-term performance goal is lower resource consumption in scenarios compar
 | Animation | Expressive poses, weight shifts, anticipation, follow-through and smooth transitions. |
 | Lighting | A rich, shader-enhanced voxel landscape, developed through separate lighting, shadow, atmosphere and water milestones. |
 
-Actions & Stuff and Fresh Animations are movement references. 3D Skin Layers is a reference for skin volume. The project will develop original models, textures, rigs and animations.
+Actions & Stuff and Fresh Animations are movement references, and 3D Skin Layers a reference for skin volume. Original models, textures, rigs and animations will be developed.
 
 ## ROAD MAP
 
-Checked items have been implemented and tested. Unchecked items describe planned work. The order may change as the project develops.
+Features will be checked off after implementing and testing them. Unchecked items are planned work, and I may adjust their order as the project develops.
 
 ### Foundation and first frame
 
@@ -52,7 +66,7 @@ Checked items have been implemented and tested. Unchecked items describe planned
 - [x] Write vertex and fragment shaders and draw the first triangle.
 - [x] Draw an indexed square using two triangles.
 - [x] Adjust the rendering viewport when the framebuffer is resized.
-- [ ] Display the first 64 × 64 pixel-art texture.
+- [x] Display the first 64 × 64 pixel-art texture.
 - [ ] Draw a cube with independent materials on its faces.
 - [ ] Add a controllable 3D camera.
 - [ ] Automate the build with CMake.
@@ -98,13 +112,12 @@ Checked items have been implemented and tested. Unchecked items describe planned
 
 ## ENVIRONMENT
 
-The current development environment uses the following tools.
-
-- Windows.
+- Windows 11.
 - GCC 16.2.0 from MSYS2 UCRT64, available on PATH.
 - C++20 for project code and C11 for the generated GLAD source.
 - GLFW 3.5.1.
 - GLAD 2.0.8, generated for OpenGL 3.3 Core with no extensions.
+- stb_image v2.34, pinned to commit 1da9ade1e66195252114f5da497f244704a6c58d and compiled with PNG support only.
 
 The OpenGL context version reported at runtime may be newer than 3.3.
 
@@ -130,7 +143,7 @@ external/glad/
   src/gl.c
 ```
 
-The files were produced with the [GLAD 2 generator](https://gen.glad.sh/) using these settings.
+These files were generated with the [GLAD 2 generator](https://gen.glad.sh/) using these settings.
 
 - Generator set to C/C++.
 - API set to gl 3.3 with the Core profile.
@@ -141,7 +154,7 @@ GLFW supplies the function-address lookup used by GLAD. Preserve the notices inc
 
 ## COMPILE AND RUN
 
-Open PowerShell in the project root. Run the commands one at a time, checking that each build step succeeds before continuing.
+Run these commands from PowerShell in the project root, checking that each step succeeds before continuing.
 
 Compile the GLAD dependency as C.
 
@@ -149,16 +162,22 @@ Compile the GLAD dependency as C.
 gcc -std=c11 -Iexternal/glad/include -c external/glad/src/gl.c -o gl.o
 ```
 
+Compile the PNG decoder as C++. This implementation is compiled exactly once.
+
+```powershell
+g++ -std=c++20 -Wall -Wextra -Wpedantic -Iexternal/stb -c external/stb/stb_image.cpp -o stb_image.o
+```
+
 Compile the application as C++.
 
 ```powershell
-g++ -std=c++20 -Wall -Wextra -Wpedantic -DGLFW_DLL -DGLFW_INCLUDE_NONE -Iexternal/glad/include -c main.cpp -o main.o
+g++ -std=c++20 -Wall -Wextra -Wpedantic -DGLFW_DLL -DGLFW_INCLUDE_NONE -Iexternal/glad/include -Iexternal/stb -c main.cpp -o main.o
 ```
 
-Link both object files with GLFW.
+Link all three object files with GLFW.
 
 ```powershell
-g++ main.o gl.o -o voxel.exe -lglfw3
+g++ main.o gl.o stb_image.o -o voxel.exe -lglfw3
 ```
 
 Run the program.
@@ -167,50 +186,50 @@ Run the program.
 .\voxel.exe
 ```
 
-If only `main.cpp` changed, reuse `gl.o` and repeat the application compilation, linking and execution commands. Recompile GLAD when its inputs or compilation settings change.
+If only `main.cpp` changed, reuse `gl.o` and `stb_image.o` and repeat application compilation, linking and execution. Rebuild a dependency object when its source, headers or build settings change. When only a PNG changes, restart the application; the image is loaded at startup. Run from the project root so relative asset paths resolve correctly.
 
 The GLFW DLL and the compiler runtime libraries must be available at execution time. The PATH entry described above supplies them for the current development setup.
 
 ## CURRENT MILESTONE CHECKS
 
-Close the running application before rebuilding. Restore all deliberate test changes before committing the working milestone.
+Close the application before rebuilding and restore deliberate test changes before committing.
 
 | Test | Expected result |
 | --- | --- |
-| Rebuild main.o, link with gl.o and GLFW, and launch without moving the mouse. | A complete orange square appears in the center of the dark blue background. |
-| Make the window wide, then tall. | The visible square keeps equal width and height and stays centered, within pixel rounding. |
-| Temporarily change the indexed draw count from 6 to 3, rebuild and run. | Only the first triangle remains. Restore 6. |
-| Temporarily change the second index triple from 2, 3, 0 to 2, 2, 0. | The second triangle has zero area and only the first remains. Restore 2, 3, 0. |
-| Change only the fragment output to opaque green. | Both triangles become green; the background stays blue. Restore orange. |
-| Minimize, restore, then close with X. | The image returns and the process exits with code 0. |
+| Build and launch without moving the mouse. | Both triangles display grass_side.png over blue; grass is at the top and the log reports 64x64. |
+| Resize wide and tall, then minimize and restore. | The image stays centered, retains square proportions and redraws correctly. |
+| Load grass_top.png, then dirt.png instead. | Each image covers the square with correct orientation; restore grass_side.png. |
+| Temporarily set the right vertices' u coordinates to 2.0. | The image repeats twice horizontally; restore 1.0. |
+| Temporarily change the magnification filter from GL_NEAREST to GL_LINEAR. | Enlarged texels become softer; restore GL_NEAREST. |
+| Temporarily draw only three indices. | Only the first textured triangle remains; restore six. |
+| Temporarily use a missing PNG path. | An English load diagnostic identifies the path and the process returns 1. |
+| Temporarily load art/textures/blocks/tiling-review.png. | The 576x192 image is rejected by the 64x64 size guard; the process returns 1. |
+| Temporarily look up missingSampler instead of blockTexture. | The sampler guard reports the failure and the process returns 1. |
+| Restore all test changes, rebuild and close normally. | The complete textured square appears and the process returns 0. |
 
-Immediately after each run ends, inspect the process exit code.
-
-```powershell
-$LASTEXITCODE
-```
-
-The developer reports completing these checks for checkpoint 3.6. Keep the shader compilation failure and null-source guard tests from checkpoint 3.5 as regression checks: invalid GLSL and a null shader source must each produce a diagnostic and return 1.
+Inspect `$LASTEXITCODE` immediately after the process ends. These checks were completed for the textured square and retain the earlier shader-compilation and null-source guards as regression checks.
 
 ### Debugging notes
 
-Array elements require commas between them, even across line breaks. A missing comma before a negative number can be parsed as subtraction instead of causing a syntax error. The position array must contain twelve float components for four three-component vertices. Successful compilation alone does not prove that vertex data is correct.
+`glTexImage2D` and texture parameter calls operate on the bound texture. Inside loadBlockTexture, bind the generated texture name before uploading pixels. Binding zero at that point leaves the returned texture without its intended image. A successful PNG decode and a printed Loaded texture message alone do not prove a successful GPU upload.
 
-Each shader source must point to valid GLSL text. The fragment source is supplied explicitly and compileShader checks for a null source before calling the driver.
+A vertex now contains five floats: x, y, z, u and v. Both attributes use that stride. Array elements still require commas, including before negative numbers on the next line.
 
-The VAO, VBO, EBO and linked program must be released before destroying the OpenGL context. The square-check.o and square-check.exe files were temporary diagnostic build outputs, not project dependencies.
+The VAO, VBO, EBO, texture and program are released before destroying the context. CPU image pixels are released separately after upload.
 
-## NEXT CHECKPOINT: FIRST 64 × 64 TEXTURE
+## TEXTURE ASSETS AND DECODER
 
-1. Review and approve an original grass-and-dirt art concept before producing final texture files.
-2. Prepare separate 64 × 64 PNGs for the top, side and dirt bottom; reuse the side texture on four faces.
-3. Add UV coordinates to the existing indexed square, load one PNG and sample it in the fragment shader.
-4. Verify dimensions, orientation, crisp nearest sampling, missing-file diagnostics and resource cleanup.
-5. Reuse the textures on a cube in the following checkpoint.
+The approved grass-and-dirt material uses three original 64 × 64 PNG tiles: grass_top.png, grass_side.png and dirt.png under assets/textures/blocks/. Editable XCFs and review images are under art/textures/blocks/. The concept was created with ImageGen and the final tiles were produced in GIMP. I currently load the side tile on the square; I will reuse it on four faces of the cube.
 
-Texture arrays are a planned GPU storage option for shared, uniformly sized block tiles. Start with one ordinary 2D texture to learn the upload and sampling steps. No atlas or texture-array performance comparison has been performed yet.
+The decoder header, license and pinned source record are under external/stb/. Its integration source enables STB_IMAGE_IMPLEMENTATION in exactly one translation unit and STBI_ONLY_PNG for this build. Preserve the upstream notices.
 
-## LEARNING SO FAR
+## NEXT RENDERING MILESTONE
+
+Replace the square with a cube using 24 face-specific vertices and 36 indices, enable depth testing and assign separate top, side and bottom textures. I will first use a fixed orthographic view, then introduce camera transforms and perspective.
+
+Evaluate texture arrays for uniform block tiles when I have a representative world mesh. I have not benchmarked an atlas against texture arrays yet.
+
+## WHAT I'VE LEARNED
 
 - The difference between source code, object files and executables.
 - How to compile C and C++ source files and link the results.
@@ -227,5 +246,10 @@ Texture arrays are a planned GPU storage option for shared, uniformly sized bloc
 - How an EBO shares four vertices through six indices to assemble a square.
 - How a centered square viewport preserves pixel proportions.
 - Why a missing array comma can compile successfully while corrupting geometry.
+- How UV attributes map an image onto indexed geometry.
+- How to decode a PNG, upload RGBA pixels, bind a texture unit and set its sampler.
+- How nearest filtering, repeating UVs and image row orientation affect the result.
+- How CPU image memory and GPU texture resources have separate lifetimes.
+- How project licensing differs from third-party licensing and public repository visibility.
 - How to test changes, investigate errors and record progress with Git.
 

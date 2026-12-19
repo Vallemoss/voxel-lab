@@ -1,0 +1,85 @@
+Voxel Lab Local Use and Contribution License 1.1
+Copyright (c) 2026 Vallemoss
+https://github.com/Vallemoss/voxel-lab
+
+All rights reserved except for the permissions expressly granted below.
+This is a custom source-available license, not an OSI-approved open-source license.
+
+1. Scope
+
+"Covered Material" means the original project source code, documentation and
+assets made available under this license, including contributions accepted under
+section 6, to the extent the relevant rights can be licensed by their holders.
+Vallemoss retains the rights in Vallemoss's original work. Contributors retain
+the rights in their contributions. Third-party components, generated dependency
+files and material carrying a different license are excluded and remain governed
+by their respective licenses. See THIRD_PARTY_NOTICES.md. This license does not
+claim ownership of third-party work, ideas or independently created material.
+
+2. Private use and local modification
+
+You may access, download and keep private copies of the Covered Material, study
+it, compile and run it for your own use, and make local modifications for your
+own use. You may keep private backups. These permissions do not transfer ownership.
+
+3. GitHub forks and pull requests
+
+You may create and maintain forks of the canonical repository on GitHub, modify
+the Covered Material in those forks, push your source changes to those forks,
+and publish those changes within GitHub's fork functionality. You may submit
+pull requests containing your changes to the canonical Voxel Lab repository.
+
+Keep the original notices and this license, clearly identify your repository as
+a fork, and distinguish your changes from the original project. These permissions
+do not authorize an independent mirror, a release of compiled binaries, a store
+listing or other redistribution outside the permitted GitHub fork and contribution
+workflow. Such uses require the permission described in section 4.
+
+4. Other redistribution requires written permission
+
+Except as expressly allowed by this license, by a separate written agreement,
+or by applicable law, obtain prior written permission from the relevant rights
+holder before distributing, publishing, uploading, selling, sublicensing or
+otherwise making Covered Material available to third parties, in whole or in
+protected part. This includes original and modified source code, compiled binaries,
+assets and documentation, and republication through other repositories, websites,
+stores or bundles. Giving attribution alone does not authorize those uses.
+
+5. Attribution and truthful origin
+
+Preserve copyright, authorship, license and third-party notices. Do not claim
+that you created the original project or original Covered Material. Do not
+represent a fork or modified version as an official release, or suggest approval
+or endorsement by Vallemoss without permission. You may identify yourself as
+the author of your own changes. No trademark or endorsement right is granted.
+
+6. Contributions
+
+By intentionally submitting a contribution through a pull request to the canonical
+repository, you offer that contribution under this same license unless a separate
+written agreement expressly provides otherwise. You also permit the project
+maintainer to integrate, use, modify and distribute your contribution as part of
+official Voxel Lab releases under this license. You must have the rights needed
+to grant those permissions. Preserve and identify any applicable third-party terms.
+
+Submitting a contribution does not transfer its copyright to Vallemoss and does
+not require the maintainer to accept or merge it. This clause does not grant a
+general right to relicense another contributor's work under different terms.
+
+7. Platform permissions and legal exceptions
+
+Nothing here limits rights granted to GitHub or its users by the GitHub Terms
+of Service applicable to this public repository, or rights that cannot lawfully
+be restricted. The independent licenses of third-party material remain effective.
+This document does not retroactively revoke an earlier valid license grant.
+
+8. Disclaimer
+
+TO THE EXTENT PERMITTED BY APPLICABLE LAW, THE COVERED MATERIAL IS PROVIDED
+"AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+TO THE EXTENT PERMITTED BY APPLICABLE LAW, THE LICENSORS ARE NOT LIABLE FOR DAMAGES
+ARISING FROM USE OF THE COVERED MATERIAL. MANDATORY LEGAL RIGHTS ARE UNAFFECTED.
+
+For additional permissions for Vallemoss's work or official project releases,
+contact Vallemoss through the canonical repository.

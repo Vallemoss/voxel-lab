@@ -1,7 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
 // Use the standard streams for startup diagnostics and GLFW for window management.
 #include <iostream>
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
+#include "stb_image.h"
 
 GLuint compileShader (GLenum shaderType, const char* source) {
     // Reject a missing source before passing its pointer to the driver.
@@ -75,6 +80,56 @@ GLuint createShaderProgram(const char* vertexSource, const char* fragmentSource)
     return program;
 }
 
+GLuint loadBlockTexture(const char* path) {
+    int width = 0;
+    int height = 0;
+    int sourceChannels = 0;
+
+    // Match the file's top-first rows to our bottom-left UV convention.
+    stbi_set_flip_vertically_on_load(true);
+    unsigned char* pixels = stbi_load(path, &width, &height, &sourceChannels, STBI_rgb_alpha);
+    if (pixels == nullptr) {
+        const char* reason = stbi_failure_reason();
+        std::cerr << "Failed to load texture: " << path << '\n';
+        if (reason != nullptr) {
+            std::cerr << reason << '\n';
+        }
+        return 0;
+    }
+
+    //Enforce this lesson's block-tile contract before creating a GPU object.
+    if (width != 64 || height != 64) {
+        std::cerr << "Expected a 64x64 texture: " << path << " (got " << width << "x" << height << ")" << '\n';
+        stbi_image_free(pixels);
+        return 0;
+    }
+
+    GLuint texture = 0;
+    glGenTextures(1, &texture);
+    if (texture == 0) {
+        std::cerr << "Failed to create texture object" << '\n';
+        stbi_image_free(pixels);
+        return 0;
+    }
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    //  The four channel conversion makes each row 64 * 4 bytes, aligned to four.
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+
+    // A non-mipmap minification filter makes the base image sufficient.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+
+    // OpenGL copied the pixels; release the decoder's separete CPU allocation.
+    stbi_image_free(pixels);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    std::cout << "Loaded texture: " << path << " (" << width << "x" << height << ")" << '\n';
+    return texture;
+}
+
 int main() {
     
     // Check initialization before asking GLFW to create any resources.
@@ -125,17 +180,22 @@ int main() {
     // Raw string literals keep the GLSL source readable across multiple lines
     const char* vertexSource = R"GLSL(#version 330 core
 layout(location = 0) in vec3 position;
+layout(location = 1) in vec2 texCoord;
+out vec2 uv;
 
 void main() {
     gl_Position = vec4(position, 1.0);
+    uv = texCoord;
 }
 )GLSL";
 
     const char* fragmentSource = R"GLSL(#version 330 core
+in vec2 uv;
+uniform sampler2D blockTexture;
 out vec4 FragColor;
 
 void main() {
-    FragColor = vec4(1.0, 0.5, 0.2, 1.0);
+    FragColor = texture(blockTexture, uv);
 }
 )GLSL";
 
@@ -146,11 +206,34 @@ void main() {
         return 1;
     }
 
+    GLuint blockTexture = loadBlockTexture("assets/textures/blocks/grass_side.png");
+    if (blockTexture == 0) {
+        glDeleteProgram(shaderProgram);
+        glfwDestroyWindow(window);
+        glfwTerminate();
+        return 1;
+    }
+
+    // The sampler stores a texture-unit number, not an OpenGL texture name.
+    GLint textureLocation = glGetUniformLocation(shaderProgram, "blockTexture");
+    if (textureLocation == -1) {
+        std::cerr << "Texture sampler uniform was not found" << '\n';
+        glDeleteTextures(1, &blockTexture);
+        glDeleteProgram(shaderProgram);
+        glfwDestroyWindow(window);
+        glfwTerminate();
+        return 1;
+    }
+    glUseProgram(shaderProgram);
+    glUniform1i(textureLocation, 0); 
+    glUseProgram(0);
+
     const float vertices[] = {
-        -0.50f, -0.50f, 0.0f, // 0: Bottom left.
-         0.50f, -0.50f, 0.0f, // 1: Bottom right.
-         0.50f,  0.50f, 0.0f,  // 2: Top right.
-         -0.50f,  0.50f, 0.0f  // 3: Top left.
+        // Position: x, y, z
+        -0.50f, -0.50f, 0.0f,       0.0f, 0.0f, // Bottom-left.      
+         0.50f, -0.50f, 0.0f,       1.0f, 0.0f, // Bottom-right.
+         0.50f,  0.50f, 0.0f,       1.0f, 1.0f, // Top-right.
+        -0.50f,  0.50f, 0.0f,       0.0f, 1.0f  // Top-left.
     };
 
     // Two counterclockwise triangles share corners 0 and 2.
@@ -174,9 +257,11 @@ void main() {
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
 
-    // Attribute 0 reads three adjacent floats, starting at byte offset zero.
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), nullptr);
+    // Each complete vertex contains three position floats and two UV floats.
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), nullptr);
     glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), reinterpret_cast<const void*>(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
 
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -203,6 +288,8 @@ void main() {
         // Clear the framebuffer to the color we set earlier.
         glClear(GL_COLOR_BUFFER_BIT);
         glUseProgram(shaderProgram);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, blockTexture);
         glBindVertexArray(vao);
         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
 
@@ -217,6 +304,7 @@ void main() {
     glDeleteVertexArrays(1, &vao);
     glDeleteBuffers(1, &vbo);
     glDeleteBuffers(1, &ebo);
+    glDeleteTextures(1, &blockTexture);
     glDeleteProgram(shaderProgram);
 
     // Destroying the window also invalidates its context and window handle.

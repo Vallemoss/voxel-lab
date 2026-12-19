@@ -1,0 +1,5 @@
+Repository: https://github.com/nothings/stb
+Commit: 1da9ade1e66195252114f5da497f244704a6c58d
+Header: stb_image.h v2.34
+License: preserve the accompanying LICENSE and notices in stb_image.h
+Retrieved through the GitHub connector for the learning package.
