@@ -1,4 +1,9 @@
+# Compiled object files and executables.
 *.exe
 *.o
+
+# Generated build directories.
 build/
+
+# Machine-specific IntelliSense configuration.
 .vscode/c_cpp_properties.json
