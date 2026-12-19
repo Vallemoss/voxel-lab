@@ -4,11 +4,11 @@ A learning project in C++ and computer graphics, with the long-term goal of buil
 
 ## PROJECT STATUS
 
-Voxel Lab opens a 960 × 540 window, creates an OpenGL Core context and loads OpenGL functions through GLAD 2. It presents a solid dark blue background and redraws when window events arrive.
+Checkpoint 3.5 adds an orange triangle over a dark blue background, using vertex and fragment shaders, a VAO and a VBO. The viewport follows the framebuffer dimensions when the picture is redrawn.
 
-Startup messages report the GLFW and OpenGL context versions. Closing the window ends the program with exit code 0. Startup failures return 1.
+**Checkpoint 3.5 validated.** The developer completed the acceptance tests for the triangle, shader diagnostics, null-source guard, viewport resizing and normal shutdown.
 
-This milestone covers window management and the first rendered background. World geometry, terrain generation and gameplay are planned.
+Startup messages report the GLFW and OpenGL context versions. Normal window closure returns exit code 0. Initialization, missing shader source, shader compilation and program linking failures produce English diagnostics and return exit code 1.
 
 ## TECHNICAL DIRECTION
 
@@ -49,9 +49,9 @@ Checked items have been implemented and tested. Unchecked items describe planned
 
 ### Next rendering milestones
 
-- [ ] Write vertex and fragment shaders and draw the first triangle.
+- [x] Write vertex and fragment shaders and draw the first triangle.
 - [ ] Draw an indexed square using two triangles.
-- [ ] Adjust the rendering viewport when the framebuffer is resized.
+- [x] Adjust the rendering viewport when the framebuffer is resized.
 - [ ] Display the first 64 × 64 pixel-art texture.
 - [ ] Draw a cube with independent materials on its faces.
 - [ ] Add a controllable 3D camera.
@@ -173,10 +173,34 @@ The GLFW DLL and the compiler runtime libraries must be available at execution t
 
 ## CURRENT MILESTONE CHECKS
 
-- Launch the program and check that a dark blue background appears before moving the mouse.
-- Resize, minimize and restore the window. It should respond and redraw the uniform background.
-- Close the window using X.
-- Immediately enter `$LASTEXITCODE` in PowerShell. Expect 0.
+Close the running application before rebuilding. Restore all deliberate test changes before committing the working milestone.
+
+| Test | Expected result |
+| --- | --- |
+| Rebuild main.o, link with gl.o and GLFW, and launch without moving the mouse. | A filled orange triangle appears over the dark blue background. |
+| Change the top vertex x from 0.0 to 0.25, rebuild and run. | Only the top corner moves right. Restore 0.0. |
+| Change only the fragment shader color to opaque green, rebuild and run. | The triangle turns green while the background stays blue. Restore the original orange. |
+| Change the draw count from 3 to 2, rebuild and run. | No complete triangle appears. Restore 3. |
+| Misspell gl_Position inside the GLSL string, rebuild and run. | The C++ build succeeds. Runtime output reports a shader compilation error and the application returns 1. Restore the correct spelling. |
+| Temporarily pass nullptr as the fragment source to createShaderProgram, rebuild and run. | The guard reports Shader source is null and the application returns 1 without forwarding the null source to the driver. Restore fragmentSource. |
+| Resize horizontally and vertically, then minimize and restore. | The triangle stays centered and redraws. Its pixel proportions may stretch with the window aspect ratio in this lesson. |
+| Restore all original values, rebuild, launch and close with X. | The application returns 0. |
+
+Immediately after each run ends, inspect the process exit code.
+
+```powershell
+$LASTEXITCODE
+```
+
+The developer has completed these checks for checkpoint 3.5. Keep them as regression checks when changing the renderer. The indexed square is the next milestone.
+
+### Debugging notes
+
+Each shader source must point to valid GLSL text. The original fragment-source argument was nullptr, which was forwarded to glShaderSource. The fragment source is now supplied explicitly and compileShader checks for a null source before calling the driver.
+
+The vertex input name position and fragment output name FragColor are valid. These names do not need to match a tutorial's naming choices.
+
+The VAO, VBO and linked program are explicitly released before destroying the OpenGL context.
 
 ## LEARNING SO FAR
 
@@ -188,5 +212,9 @@ The GLFW DLL and the compiler runtime libraries must be available at execution t
 - How GLAD loads OpenGL function addresses.
 - How clear color, buffer clearing and buffer swapping produce a frame.
 - How event processing keeps a window responsive.
+- How to store vertex positions in arrays and upload them to a VBO.
+- How a VAO records vertex input configuration.
+- How to compile and link GLSL shaders with runtime diagnostics.
+- How to draw the first triangle and release its GPU resources.
 - How to test changes, investigate errors and record progress with Git.
 
