@@ -4,9 +4,9 @@ A learning project in C++ and computer graphics, with the long-term goal of buil
 
 ## PROJECT STATUS
 
-Checkpoint 3.5 adds an orange triangle over a dark blue background, using vertex and fragment shaders, a VAO and a VBO. The viewport follows the framebuffer dimensions when the picture is redrawn.
+Checkpoint 3.6 draws a centered orange square over a dark blue background. Four shared vertices and six indices form two triangles, using vertex and fragment shaders, a VAO, a VBO and an EBO. A centered square viewport preserves equal pixel dimensions when the framebuffer is resized.
 
-**Checkpoint 3.5 validated.** The developer completed the acceptance tests for the triangle, shader diagnostics, null-source guard, viewport resizing and normal shutdown.
+**Checkpoint 3.6 validated.** The developer reports that all indexed-square acceptance tests passed. The earlier shader diagnostics and null-source guard remain regression checks. The first 64 × 64 texture is the next milestone; its artwork is awaiting visual approval.
 
 Startup messages report the GLFW and OpenGL context versions. Normal window closure returns exit code 0. Initialization, missing shader source, shader compilation and program linking failures produce English diagnostics and return exit code 1.
 
@@ -50,7 +50,7 @@ Checked items have been implemented and tested. Unchecked items describe planned
 ### Next rendering milestones
 
 - [x] Write vertex and fragment shaders and draw the first triangle.
-- [ ] Draw an indexed square using two triangles.
+- [x] Draw an indexed square using two triangles.
 - [x] Adjust the rendering viewport when the framebuffer is resized.
 - [ ] Display the first 64 × 64 pixel-art texture.
 - [ ] Draw a cube with independent materials on its faces.
@@ -177,14 +177,12 @@ Close the running application before rebuilding. Restore all deliberate test cha
 
 | Test | Expected result |
 | --- | --- |
-| Rebuild main.o, link with gl.o and GLFW, and launch without moving the mouse. | A filled orange triangle appears over the dark blue background. |
-| Change the top vertex x from 0.0 to 0.25, rebuild and run. | Only the top corner moves right. Restore 0.0. |
-| Change only the fragment shader color to opaque green, rebuild and run. | The triangle turns green while the background stays blue. Restore the original orange. |
-| Change the draw count from 3 to 2, rebuild and run. | No complete triangle appears. Restore 3. |
-| Misspell gl_Position inside the GLSL string, rebuild and run. | The C++ build succeeds. Runtime output reports a shader compilation error and the application returns 1. Restore the correct spelling. |
-| Temporarily pass nullptr as the fragment source to createShaderProgram, rebuild and run. | The guard reports Shader source is null and the application returns 1 without forwarding the null source to the driver. Restore fragmentSource. |
-| Resize horizontally and vertically, then minimize and restore. | The triangle stays centered and redraws. Its pixel proportions may stretch with the window aspect ratio in this lesson. |
-| Restore all original values, rebuild, launch and close with X. | The application returns 0. |
+| Rebuild main.o, link with gl.o and GLFW, and launch without moving the mouse. | A complete orange square appears in the center of the dark blue background. |
+| Make the window wide, then tall. | The visible square keeps equal width and height and stays centered, within pixel rounding. |
+| Temporarily change the indexed draw count from 6 to 3, rebuild and run. | Only the first triangle remains. Restore 6. |
+| Temporarily change the second index triple from 2, 3, 0 to 2, 2, 0. | The second triangle has zero area and only the first remains. Restore 2, 3, 0. |
+| Change only the fragment output to opaque green. | Both triangles become green; the background stays blue. Restore orange. |
+| Minimize, restore, then close with X. | The image returns and the process exits with code 0. |
 
 Immediately after each run ends, inspect the process exit code.
 
@@ -192,15 +190,25 @@ Immediately after each run ends, inspect the process exit code.
 $LASTEXITCODE
 ```
 
-The developer has completed these checks for checkpoint 3.5. Keep them as regression checks when changing the renderer. The indexed square is the next milestone.
+The developer reports completing these checks for checkpoint 3.6. Keep the shader compilation failure and null-source guard tests from checkpoint 3.5 as regression checks: invalid GLSL and a null shader source must each produce a diagnostic and return 1.
 
 ### Debugging notes
 
-Each shader source must point to valid GLSL text. The original fragment-source argument was nullptr, which was forwarded to glShaderSource. The fragment source is now supplied explicitly and compileShader checks for a null source before calling the driver.
+Array elements require commas between them, even across line breaks. A missing comma before a negative number can be parsed as subtraction instead of causing a syntax error. The position array must contain twelve float components for four three-component vertices. Successful compilation alone does not prove that vertex data is correct.
 
-The vertex input name position and fragment output name FragColor are valid. These names do not need to match a tutorial's naming choices.
+Each shader source must point to valid GLSL text. The fragment source is supplied explicitly and compileShader checks for a null source before calling the driver.
 
-The VAO, VBO and linked program are explicitly released before destroying the OpenGL context.
+The VAO, VBO, EBO and linked program must be released before destroying the OpenGL context. The square-check.o and square-check.exe files were temporary diagnostic build outputs, not project dependencies.
+
+## NEXT CHECKPOINT: FIRST 64 × 64 TEXTURE
+
+1. Review and approve an original grass-and-dirt art concept before producing final texture files.
+2. Prepare separate 64 × 64 PNGs for the top, side and dirt bottom; reuse the side texture on four faces.
+3. Add UV coordinates to the existing indexed square, load one PNG and sample it in the fragment shader.
+4. Verify dimensions, orientation, crisp nearest sampling, missing-file diagnostics and resource cleanup.
+5. Reuse the textures on a cube in the following checkpoint.
+
+Texture arrays are a planned GPU storage option for shared, uniformly sized block tiles. Start with one ordinary 2D texture to learn the upload and sampling steps. No atlas or texture-array performance comparison has been performed yet.
 
 ## LEARNING SO FAR
 
@@ -215,6 +223,9 @@ The VAO, VBO and linked program are explicitly released before destroying the Op
 - How to store vertex positions in arrays and upload them to a VBO.
 - How a VAO records vertex input configuration.
 - How to compile and link GLSL shaders with runtime diagnostics.
-- How to draw the first triangle and release its GPU resources.
+- How to draw triangles and release their GPU resources.
+- How an EBO shares four vertices through six indices to assemble a square.
+- How a centered square viewport preserves pixel proportions.
+- Why a missing array comma can compile successfully while corrupting geometry.
 - How to test changes, investigate errors and record progress with Git.
 

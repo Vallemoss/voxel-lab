@@ -147,19 +147,32 @@ void main() {
     }
 
     const float vertices[] = {
-        -0.60f, -0.45f, 0.0f,
-         0.60f, -0.45f, 0.0f,
-         0.0f,  0.60f, 0.0f
+        -0.50f, -0.50f, 0.0f, // 0: Bottom left.
+         0.50f, -0.50f, 0.0f, // 1: Bottom right.
+         0.50f,  0.50f, 0.0f,  // 2: Top right.
+         -0.50f,  0.50f, 0.0f  // 3: Top left.
+    };
+
+    // Two counterclockwise triangles share corners 0 and 2.
+    const unsigned int indices[] = {
+        0, 1, 2, // First triangle.
+        2, 3, 0  // Second triangle.
     };
 
     GLuint vao = 0;
     GLuint vbo = 0;
+    GLuint ebo = 0;
     glGenVertexArrays(1, &vao);
     glGenBuffers(1, &vbo);
+    glGenBuffers(1, &ebo);
 
     glBindVertexArray(vao);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
     glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+
+    // The element buffer binding belongs to the currently bound VAO. 
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
 
     // Attribute 0 reads three adjacent floats, starting at byte offset zero.
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), nullptr);
@@ -177,13 +190,21 @@ void main() {
         int framebufferWidth = 0;
         int framebufferHeight = 0;
         glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
-        glViewport(0, 0, framebufferWidth, framebufferHeight);
+        
+        // Use equal pixel scale on both axes to keep the shape square.
+        int viewportSide = framebufferWidth;
+        if (framebufferHeight < viewportSide) {
+            viewportSide = framebufferHeight;
+        }
+        int viewportX = (framebufferWidth - viewportSide) / 2;
+        int viewportY = (framebufferHeight - viewportSide) / 2;
+        glViewport(viewportX, viewportY, viewportSide, viewportSide);
 
         // Clear the framebuffer to the color we set earlier.
         glClear(GL_COLOR_BUFFER_BIT);
         glUseProgram(shaderProgram);
         glBindVertexArray(vao);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
 
         // Present the rendered image to the window and wait for user input.
         glfwSwapBuffers(window);
@@ -195,6 +216,7 @@ void main() {
     glUseProgram(0);
     glDeleteVertexArrays(1, &vao);
     glDeleteBuffers(1, &vbo);
+    glDeleteBuffers(1, &ebo);
     glDeleteProgram(shaderProgram);
 
     // Destroying the window also invalidates its context and window handle.
