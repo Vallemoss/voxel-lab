@@ -9,6 +9,7 @@ The root LICENSE applies only to original project material to the extent its rig
 | Khronos khrplatform.h | GLAD platform types | The copyright and complete permissive notice remain in external/glad/include/KHR/khrplatform.h. |
 | stb_image v2.34 | PNG decoding | external/stb/LICENSE and the notices in stb_image.h; upstream offers MIT or public-domain terms. The pinned source revision is recorded in external/stb/SOURCE.txt. |
 | GLFW 3.5.1 | Window, context and input platform dependency installed through MSYS2 | zlib/libpng terms; notice reproduced in licenses/GLFW.txt. The repository does not bundle a GLFW DLL. |
+| GLM 1.0.3 | Header-only vector and matrix calculations | MIT option from the upstream dual license; preserve licenses/GLM.txt. Installed through MSYS2 UCRT64. |
 
 external/stb/stb_image.cpp is the project's small integration translation unit; stb_image.h itself remains third-party code. The project license does not take away the right to use or redistribute the dependency independently under its own terms.
 

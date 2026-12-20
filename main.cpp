@@ -7,6 +7,10 @@
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 #include "stb_image.h"
+#include <glm/glm.hpp>
+#include <glm/ext/matrix_transform.hpp>
+#include <glm/ext/matrix_clip_space.hpp>
+#include <glm/gtc/type_ptr.hpp>
 
 GLuint compileShader (GLenum shaderType, const char* source) {
     // Reject a missing source before passing its pointer to the driver.
@@ -184,24 +188,14 @@ layout(location = 0) in vec3 position;
 layout(location = 1) in vec2 texCoord;
 out vec2 uv;
 
-vec3 rotateY(vec3 p, float angle) {
-    float c = cos(angle);
-    float s = sin(angle);
-    return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
-}
-
-vec3 rotateX(vec3 p, float angle) {
-    float c = cos(angle);
-    float s = sin(angle);
-    return vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z);
-}
+uniform mat4 model;
+uniform mat4 view;
+uniform mat4 projection;
 
 void main() {
-    // A fixed pose reveals the top and two sides without introducing a camera yet.
-    vec3 posed = rotateY(position, radians(35.0));
-    posed = rotateX(posed, radians(25.0));
-    // Ortographic scale; positive model-view Z is closer to the viewr here.
-    gl_Position = vec4(posed.x * 0.85, posed.y * 0.85, -posed.z * 0.5, 1.0);
+    // Transform local coordinates into clip space; The GPU handles division by w.
+
+    gl_Position = projection * view * model * vec4(position, 1.0);
     uv = texCoord;
 }
 )GLSL";
@@ -218,6 +212,17 @@ void main() {
 
     GLuint shaderProgram = createShaderProgram(vertexSource, fragmentSource);
     if (shaderProgram == 0) {
+        glfwDestroyWindow(window);
+        glfwTerminate();
+        return 1;
+    }
+
+    GLint modelLocation = glGetUniformLocation(shaderProgram, "model");
+    GLint viewLocation = glGetUniformLocation(shaderProgram, "view");
+    GLint projectionLocation = glGetUniformLocation(shaderProgram, "projection");
+    if (modelLocation == -1 || viewLocation == -1 || projectionLocation == -1) {
+        std::cerr << "Transform uniform was not found" << '\n';
+        glDeleteProgram(shaderProgram);
         glfwDestroyWindow(window);
         glfwTerminate();
         return 1;
@@ -331,6 +336,17 @@ void main() {
     // The clear color stays in the context until we change it.
     glClearColor(0.10f, 0.20f, 0.35f, 1.0f);
 
+    // Identity keeps the cube centered in world space without changing its size .
+    glm::mat4 model(1.0f);
+    const glm::vec3 cameraPosition(2.0f, 1.5f, 3.0f);
+    const glm::vec3 cameraTarget(0.0f, 0.0f, 0.0f);
+    const glm::vec3 cameraUp(0.0f, 1.0f, 0.0f);
+    glm::mat4 view = glm::lookAtRH(cameraPosition, cameraTarget, cameraUp);
+
+    const float verticalFovDegrees = 45.0f;
+    const float nearPlane = 0.1f;
+    const float farPlane = 100.0f;
+
     // The picture is static, so render once per event rather than spinning while idle.
     while (glfwWindowShouldClose(window) == GLFW_FALSE) {
         // The framebuffer size can change when the window is resized, so query it each frame.
@@ -338,18 +354,22 @@ void main() {
         int framebufferHeight = 0;
         glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
         
-        // Use equal pixel scale on both axes to keep the shape square.
-        int viewportSide = framebufferWidth;
-        if (framebufferHeight < viewportSide) {
-            viewportSide = framebufferHeight;
+        // A minimized window may have no drawable framebuffer area.
+        if (framebufferWidth <= 0 || framebufferHeight <= 0) {
+            glfwWaitEvents();
+            continue;
         }
-        int viewportX = (framebufferWidth - viewportSide) / 2;
-        int viewportY = (framebufferHeight - viewportSide) / 2;
-        glViewport(viewportX, viewportY, viewportSide, viewportSide);
+        glViewport(0, 0, framebufferWidth, framebufferHeight);
+        const float aspect = static_cast<float>(framebufferWidth) / static_cast<float>(framebufferHeight);
+        glm::mat4 projection = glm::perspectiveRH_NO(glm::radians(verticalFovDegrees), aspect, nearPlane, farPlane);
 
         // Clear the framebuffer to the color we set earlier.
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glUseProgram(shaderProgram);
+        // GLM provides column-major floats; upload each matrix without transposing it.
+        glUniformMatrix4fv(modelLocation, 1, GL_FALSE, glm::value_ptr(model));
+        glUniformMatrix4fv(viewLocation, 1, GL_FALSE, glm::value_ptr(view));
+        glUniformMatrix4fv(projectionLocation, 1, GL_FALSE, glm::value_ptr(projection));
         glActiveTexture(GL_TEXTURE0);
         glBindVertexArray(vao);
 

@@ -4,11 +4,13 @@ A study project focused on learning C++, Computer Graphics, and Game Engines, ce
 
 ## PROJECT STATUS
 
-Implemented a textured cube using 24 face-specific vertices and 36 indices. Each vertex contains a position and UV coordinates. The top uses grass_top.png, the four sides share grass_side.png and the bottom uses dirt.png. All three images are 64 × 64.
+Implemented explicit model, view and perspective projection transforms for the textured cube using GLM 1.0.3. The camera has a configurable position, target and up vector. Vertical field of view and near/far clipping are configured separately.
 
-Validated face assignments and orientation, depth testing, draw-order independence, resizing, partial texture-loading failures and normal shutdown. A fixed orthographic pose reveals the top and two sides, while a centered square viewport preserves pixel proportions. My next rendering milestone is explicit model, view and projection transforms with a perspective camera.
+Validated camera distance and orientation changes, field of view, clipping, model translation and rotation, framebuffer resizing, uniform diagnostics and normal shutdown. The viewport now fills the framebuffer, and its aspect ratio is applied to the projection to preserve proportions. A zero-area guard handles minimized framebuffers before calculating the projection.
 
-Startup messages report GLFW, the OpenGL context and all three loaded image paths and dimensions. Normal closure returns 0. The existing initialization, shader and texture-input guards report failures in English and return 1.
+The cube still uses 24 face-specific vertices, 36 indices and three 64 × 64 textures: grass on top, shared grass-and-dirt sides and dirt on the bottom. My next rendering milestone is keyboard and mouse camera control with movement based on elapsed time.
+
+Startup messages report GLFW, the OpenGL context and all three loaded image paths and dimensions. Normal closure returns 0. The existing initialization, shader, transform-uniform and texture-input guards report failures in English and return 1.
 
 ## LICENSE AND AUTHORSHIP
 
@@ -30,6 +32,7 @@ The full LICENSE defines the permissions and restrictions. My canonical reposito
 - Start with OpenGL 3.3 Core features.
 - Use GLFW for windows, context creation and input.
 - Use GLAD 2 to load OpenGL functions.
+- Use GLM for vector, matrix and camera calculations.
 - Keep world data independent of rendering details.
 - Develop through small, working milestones with explicit tests and Git history.
 
@@ -69,7 +72,7 @@ Features will be checked off after implementing and testing them. Unchecked item
 - [x] Display the first 64 × 64 pixel-art texture.
 - [x] Draw a cube with independent materials on its faces.
 - [x] Enable depth testing and clear the depth buffer each frame.
-- [ ] Add explicit model, view and perspective projection transforms.
+- [x] Add explicit model, view and perspective projection transforms.
 - [ ] Add a controllable 3D camera.
 - [ ] Automate the build with CMake.
 
@@ -119,19 +122,20 @@ Features will be checked off after implementing and testing them. Unchecked item
 - C++20 for project code and C11 for the generated GLAD source.
 - GLFW 3.5.1.
 - GLAD 2.0.8, generated for OpenGL 3.3 Core with no extensions.
+- GLM 1.0.3, installed through MSYS2 UCRT64 and used through its headers.
 - stb_image v2.34, pinned to commit 1da9ade1e66195252114f5da497f244704a6c58d and compiled with PNG support only.
 
 The OpenGL context version reported at runtime may be newer than 3.3.
 
-## SETTING UP GLFW ON WINDOWS
+## SETTING UP GLFW AND GLM ON WINDOWS
 
-Install GLFW from the MSYS2 UCRT64 terminal.
+Install GLFW and GLM from the MSYS2 UCRT64 terminal.
 
 ```bash
-pacman -S --needed mingw-w64-ucrt-x86_64-glfw
+pacman -S --needed mingw-w64-ucrt-x86_64-glfw mingw-w64-ucrt-x86_64-glm
 ```
 
-Make sure the compiler and GLFW use the same UCRT64 environment. With the default MSYS2 installation, add `C:\msys64\ucrt64\bin` to your user PATH and reopen the terminal.
+Use the UCRT64 packages for the compiler, GLFW and GLM. With the default MSYS2 installation, add `C:\msys64\ucrt64\bin` to your user PATH and reopen the terminal.
 
 ## GLAD DEPENDENCY
 
@@ -153,6 +157,12 @@ These files were generated with the [GLAD 2 generator](https://gen.glad.sh/) usi
 - All optional switches disabled, including loader and header only.
 
 GLFW supplies the function-address lookup used by GLAD. Preserve the notices included in the generated source and headers.
+
+## GLM DEPENDENCY
+
+Using GLM 1.0.3 for vector and matrix calculations, including a right-handed view matrix and a perspective projection with OpenGL's normalized depth range of -1 to +1. The headers are installed in the UCRT64 compiler's standard include path.
+
+GLM is used through its headers, so the build does not require a separate glm.o or -lglm. Its license is preserved in licenses/GLM.txt, and the dependency is listed in THIRD_PARTY_NOTICES.md.
 
 ## COMPILE AND RUN
 
@@ -194,33 +204,33 @@ The GLFW DLL and the compiler runtime libraries must be available at execution t
 
 ## CURRENT MILESTONE CHECKS
 
-Close the application before rebuilding and restore deliberate test changes before committing. I completed these checks for the textured cube:
+Close the application before rebuilding and restore deliberate test changes before committing. I completed these checks for the fixed perspective camera:
 
 | Test | Expected result |
 | --- | --- |
-| Build and launch without moving the mouse. | A complete cube appears with a grass top and two visible grass-and-dirt sides. The log reports three 64x64 images. |
-| Resize wide and tall, then minimize and restore. | The cube stays centered, retains its proportions and redraws correctly. |
-| Temporarily set both rotation angles to 0.0. | The front face appears square; the remaining faces are hidden or edge-on. Restore y=35.0 and x=25.0. |
-| Temporarily set the y rotation to 215.0. | The back and opposite side become visible, with grass bands at the top. Restore 35.0. |
-| Temporarily set the x rotation to -25.0. | The dirt-only bottom becomes visible instead of the top. Restore 25.0. |
-| Temporarily bind blockTextures[2] for the top group. | Only the top changes from grass to dirt. Restore blockTextures[1]. |
-| Draw the bottom material group before the other groups, keeping their offsets. | The opaque image remains unchanged with depth testing enabled. Restore the original order. |
-| Temporarily disable GL_DEPTH_TEST. | Distant faces can overwrite closer faces. Restore depth testing. |
-| Temporarily use a missing second PNG path. | The first image loads, the second reports a load failure and the process returns 1. Restore the path. |
-| Temporarily use the 576x192 tiling review image as the third texture. | The size guard rejects it after the first two images load, and the process returns 1. Restore dirt.png. |
-| Restore all test changes, rebuild and close normally. | The complete textured cube appears and the process returns 0. |
+| Build and launch without interacting. | The textured cube appears with perspective, correct materials and three loaded 64x64 images. |
+| Resize between wide and tall windows. | Proportions are preserved across the full framebuffer. Changing only width at a fixed height does not stretch the cube. |
+| Minimize and restore. | The image returns and the application remains responsive. |
+| Temporarily move the camera from (2, 1.5, 3) to (4, 3, 6), keeping the target at the origin. | The cube becomes smaller from approximately the same viewing direction. Restore the original position. |
+| Temporarily change camera x from 2 to -2. | The opposite side becomes visible along with the top. Restore x=2. |
+| Temporarily increase vertical field of view from 45 to 70 degrees. | The cube occupies less of the image without moving the camera. Restore 45 degrees. |
+| Temporarily change the far plane from 100 to 1. | The cube is clipped and only the blue background remains. Restore 100. |
+| Temporarily translate the model by (0, 0.5, 0). | The cube moves upward while the camera target remains at the origin. Restore the identity model. |
+| Temporarily rotate the model by 30 degrees around Y. | The cube rotates around its center. Restore the identity model. |
+| Temporarily look up missingView instead of view. | The transform-uniform guard reports the failure and the process returns 1 before loading textures. Restore view. |
+| Restore all test changes, rebuild and close normally. | The correct perspective cube appears and the process returns 0. |
 
-Inspect `$LASTEXITCODE` immediately after the process ends. I retain the earlier shader-compilation, null-source and sampler-uniform guards as regression checks.
+Inspect `$LASTEXITCODE` immediately after the process ends. I retain the earlier material, depth-order, shader and texture-loading checks as regression checks.
 
 ### Implementation notes
 
-The cube has eight geometric corner positions but 24 complete vertex entries because different faces need their own UV assignments. Each entry still contains five floats: x, y, z, u and v. Thirty-six indices form twelve triangles.
+The vertex shader applies projection * view * model to each local position. The GPU handles clipping, division by w and perspective-correct interpolation. Camera changes use transforms rather than rewriting the local vertices stored in the VBO.
 
-Three material groups use the same EBO and texture unit zero. The side group reads 24 indices at byte offset zero. The top and bottom each read six indices, starting at 24 * sizeof(unsigned int) and 30 * sizeof(unsigned int). A draw count and a byte offset serve different purposes.
+One matrix is uploaded at a time using glUniformMatrix4fv after selecting the shader program. GLM supplies the float data through glm::value_ptr, and GL_FALSE keeps the compatible column-major layout without transposition. A uniform location of zero is valid; -1 indicates that the lookup failed.
 
-I clear both color and depth buffers before each frame. GL_LESS keeps closer fragments, and the cleared depth value is 1.0. The fixed shader pose uses orthographic scaling; camera transforms and perspective are planned next.
+The projection uses the framebuffer width divided by height in floating point. A zero-area framebuffer waits for events before the next iteration. The full viewport and the projection now preserve proportions together, replacing the earlier square viewport.
 
-Textures are bound before pixel upload and parameter configuration. The four sides reuse one texture object. CPU image pixels are released after upload; textures, buffers, the VAO and the program are released before destroying the context. If a later image fails to load, previously created textures are also released.
+The cube retains 24 complete vertex entries, 36 indices, three shared material groups and depth testing. I clear color and depth each frame. CPU image pixels are released after upload, and GPU resources are released before destroying the context. The scene remains static between events; continuous camera movement is the next step.
 
 ## TEXTURE ASSETS AND DECODER
 
@@ -230,9 +240,9 @@ The decoder header, license and pinned source record are under external/stb/. It
 
 ## NEXT RENDERING MILESTONE
 
-Introduce explicit model, view and projection transforms and replace the fixed shader pose with a perspective camera. I will check field of view, aspect ratio and near/far clipping before adding keyboard and mouse camera controls.
+Add keyboard and mouse camera control, including orientation, translation and movement based on elapsed time. I will update the view matrix as the camera moves and adapt event processing for continuous updates, including focus changes and mouse capture.
 
-I will evaluate texture arrays for uniform block tiles when I have a representative world mesh. The current three material groups make face assignments explicit; terrain batching and atlas-versus-array measurements remain future work.
+Texture arrays will be evaluated for uniform block tiles when I have a representative world mesh. Terrain batching and atlas-versus-array measurements remain future work.
 
 ## WHAT I'VE LEARNED
 
@@ -261,5 +271,10 @@ I will evaluate texture arrays for uniform block tiles when I have a representat
 - How indexed draw counts differ from byte offsets into an EBO.
 - How multiple material groups share textures and reuse one texture unit.
 - How to release partially loaded resources when initialization fails.
+- How model, view and projection matrices separate object placement, camera reference and perspective.
+- How homogeneous coordinates and division by w participate in perspective rendering.
+- How camera distance, field of view and near/far clipping affect the visible scene.
+- How to upload GLM matrices to shader uniforms.
+- How framebuffer aspect ratio and zero-area handling preserve valid projection updates.
 - How to test changes, investigate errors and record progress with Git.
 
