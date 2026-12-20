@@ -4,11 +4,11 @@ A study project focused on learning C++, Computer Graphics, and Game Engines, ce
 
 ## PROJECT STATUS
 
-Implemented an indexed square displaying an original 64 × 64 grass-side texture. Four vertices contain positions and UVs, and six indices form two triangles. stb_image decodes the PNG, which I upload to OpenGL and sample in a fragment shader. A centered square viewport preserves pixel proportions during resizing.
+Implemented a textured cube using 24 face-specific vertices and 36 indices. Each vertex contains a position and UV coordinates. The top uses grass_top.png, the four sides share grass_side.png and the bottom uses dirt.png. All three images are 64 × 64.
 
-Validated texture orientation, filtering, repeated UVs, resizing, failure diagnostics and normal shutdown. My next rendering milestone is a textured cube with depth testing. The current main.cpp still draws the textured square.
+Validated face assignments and orientation, depth testing, draw-order independence, resizing, partial texture-loading failures and normal shutdown. A fixed orthographic pose reveals the top and two sides, while a centered square viewport preserves pixel proportions. My next rendering milestone is explicit model, view and projection transforms with a perspective camera.
 
-Startup messages report GLFW, the OpenGL context and the loaded image path and dimensions. Normal closure returns 0. The existing initialization, shader and texture-input guards report failures in English and return 1.
+Startup messages report GLFW, the OpenGL context and all three loaded image paths and dimensions. Normal closure returns 0. The existing initialization, shader and texture-input guards report failures in English and return 1.
 
 ## LICENSE AND AUTHORSHIP
 
@@ -67,7 +67,9 @@ Features will be checked off after implementing and testing them. Unchecked item
 - [x] Draw an indexed square using two triangles.
 - [x] Adjust the rendering viewport when the framebuffer is resized.
 - [x] Display the first 64 × 64 pixel-art texture.
-- [ ] Draw a cube with independent materials on its faces.
+- [x] Draw a cube with independent materials on its faces.
+- [x] Enable depth testing and clear the depth buffer each frame.
+- [ ] Add explicit model, view and perspective projection transforms.
 - [ ] Add a controllable 3D camera.
 - [ ] Automate the build with CMake.
 
@@ -192,42 +194,45 @@ The GLFW DLL and the compiler runtime libraries must be available at execution t
 
 ## CURRENT MILESTONE CHECKS
 
-Close the application before rebuilding and restore deliberate test changes before committing.
+Close the application before rebuilding and restore deliberate test changes before committing. I completed these checks for the textured cube:
 
 | Test | Expected result |
 | --- | --- |
-| Build and launch without moving the mouse. | Both triangles display grass_side.png over blue; grass is at the top and the log reports 64x64. |
-| Resize wide and tall, then minimize and restore. | The image stays centered, retains square proportions and redraws correctly. |
-| Load grass_top.png, then dirt.png instead. | Each image covers the square with correct orientation; restore grass_side.png. |
-| Temporarily set the right vertices' u coordinates to 2.0. | The image repeats twice horizontally; restore 1.0. |
-| Temporarily change the magnification filter from GL_NEAREST to GL_LINEAR. | Enlarged texels become softer; restore GL_NEAREST. |
-| Temporarily draw only three indices. | Only the first textured triangle remains; restore six. |
-| Temporarily use a missing PNG path. | An English load diagnostic identifies the path and the process returns 1. |
-| Temporarily load art/textures/blocks/tiling-review.png. | The 576x192 image is rejected by the 64x64 size guard; the process returns 1. |
-| Temporarily look up missingSampler instead of blockTexture. | The sampler guard reports the failure and the process returns 1. |
-| Restore all test changes, rebuild and close normally. | The complete textured square appears and the process returns 0. |
+| Build and launch without moving the mouse. | A complete cube appears with a grass top and two visible grass-and-dirt sides. The log reports three 64x64 images. |
+| Resize wide and tall, then minimize and restore. | The cube stays centered, retains its proportions and redraws correctly. |
+| Temporarily set both rotation angles to 0.0. | The front face appears square; the remaining faces are hidden or edge-on. Restore y=35.0 and x=25.0. |
+| Temporarily set the y rotation to 215.0. | The back and opposite side become visible, with grass bands at the top. Restore 35.0. |
+| Temporarily set the x rotation to -25.0. | The dirt-only bottom becomes visible instead of the top. Restore 25.0. |
+| Temporarily bind blockTextures[2] for the top group. | Only the top changes from grass to dirt. Restore blockTextures[1]. |
+| Draw the bottom material group before the other groups, keeping their offsets. | The opaque image remains unchanged with depth testing enabled. Restore the original order. |
+| Temporarily disable GL_DEPTH_TEST. | Distant faces can overwrite closer faces. Restore depth testing. |
+| Temporarily use a missing second PNG path. | The first image loads, the second reports a load failure and the process returns 1. Restore the path. |
+| Temporarily use the 576x192 tiling review image as the third texture. | The size guard rejects it after the first two images load, and the process returns 1. Restore dirt.png. |
+| Restore all test changes, rebuild and close normally. | The complete textured cube appears and the process returns 0. |
 
-Inspect `$LASTEXITCODE` immediately after the process ends. These checks were completed for the textured square and retain the earlier shader-compilation and null-source guards as regression checks.
+Inspect `$LASTEXITCODE` immediately after the process ends. I retain the earlier shader-compilation, null-source and sampler-uniform guards as regression checks.
 
-### Debugging notes
+### Implementation notes
 
-`glTexImage2D` and texture parameter calls operate on the bound texture. Inside loadBlockTexture, bind the generated texture name before uploading pixels. Binding zero at that point leaves the returned texture without its intended image. A successful PNG decode and a printed Loaded texture message alone do not prove a successful GPU upload.
+The cube has eight geometric corner positions but 24 complete vertex entries because different faces need their own UV assignments. Each entry still contains five floats: x, y, z, u and v. Thirty-six indices form twelve triangles.
 
-A vertex now contains five floats: x, y, z, u and v. Both attributes use that stride. Array elements still require commas, including before negative numbers on the next line.
+Three material groups use the same EBO and texture unit zero. The side group reads 24 indices at byte offset zero. The top and bottom each read six indices, starting at 24 * sizeof(unsigned int) and 30 * sizeof(unsigned int). A draw count and a byte offset serve different purposes.
 
-The VAO, VBO, EBO, texture and program are released before destroying the context. CPU image pixels are released separately after upload.
+I clear both color and depth buffers before each frame. GL_LESS keeps closer fragments, and the cleared depth value is 1.0. The fixed shader pose uses orthographic scaling; camera transforms and perspective are planned next.
+
+Textures are bound before pixel upload and parameter configuration. The four sides reuse one texture object. CPU image pixels are released after upload; textures, buffers, the VAO and the program are released before destroying the context. If a later image fails to load, previously created textures are also released.
 
 ## TEXTURE ASSETS AND DECODER
 
-The approved grass-and-dirt material uses three original 64 × 64 PNG tiles: grass_top.png, grass_side.png and dirt.png under assets/textures/blocks/. Editable XCFs and review images are under art/textures/blocks/. The concept was created with ImageGen and the final tiles were produced in GIMP. I currently load the side tile on the square; I will reuse it on four faces of the cube.
+The approved grass-and-dirt material uses three original 64 × 64 PNG tiles: grass_top.png, grass_side.png and dirt.png under assets/textures/blocks/. Editable XCFs and review images are under art/textures/blocks/. The concept was created with ImageGen and the final tiles were produced in GIMP. The four side faces now share grass_side.png, the top uses grass_top.png and the bottom uses dirt.png.
 
 The decoder header, license and pinned source record are under external/stb/. Its integration source enables STB_IMAGE_IMPLEMENTATION in exactly one translation unit and STBI_ONLY_PNG for this build. Preserve the upstream notices.
 
 ## NEXT RENDERING MILESTONE
 
-Replace the square with a cube using 24 face-specific vertices and 36 indices, enable depth testing and assign separate top, side and bottom textures. I will first use a fixed orthographic view, then introduce camera transforms and perspective.
+Introduce explicit model, view and projection transforms and replace the fixed shader pose with a perspective camera. I will check field of view, aspect ratio and near/far clipping before adding keyboard and mouse camera controls.
 
-Evaluate texture arrays for uniform block tiles when I have a representative world mesh. I have not benchmarked an atlas against texture arrays yet.
+I will evaluate texture arrays for uniform block tiles when I have a representative world mesh. The current three material groups make face assignments explicit; terrain batching and atlas-versus-array measurements remain future work.
 
 ## WHAT I'VE LEARNED
 
@@ -251,5 +256,10 @@ Evaluate texture arrays for uniform block tiles when I have a representative wor
 - How nearest filtering, repeating UVs and image row orientation affect the result.
 - How CPU image memory and GPU texture resources have separate lifetimes.
 - How project licensing differs from third-party licensing and public repository visibility.
+- Why a cube can require 24 complete vertex entries despite having eight geometric corners.
+- How depth testing and clearing the depth buffer control opaque face visibility.
+- How indexed draw counts differ from byte offsets into an EBO.
+- How multiple material groups share textures and reuse one texture unit.
+- How to release partially loaded resources when initialization fails.
 - How to test changes, investigate errors and record progress with Git.
 

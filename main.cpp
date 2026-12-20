@@ -148,6 +148,7 @@ int main() {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHint(GLFW_DEPTH_BITS, 24);
 
     // The two null arguments select windowed mode and no resource sharing.
     GLFWwindow* window = glfwCreateWindow(960, 540, "Voxel Lab", nullptr, nullptr);
@@ -183,8 +184,24 @@ layout(location = 0) in vec3 position;
 layout(location = 1) in vec2 texCoord;
 out vec2 uv;
 
+vec3 rotateY(vec3 p, float angle) {
+    float c = cos(angle);
+    float s = sin(angle);
+    return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
+}
+
+vec3 rotateX(vec3 p, float angle) {
+    float c = cos(angle);
+    float s = sin(angle);
+    return vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z);
+}
+
 void main() {
-    gl_Position = vec4(position, 1.0);
+    // A fixed pose reveals the top and two sides without introducing a camera yet.
+    vec3 posed = rotateY(position, radians(35.0));
+    posed = rotateX(posed, radians(25.0));
+    // Ortographic scale; positive model-view Z is closer to the viewr here.
+    gl_Position = vec4(posed.x * 0.85, posed.y * 0.85, -posed.z * 0.5, 1.0);
     uv = texCoord;
 }
 )GLSL";
@@ -206,40 +223,80 @@ void main() {
         return 1;
     }
 
-    GLuint blockTexture = loadBlockTexture("assets/textures/blocks/grass_side.png");
-    if (blockTexture == 0) {
-        glDeleteProgram(shaderProgram);
-        glfwDestroyWindow(window);
-        glfwTerminate();
-        return 1;
+    // This is a C++ array of separete texture objects, not a GPU texture array.
+    GLuint blockTextures[3] = {};
+    const char* texturePaths[] = {
+        "assets/textures/blocks/grass_side.png",
+        "assets/textures/blocks/grass_top.png",
+        "assets/textures/blocks/dirt.png"
+    };
+    for (int i = 0; i < 3; ++i) {
+        blockTextures[i] = loadBlockTexture(texturePaths[i]);
+        if (blockTextures[i] == 0) {
+            // Unused zero entries are ignored, so partial loading is safe to clean up.
+            glDeleteTextures(3, blockTextures);
+            glDeleteProgram(shaderProgram);
+            glfwDestroyWindow(window);
+            glfwTerminate();
+            return 1;
+        }
     }
 
-    // The sampler stores a texture-unit number, not an OpenGL texture name.
+    // All three material groups reuse texture unit 0 and the same sampler.
     GLint textureLocation = glGetUniformLocation(shaderProgram, "blockTexture");
     if (textureLocation == -1) {
         std::cerr << "Texture sampler uniform was not found" << '\n';
-        glDeleteTextures(1, &blockTexture);
+        glDeleteTextures(3, blockTextures);
         glDeleteProgram(shaderProgram);
         glfwDestroyWindow(window);
         glfwTerminate();
         return 1;
     }
     glUseProgram(shaderProgram);
-    glUniform1i(textureLocation, 0); 
+    glUniform1i(textureLocation, 0);
     glUseProgram(0);
 
     const float vertices[] = {
-        // Position: x, y, z
-        -0.50f, -0.50f, 0.0f,       0.0f, 0.0f, // Bottom-left.      
-         0.50f, -0.50f, 0.0f,       1.0f, 0.0f, // Bottom-right.
-         0.50f,  0.50f, 0.0f,       1.0f, 1.0f, // Top-right.
-        -0.50f,  0.50f, 0.0f,       0.0f, 1.0f  // Top-left.
+        // Position: x, y, z            UV: u, v
+        // Front: +Z, vertices 0..3.
+        -0.5f, -0.5f,  0.5f,            0.0f, 0.0f,
+         0.5f, -0.5f,  0.5f,            1.0f, 0.0f,
+         0.5f,  0.5f,  0.5f,            1.0f, 1.0f,
+        -0.5f,  0.5f,  0.5f,            0.0f, 1.0f,
+        // Back: -Z, vertices 4..7.
+         0.5f, -0.5f, -0.5f,            0.0f, 0.0f,
+        -0.5f, -0.5f, -0.5f,            1.0f, 0.0f,
+        -0.5f,  0.5f, -0.5f,            1.0f, 1.0f,
+         0.5f,  0.5f, -0.5f,            0.0f, 1.0f,
+        // Left: -X, vertices 8..11.
+        -0.5f, -0.5f, -0.5f,            0.0f, 0.0f,
+        -0.5f, -0.5f,  0.5f,            1.0f, 0.0f,
+        -0.5f,  0.5f,  0.5f,            1.0f, 1.0f,
+        -0.5f,  0.5f, -0.5f,            0.0f, 1.0f,
+        // Right: +X, vertices 12..15.
+         0.5f, -0.5f,  0.5f,            0.0f, 0.0f,
+         0.5f, -0.5f, -0.5f,            1.0f, 0.0f,
+         0.5f,  0.5f, -0.5f,            1.0f, 1.0f,
+         0.5f,  0.5f,  0.5f,            0.0f, 1.0f,
+        // Top: +Y, vertices 16..19.
+        -0.5f,  0.5f,  0.5f,            0.0f, 0.0f,
+         0.5f,  0.5f,  0.5f,            1.0f, 0.0f,
+         0.5f,  0.5f, -0.5f,            1.0f, 1.0f,
+        -0.5f,  0.5f, -0.5f,            0.0f, 1.0f,
+        // Bottom: -Y, vertices 20..23.
+        -0.5f, -0.5f, -0.5f,            0.0f, 0.0f,
+         0.5f, -0.5f, -0.5f,            1.0f, 0.0f,
+         0.5f, -0.5f,  0.5f,            1.0f, 1.0f,
+        -0.5f, -0.5f,  0.5f,            0.0f, 1.0f
     };
-
-    // Two counterclockwise triangles share corners 0 and 2.
+ 
     const unsigned int indices[] = {
-        0, 1, 2, // First triangle.
-        2, 3, 0  // Second triangle.
+         0,  1,  2,  2,  3,  0, // Front.
+         4,  5,  6,  6,  7,  4, // Back.
+         8,  9, 10, 10, 11,  8, // Left.
+        12, 13, 14, 14, 15, 12, // Right.
+        16, 17, 18, 18, 19, 16, // Top.
+        20, 21, 22, 22, 23, 20  // Bottom.
     };
 
     GLuint vao = 0;
@@ -266,6 +323,11 @@ void main() {
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
+    // Keep the closest fragment when faces overlap in screen space.
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glClearDepth(1.0f);
+
     // The clear color stays in the context until we change it.
     glClearColor(0.10f, 0.20f, 0.35f, 1.0f);
 
@@ -286,12 +348,19 @@ void main() {
         glViewport(viewportX, viewportY, viewportSide, viewportSide);
 
         // Clear the framebuffer to the color we set earlier.
-        glClear(GL_COLOR_BUFFER_BIT);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glUseProgram(shaderProgram);
         glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, blockTexture);
         glBindVertexArray(vao);
-        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
+
+        // The first 24 indices describe four sides sharing one material.
+        glBindTexture(GL_TEXTURE_2D, blockTextures[0]);
+        glDrawElements(GL_TRIANGLES, 24, GL_UNSIGNED_INT, nullptr);
+        // Offsets are measured in bytes inside the bound element buffer.
+        glBindTexture(GL_TEXTURE_2D, blockTextures[1]);
+        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, reinterpret_cast<const void*>(24 * sizeof(unsigned int)));
+        glBindTexture(GL_TEXTURE_2D, blockTextures[2]);
+        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, reinterpret_cast<const void*>(30 * sizeof(unsigned int)));
 
         // Present the rendered image to the window and wait for user input.
         glfwSwapBuffers(window);
@@ -304,7 +373,7 @@ void main() {
     glDeleteVertexArrays(1, &vao);
     glDeleteBuffers(1, &vbo);
     glDeleteBuffers(1, &ebo);
-    glDeleteTextures(1, &blockTexture);
+    glDeleteTextures(3, blockTextures);
     glDeleteProgram(shaderProgram);
 
     // Destroying the window also invalidates its context and window handle.
