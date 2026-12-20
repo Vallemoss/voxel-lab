@@ -8,7 +8,7 @@
 
 // Reset pose: keep this position aligned with CameraState::position
 void resetCameraPose(CameraState& camera) {
-    camera.position = glm::vec3(2.0f, 1.5f, 3.0f);
+    camera.position = glm::vec3(6.0f, 5.0f, 8.0f);
     const glm::vec3 direction = glm::normalize(-camera.position);
     camera.yawDegrees = glm::degrees(std::atan2(direction.z, direction.x));
     camera.pitchDegrees = glm::degrees(std::asin(direction.y));

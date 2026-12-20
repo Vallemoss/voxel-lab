@@ -9,6 +9,7 @@
 #include "src/Camera.hpp"
 #include "src/Input.hpp"
 #include "src/Renderer.hpp"
+#include "src/World.hpp"
 
 int main() {
 
@@ -54,6 +55,9 @@ int main() {
     std::cout << "OpenGL context: " << contextMajor << "." << contextMinor << '\n';
 
     // Scene and controls
+    World world;
+    initializeTestWorld(world);
+    std::cout << "World grid: " << WorldWidth << "x" << WorldHeight << "x" << WorldDepth << "; cells: " << WorldCellCount << "; blocks: " << countBlocks(world) << '\n';
     RendererState renderer;
     if (!initializeRenderer(renderer)) {
         glfwDestroyWindow(window);
@@ -85,7 +89,7 @@ int main() {
             previousTime = glfwGetTime();
             continue;
         }
-        drawFrame(renderer, camera, frameBufferWidth, frameBufferHeight);
+        drawFrame(renderer, camera, world, frameBufferWidth, frameBufferHeight);
         glfwSwapBuffers(window);
     }
 

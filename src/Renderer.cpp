@@ -4,6 +4,7 @@
 
 #include "Renderer.hpp"
 #include "Camera.hpp"
+#include "World.hpp"
 
 #include <iostream>
 #include "stb_image.h"
@@ -282,35 +283,57 @@ void main() {
     return true;
 }
 
-// Frame rendering
-void drawFrame(const RendererState& renderer, const CameraState& camera, int frameBufferWidth, int frameBufferHeight) {
+// World rendering: reuse one cube mesh for every occupied cell
+void drawFrame(const RendererState& renderer, const CameraState& camera, const World& world, int frameBufferWidth, int frameBufferHeight) {
     if (frameBufferWidth <= 0 || frameBufferHeight <= 0) {
         return;
     }
-    const glm::mat4 model(1.0f);
+
+    // Frame-wide view and projection
     const glm::vec3 forward = cameraForward(camera);
     const glm::mat4 view = glm::lookAtRH(camera.position, camera.position + forward, camera.worldUp);
     glViewport(0, 0, frameBufferWidth, frameBufferHeight);
     const float aspect = static_cast<float>(frameBufferWidth) / static_cast<float>(frameBufferHeight);
-    glm::mat4 projection = glm::perspectiveRH_NO(glm::radians(renderer.verticalFovDegrees), aspect, renderer.nearPlane, renderer.farPlane);
+    const glm::mat4 projection = glm::perspectiveRH_NO(glm::radians(renderer.verticalFovDegrees), aspect, renderer.nearPlane, renderer.farPlane);
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glUseProgram(renderer.shaderProgram);
-    // GLM is column-major; upload without transposing
-    glUniformMatrix4fv(renderer.modelLocation, 1, GL_FALSE, glm::value_ptr(model));
     glUniformMatrix4fv(renderer.viewLocation, 1, GL_FALSE, glm::value_ptr(view));
     glUniformMatrix4fv(renderer.projectionLocation, 1, GL_FALSE, glm::value_ptr(projection));
     glActiveTexture(GL_TEXTURE0);
     glBindVertexArray(renderer.vao);
 
-    // Material groups: sides, top, bottom; element offsets are bytes
-    glBindTexture(GL_TEXTURE_2D, renderer.blockTextures[0]);
-    glDrawElements(GL_TRIANGLES, 24, GL_UNSIGNED_INT, nullptr);
-    glBindTexture(GL_TEXTURE_2D, renderer.blockTextures[1]);
-    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, reinterpret_cast<const void*>(24 * sizeof(unsigned int)));
-    glBindTexture(GL_TEXTURE_2D, renderer.blockTextures[2]);
-    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, reinterpret_cast<const void*>(30 * sizeof(unsigned int)));
+    // Grid coordinates become cube-center positions in world space
+    const float centerX = static_cast<float>(WorldWidth - 1) * 0.5f;
+    const float centerZ = static_cast<float>(WorldDepth - 1) * 0.5f;
+    for (int y = 0; y < WorldHeight; ++y) {
+        for (int z = 0; z < WorldDepth; ++z) {
+            for (int x = 0; x < WorldWidth; ++x) {
+                const BlockType type = getBlock(world, x, y, z);
+                if (type == BlockType::Air) {
+                    continue;
+                }
+                const glm::vec3 position(static_cast<float>(x) - centerX, static_cast<float>(y), static_cast<float>(z) - centerZ);
+                const glm::mat4 model = glm::translate(glm::mat4(1.0f), position);
+                glUniformMatrix4fv(renderer.modelLocation, 1, GL_FALSE, glm::value_ptr(model));
 
+                // Dirt uses one material for all faces
+                if (type == BlockType::Dirt) {
+                    glBindTexture(GL_TEXTURE_2D, renderer.blockTextures[2]);
+                    glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, nullptr);
+                    continue;
+                }
+
+                // Grass material groups: sides, top, bottom; offsets are bytes
+                glBindTexture(GL_TEXTURE_2D, renderer.blockTextures[0]);
+                glDrawElements(GL_TRIANGLES, 24, GL_UNSIGNED_INT, nullptr);
+                glBindTexture(GL_TEXTURE_2D, renderer.blockTextures[1]);
+                glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, reinterpret_cast<const void*>(24 * sizeof(unsigned int)));
+                glBindTexture(GL_TEXTURE_2D, renderer.blockTextures[2]);
+                glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, reinterpret_cast<const void*>(30 * sizeof(unsigned int)));
+            }
+        }
+    }
 }
 
 // GPU cleanup: the owning context must still be current

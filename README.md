@@ -4,15 +4,17 @@ A study project focused on learning C++, Computer Graphics, and Game Engines, ce
 
 ## PROJECT STATUS
 
-The textured-cube prototype is organized into separate camera, input and renderer source/header pairs. main.cpp coordinates the window, OpenGL loading, frame timing and shutdown. Camera contains the movement math; Input interprets platform events and held controls; Renderer owns GPU resources and draws the scene.
+The prototype now stores a finite 5 × 3 × 5 block grid independently of rendering. Its 75 cells contain 27 blocks: a 5 × 5 Grass platform and a two-block center pillar with Dirt below Grass. The remaining 48 cells are Air.
 
-I completed the file-separation acceptance checks, including camera controls, resizing, diagnostics and shutdown. The current control mapping uses Space to ascend and either Shift key to descend. The checks below cover this mapping and should be repeated after control changes.
+World contains cell types, bounds-checked access, test-scene initialization and occupied-cell counting using the C++ standard library. Renderer reads the world and reuses one cube mesh and three shared native 64 × 64 textures. Camera and Input retain free-flight controls, mouse capture and focus handling; main.cpp coordinates startup, frame timing and shutdown.
 
-Movement uses elapsed seconds and normalized combined directions. Mouse look uses cursor displacement. Escape and focus loss release capture; returning requires a fresh click. Camera updates are capped at 0.1 seconds, deliberately discarding excess interruption time.
+Completed the world-data and visual acceptance checks, including a grid with unequal dimensions, cell removal, material changes, empty and single-block scenes, camera controls, resizing and normal shutdown. The data-test executable runs without a window or graphics libraries.
 
-The cube uses model/view/perspective transforms through GLM 1.0.3, 24 face-specific vertices, 36 indices and three shared 64 × 64 textures. This is a development fly camera without gravity or collision. My next milestone is a small block grid with world data kept separate from rendering.
+The camera starts and resets at (6, 5, 8), looking toward the origin. Space ascends and either Shift descends. Movement is normalized and time-based, with the existing 0.1-second camera-step cap. This remains a development fly camera without collision or gravity.
 
-Startup diagnostics report GLFW, the OpenGL context, loaded textures and controls. Normal closure returns 0; initialization, shader, uniform and texture failures report diagnostics in English and return 1.
+The renderer still submits complete cubes, including internal faces. Chunk storage, surface-mesh generation and performance comparisons remain future work. My next milestone is CMake automation for the application and its independent world-data tests.
+
+Startup diagnostics report GLFW/OpenGL, grid dimensions, cell/block counts, textures and controls. Normal closure returns 0; initialization, shader, uniform and texture failures report diagnostics in English and return 1.
 
 ## LICENSE AND AUTHORSHIP
 
@@ -84,7 +86,10 @@ Features will be checked off after implementing and testing them. Unchecked item
 
 ### Voxel world and interaction
 
-- [ ] Define block types and block states separately from their meshes.
+- [x] Define basic block types independently of their meshes.
+- [x] Store and draw a small finite block grid with shared geometry and textures.
+- [x] Test world access, bounds, initialization and occupied-cell counts independently of graphics.
+- [ ] Add block-specific states independently of their meshes.
 - [ ] Store a small world in chunks.
 - [ ] Build chunk meshes that omit fully hidden faces between opaque cubes.
 - [ ] Select, break and place blocks.
@@ -182,6 +187,10 @@ voxel-lab/
     Input.cpp
     Renderer.hpp
     Renderer.cpp
+    World.hpp
+    World.cpp
+  tests/
+    world_tests.cpp
   assets/textures/blocks/
   external/glad/
   external/stb/
@@ -196,7 +205,9 @@ voxel-lab/
 | main.cpp | Window/context setup, frame timing, orchestration and shutdown order. |
 | Camera | Pose, direction, normalized movement and rotation math; depends on GLM. |
 | Input | Keyboard/mouse controls, capture, focus and activity state; applies changes to the camera. |
-| Renderer | Shaders, textures, geometry, transforms, drawing and GPU resource cleanup. |
+| Renderer | Shaders, textures, shared geometry, transforms, world drawing and GPU resource cleanup. |
+| World | Finite cell storage, coordinate bounds, block access, scene initialization and counts; standard-library only. |
+| tests/world_tests.cpp | Independent executable for world-data checks. |
 
 Only runtime assets are included in this public tree. I keep editable art masters locally under art/textures/blocks/, which is ignored by Git and backed up separately. They are not required to build or run the program.
 
@@ -213,25 +224,43 @@ gcc -std=c11 -Iexternal/glad/include -c external/glad/src/gl.c -o gl.o
 g++ -std=c++20 -Wall -Wextra -Wpedantic -Iexternal/stb -c external/stb/stb_image.cpp -o stb_image.o
 ```
 
-Compile the four application translation units.
+Compile the five application translation units.
 
 ```powershell
+g++ -std=c++20 -Wall -Wextra -Wpedantic -c src/World.cpp -o world.o
 g++ -std=c++20 -Wall -Wextra -Wpedantic -c src/Camera.cpp -o camera.o
 g++ -std=c++20 -Wall -Wextra -Wpedantic -DGLFW_DLL -DGLFW_INCLUDE_NONE -c src/Input.cpp -o input.o
 g++ -std=c++20 -Wall -Wextra -Wpedantic -Iexternal/glad/include -Iexternal/stb -c src/Renderer.cpp -o renderer.o
 g++ -std=c++20 -Wall -Wextra -Wpedantic -DGLFW_DLL -DGLFW_INCLUDE_NONE -Iexternal/glad/include -c main.cpp -o main.o
 ```
 
-Link all six objects with GLFW, then run.
+Link all seven objects with GLFW, then run.
 
 ```powershell
-g++ main.o camera.o input.o renderer.o gl.o stb_image.o -o voxel.exe -lglfw3
+g++ main.o camera.o input.o renderer.o world.o gl.o stb_image.o -o voxel.exe -lglfw3
 .\voxel.exe
 ```
 
-After editing a .cpp, recompile its object and link again. After editing a header, recompile all application units that depend on it directly or indirectly; rebuilding all four is a simple option at this scale. Reuse dependency objects while their source, headers and build options remain unchanged. GLM requires no separate object or -lglm.
+After editing a .cpp, recompile its object and link again. After editing a header, recompile all application units that depend on it directly or indirectly; rebuilding all five application units is a simple option at this scale. Rebuild the data tests when World.hpp or World.cpp changes. Reuse dependency objects while their source, headers and build options remain unchanged. GLM requires no separate object or -lglm.
 
 Run from the project root for relative texture paths. PNG changes take effect after restarting the application. The UCRT64 PATH entry supplies the GLFW DLL and compiler runtime libraries for this development setup.
+
+## WORLD DATA TESTS
+
+Build and run the separate test executable from the project root. These commands need only the standard C++ library; do not link this test main into voxel.exe.
+
+```powershell
+g++ -std=c++20 -Wall -Wextra -Wpedantic tests/world_tests.cpp src/World.cpp -o world-tests.exe
+.\world-tests.exe
+```
+
+Expected output for the restored default dimensions:
+
+```text
+World tests passed; cells: 75; blocks: 27
+```
+
+Both compilation and execution should return 0. The tests use assert and are compiled without NDEBUG. They check distinct cell addresses on all axes, invalid-write rejection without array changes, outside queries as Air, replacement/removal, counts and repeatable initialization. The executable is ignored; its source is tracked under tests/.
 
 ## USEFUL SETTINGS
 
@@ -243,11 +272,12 @@ These settings are edited in source and take effect after recompilation and link
 | mouseSensitivity | src/Input.hpp, InputState | 0.10f degrees/cursor unit | 0.05f halves mouse-look sensitivity. |
 | verticalFovDegrees | src/Renderer.hpp, RendererState | 45.0f degrees | 60.0f gives a wider vertical field of view. Keep it strictly between 0 and 180 degrees. |
 | nearPlane / farPlane | src/Renderer.hpp, RendererState | 0.1f / 100.0f world units | Increase farPlane to see farther. Keep 0 < nearPlane < farPlane; very small near values reduce depth precision. |
-| Initial/reset position | src/Camera.hpp position and src/Camera.cpp resetCameraPose | (2.0f, 1.5f, 3.0f) | Change both copies consistently. Reset aims toward the origin, so choose a nonzero position. |
+| Startup/reset position | src/Camera.cpp, resetCameraPose | (6.0f, 5.0f, 8.0f) | Startup and R call this function. Keep CameraState::position in Camera.hpp aligned when editing; reset aims at the origin, so choose a nonzero position. |
 | Window dimensions | main.cpp, glfwCreateWindow arguments | 960 × 540 | Try 1280 × 720. These are initial window dimensions; framebuffer size is queried every frame. |
 | VSync request | main.cpp, glfwSwapInterval argument | 1 | 0 disables requested synchronization for a timing experiment; the driver may override it. Movement remains time-based. |
 | Background color | src/Renderer.cpp, glClearColor arguments | (0.10f, 0.20f, 0.35f, 1.0f) | Edit RGB components between 0 and 1 to change the background. Keep alpha 1 for an opaque clear color. |
 | Face texture paths | src/Renderer.cpp, texturePaths | grass_side.png, grass_top.png, dirt.png | Assign other 64 × 64 PNGs to sides, top and bottom in that order. |
+| Test-grid dimensions | src/World.hpp, WorldWidth / WorldHeight / WorldDepth | 5 / 3 / 5 cells | Each dimension is at least 3 for this exercise. A 3 / 4 / 4 grid has 48 cells and 14 blocks. Rebuild dependent units and data tests. |
 
 Restore temporary experiments before committing. Input flags, GPU handles and mesh-layout constants are implementation state rather than appearance or control settings.
 
@@ -268,39 +298,34 @@ The camera starts with a free cursor. Click inside the active window to begin co
 
 ## CURRENT MILESTONE CHECKS
 
-The modularization passed its acceptance checks. Repeat these checks for the Space/Shift controls and after further changes; manual timing comparisons are approximate, not benchmarks.
+I completed these checks for the finite block grid. Restore temporary changes before the final build and commit.
 
 | Test | Expected result |
 | --- | --- |
-| Compile each source and link all six objects. | No warnings or unresolved references. |
-| Launch without clicking. | Same textured perspective cube, free cursor, diagnostics and updated control help. |
-| Capture the mouse and use mouse look/WASD. | Orientation and normalized continuous movement are preserved. |
-| Hold Space, Left Shift and Right Shift separately. | Space ascends; either Shift descends along world Y. |
-| Hold both Shift keys. | Same downward speed as one Shift, not twice the speed. |
-| Hold Space and Shift. | Vertical inputs cancel. |
-| Press E and Q without movement keys. | Neither key moves the camera. |
-| Test diagonals and opposite WASD inputs. | Diagonals keep the same speed magnitude; opposite directions cancel. |
-| Press Escape while moving; hold the left button and release Escape. | Cursor is free and capture waits for a fresh click. |
-| Press R after moving/turning. | Initial camera pose returns once per press, without a mouse-sample jump. |
-| Switch away and return, including a quick Alt+Tab cycle. | Paused while inactive; free cursor and no accumulated jump on return. |
-| Minimize/restore and resize wide/tall. | Responsive return and correct proportions. |
-| Temporarily request VSync 0, then restore 1. | Approximately equivalent movement over similar durations at typical update rates. |
-| Temporarily use a missing third texture path, rebuild and run. | English diagnostic, partial cleanup and process exit 1. Restore the path. |
-| Temporarily query missingView instead of view, rebuild and run. | Uniform diagnostic and exit 1 before image loading. Restore the name. |
-| Restore temporary edits, rebuild and close normally. | Exit 0; cursor and resources released. |
-| Inspect git status --short. | Source/header changes are visible; objects and executable remain ignored. |
+| Build and run world-tests.exe. | No window; success message with 75 cells and 27 blocks; exit 0. |
+| Compile the five application units and link all seven objects. | No compiler warnings or unresolved references. |
+| Launch without clicking. | A 5 × 5 platform and two-block center pillar; free cursor; grid diagnostic reports 75 cells and 27 blocks. |
+| Inspect the pillar and platform. | Grass platform, Dirt at center y=1 and Grass at center y=2. |
+| Fly around and below the scene. | Adjacent cubes meet, textures retain their orientation, and bottom materials remain correct. |
+| Temporarily set cell (4,0,4) to Air after initialization. | Corner hole; count becomes 26. |
+| Temporarily change center cell (2,1,2) from Dirt to Grass. | Material changes; count remains 27. |
+| Temporarily clear all cells to Air. | Count 0 and the blue background; application remains responsive. |
+| Temporarily clear the world and place one Grass at (2,0,2). | One central cube; count 1. |
+| Temporarily use dimensions 3 × 4 × 4 and rebuild the application/tests. | A 3 × 4 platform and pillar; 48 cells, 14 blocks and passing data tests. Restore 5 × 3 × 5. |
+| Use mouse/WASD, Space/Shift, Escape and R. | Existing controls work; R returns to (6,5,8) looking toward the origin. |
+| Switch focus, minimize/restore and resize wide/tall. | No accumulated movement jump, free cursor on return and correct proportions. |
+| Restore changes, rebuild and close normally. | Default scene of 27 blocks and exit 0. |
+| Inspect git status --short. | World sources and test source are tracked when added; objects, executables and local art remain ignored. |
 
-Inspect `$LASTEXITCODE` immediately after exit. Retain the earlier projection, material, depth-order, shader and texture checks as regressions.
+Inspect `$LASTEXITCODE` immediately after each process ends. Retain the earlier control, projection, shader, texture and failure-cleanup checks as regressions. Timing benchmarks have not been performed for this milestone.
 
 ### Implementation notes
 
-CameraState contains pose and movement settings. InputState contains mouse sampling, capture, activity and key-transition state. The window stores a non-owning InputState pointer for its focus callback; main keeps it alive at a stable address until detachInput clears the association.
+World stores BlockType values in a fixed std::array. The prototype types are Air, Grass and Dirt; their numbers are not a save-file format. Coordinates are checked before converting to a linear index. X varies first, then Z and then Y: index = x + WorldWidth × (z + WorldDepth × y). Queries outside the finite grid return Air; invalid writes return false without modifying storage.
 
-Input converts held keys into a combined direction and mouse displacement into angular changes. Camera normalizes nonzero movement, applies speed × elapsed seconds, wraps yaw and limits pitch. The active loop polls events; inactive windows wait with a timeout and reset timing/sampling before resuming. The 0.1-second cap discards excess interruption time rather than implementing a fixed-step simulation.
+The renderer receives const World&, skips Air and translates the shared unit cube to each occupied cell. For the default grid, X/Z cell coordinates 0..4 become cube-center positions -2..2. View/projection are uploaded once per frame; model is uploaded per block. Grass uses the three existing material groups, and Dirt uses one material for all faces. Complete cube faces are still submitted, including surfaces hidden by neighbors.
 
-RendererState owns the GPU handles and cannot be copied. initializeRenderer cleans partial failures; drawFrame reads the camera and framebuffer dimensions without querying input or swapping buffers. main detaches input and calls shutdownRenderer while the context is current, before destroying the window.
-
-The renderer retains model/view/projection transforms, perspective-correct texture interpolation, face-specific cube vertices and depth testing. GLM matrices are uploaded without transposition. Original ownership and layout constraints remain documented with concise English block comments.
+World depends only on the standard library. Camera/Input continue to own their respective pose/control state, and the window holds a non-owning InputState pointer. main keeps states alive, detaches input and releases GPU resources before destroying the context. World does not own or copy those graphics resources.
 
 ## TEXTURE ASSETS AND DECODER
 
@@ -316,9 +341,9 @@ The decoder header, license and pinned source record remain under external/stb/.
 
 ## NEXT RENDERING MILESTONE
 
-A small grid of blocks will be introduced with explicit world data kept separate from drawing. This will provide a countable scene before chunk storage and mesh generation. Build automation with CMake is planned as the project gains more source files.
+Automate the application build and independent world-data tests with CMake. There are now five application translation units and a separate test executable, making the build rules a useful next responsibility to encode.
 
-Texture arrays will be evaluated for uniform block tiles when a representative world mesh is available. Terrain batching and atlas-versus-array measurements remain future work.
+After that, I will develop region/chunk storage and surface-mesh generation from block data. The finite full-cube scene provides a correctness baseline for face counts, borders and rendering comparisons. Texture arrays and batching will be evaluated with representative world meshes and measurements.
 
 ## WHAT I'VE LEARNED SO FAR
 
@@ -368,5 +393,10 @@ Texture arrays will be evaluated for uniform block tiles when a representative w
 - How to keep comments focused on block purpose, ownership and constraints.
 - Why native texel detail differs from file dimensions and how to review texture repetition.
 - How ignored local art sources differ from runtime assets tracked in Git.
+- How enum class names cell types and constexpr dimensions define a fixed std::array.
+- How a 3D cell coordinate maps to a linear index and why bounds must be checked before unsigned conversion.
+- How occupied cells differ from rendered meshes and shared GPU resources.
+- How per-block model transforms reuse geometry while view/projection remain frame-wide.
+- How independent data tests verify bounds, replacement, removal, counts and initialization without graphics.
 - How to test changes, investigate errors and record progress with Git.
 

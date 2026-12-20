@@ -9,7 +9,7 @@
 
 // Camera pose and movement settings
 struct CameraState {
-    glm::vec3 position{2.0f, 1.5f, 3.0f};
+    glm::vec3 position{6.0f, 5.0f, 8.0f};
     glm::vec3 worldUp{0.0f, 1.0f, 0.0f};
     float yawDegrees = 0.0f;
     float pitchDegrees = 0.0f;

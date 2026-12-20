@@ -8,6 +8,7 @@
 #include <glad/gl.h>
 
 struct CameraState;
+struct World;
 
 // GPU resources and projection settings
 struct RendererState {
@@ -32,7 +33,7 @@ struct RendererState {
 
 // Requires a current context, loaded GLAD and a fresh state
 bool initializeRenderer(RendererState& renderer);
-void drawFrame(const RendererState& renderer, const CameraState& camera, int frameBufferWidth, int frameBufferHeight);
+void drawFrame(const RendererState& renderer, const CameraState& camera, const World& world, int frameBufferWidth, int frameBufferHeight);
 // Release partial or complete state before destroying its context
 void shutdownRenderer(RendererState& renderer);
 
