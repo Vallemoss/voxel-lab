@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: 2026 Vallemoss
+# SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+# See LICENSE for local-use permissions and redistribution restrictions.
+
+cmake_minimum_required(VERSION 3.26)
+project(VoxelLab LANGUAGES C CXX)
+
+# Language standards
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Tooling and local tests
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+include(CTest)
+option(VOXEL_BUILD_GAME "Build the OpenGL application" ON)
+
+# Shared world data: no graphics dependency
+add_library(voxel_world STATIC src/World.cpp)
+target_include_directories(voxel_world PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_options(voxel_world PRIVATE -Wall -Wextra -Wpedantic)
+
+if(VOXEL_BUILD_GAME)
+    # Installed dependencies: use the UCRT64 packages
+    find_package(glfw3 3.3 CONFIG REQUIRED)
+    find_package(glm CONFIG REQUIRED)
+
+    # Vendored GLAD, compiled as C
+    add_library(voxel_glad STATIC external/glad/src/gl.c)
+    target_include_directories(voxel_glad PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/external/glad/include")
+
+    # Vendored PNG decoder, implemented in one translation unit
+    add_library(voxel_stb STATIC external/stb/stb_image.cpp)
+    target_include_directories(voxel_stb PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/external/stb")
+
+    # Game executable
+    add_executable(voxel
+        main.cpp
+        src/Camera.cpp
+        src/Input.cpp
+        src/Renderer.cpp
+    )
+    target_compile_definitions(voxel PRIVATE GLFW_INCLUDE_NONE)
+    target_compile_options(voxel PRIVATE -Wall -Wextra -Wpedantic)
+    target_link_libraries(voxel PRIVATE voxel_world voxel_glad voxel_stb glfw glm::glm)
+endif()
+
+# Data tests: keep assert active even when Release defines NDEBUG
+if(BUILD_TESTING)
+    add_executable(world_tests tests/world_tests.cpp)
+    target_compile_options(world_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(world_tests PRIVATE voxel_world)
+    add_test(NAME world_data COMMAND world_tests)
+endif()

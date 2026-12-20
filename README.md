@@ -4,17 +4,15 @@ A study project focused on learning C++, Computer Graphics, and Game Engines, ce
 
 ## PROJECT STATUS
 
-The prototype now stores a finite 5 × 3 × 5 block grid independently of rendering. Its 75 cells contain 27 blocks: a 5 × 5 Grass platform and a two-block center pillar with Dirt below Grass. The remaining 48 cells are Air.
+The prototype stores a finite 5 × 3 × 5 block grid independently of rendering: 75 cells, 27 occupied blocks and 48 Air cells. The scene is a 5 × 5 Grass platform with Dirt and Grass stacked above its center. The renderer reuses one cube mesh and three shared native 64 × 64 textures.
 
-World contains cell types, bounds-checked access, test-scene initialization and occupied-cell counting using the C++ standard library. Renderer reads the world and reuses one cube mesh and three shared native 64 × 64 textures. Camera and Input retain free-flight controls, mouse capture and focus handling; main.cpp coordinates startup, frame timing and shutdown.
+The build is now described in CMakeLists.txt. CMake generates Ninja rules for the game, shared world-data code, vendored GLAD/stb_image and independent data tests. I validated Debug and Release builds, CTest execution, incremental rebuilding, header dependencies, controlled test failure and the data-only configuration. IntelliSense uses the generated compile_commands.json.
 
-Completed the world-data and visual acceptance checks, including a grid with unequal dimensions, cell removal, material changes, empty and single-block scenes, camera controls, resizing and normal shutdown. The data-test executable runs without a window or graphics libraries.
+World contains bounds-checked cell access, initialization and counting using only the C++ standard library. Camera and Input retain time-based free-flight controls, mouse capture and focus handling. The camera starts/resets at (6,5,8); Space ascends and either Shift descends. There is no player collision or gravity yet.
 
-The camera starts and resets at (6, 5, 8), looking toward the origin. Space ascends and either Shift descends. Movement is normalized and time-based, with the existing 0.1-second camera-step cap. This remains a development fly camera without collision or gravity.
+The renderer still draws complete cubes, including internal faces. My next milestones are region/chunk representation and exposed-surface mesh generation, using the finite scene and data tests as a correctness baseline. Performance comparisons remain future work.
 
-The renderer still submits complete cubes, including internal faces. Chunk storage, surface-mesh generation and performance comparisons remain future work. My next milestone is CMake automation for the application and its independent world-data tests.
-
-Startup diagnostics report GLFW/OpenGL, grid dimensions, cell/block counts, textures and controls. Normal closure returns 0; initialization, shader, uniform and texture failures report diagnostics in English and return 1.
+Startup diagnostics report GLFW/OpenGL, grid dimensions and counts, textures and controls. Normal closure returns 0; initialization, shader, uniform and texture failures report diagnostics in English and return 1.
 
 ## LICENSE AND AUTHORSHIP
 
@@ -82,7 +80,9 @@ Features will be checked off after implementing and testing them. Unchecked item
 - [x] Base camera movement on elapsed time and normalize combined movement.
 - [x] Handle mouse capture, release, focus changes and camera reset.
 - [x] Separate camera, input and rendering responsibilities into source and header files.
-- [ ] Automate the build with CMake.
+- [x] Automate the build with CMake and Ninja.
+- [x] Run independent world-data tests with CTest in Debug and Release.
+- [x] Support a data-only build without game or graphics dependencies.
 
 ### Voxel world and interaction
 
@@ -131,6 +131,8 @@ Features will be checked off after implementing and testing them. Unchecked item
 - Windows 11.
 - GCC 16.2.0 from MSYS2 UCRT64, available on PATH.
 - C++20 for project code and C11 for the generated GLAD source.
+- CMake 4.5.1 and CTest 4.5.1; the build recipe requires CMake 3.26 or later.
+- Ninja 1.13.2.
 - GLFW 3.5.1.
 - GLAD 2.0.8, generated for OpenGL 3.3 Core with no extensions.
 - GLM 1.0.3, installed through MSYS2 UCRT64 and used through its headers.
@@ -138,15 +140,17 @@ Features will be checked off after implementing and testing them. Unchecked item
 
 The OpenGL context version reported at runtime may be newer than 3.3.
 
-## SETTING UP GLFW AND GLM ON WINDOWS
+## SETTING UP THE WINDOWS TOOLCHAIN
 
-Install GLFW and GLM from the MSYS2 UCRT64 terminal.
+Install the compiler, build tools, GLFW and GLM from the MSYS2 UCRT64 terminal:
 
 ```bash
-pacman -S --needed mingw-w64-ucrt-x86_64-glfw mingw-w64-ucrt-x86_64-glm
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-glfw mingw-w64-ucrt-x86_64-glm
 ```
 
-Use the UCRT64 packages for the compiler, GLFW and GLM. With the default MSYS2 installation, add `C:\msys64\ucrt64\bin` to your user PATH and reopen the terminal.
+Use the UCRT64 packages consistently. With the default installation, add `C:\msys64\ucrt64\bin` to your user PATH and open a new terminal if necessary. The environment section records the versions used for this milestone; package-manager versions may change.
+
+GLAD and stb_image are already included in external/ with their notices. GLFW and GLM are discovered through their installed CMake package configurations.
 
 ## GLAD DEPENDENCY
 
@@ -179,6 +183,7 @@ GLM is used through its headers, so the build does not require a separate glm.o 
 
 ```text
 voxel-lab/
+  CMakeLists.txt
   main.cpp
   src/
     Camera.hpp
@@ -202,6 +207,7 @@ voxel-lab/
 
 | Module | Responsibility |
 | --- | --- |
+| CMakeLists.txt | Build targets, dependency discovery, language standards, options and CTest registration. |
 | main.cpp | Window/context setup, frame timing, orchestration and shutdown order. |
 | Camera | Pose, direction, normalized movement and rotation math; depends on GLM. |
 | Input | Keyboard/mouse controls, capture, focus and activity state; applies changes to the camera. |
@@ -213,58 +219,99 @@ Only runtime assets are included in this public tree. I keep editable art master
 
 Headers declare interfaces and shared types. Each implementation is compiled separately and linked once. Personal checkpoint guides and reference solutions remain outside this repository.
 
-## COMPILE AND RUN
+## BUILD, TEST AND RUN
 
-Close the application before rebuilding. Run these commands one at a time from PowerShell in the project root. Check `$LASTEXITCODE` after each compile/link command; continue when it is 0.
+Close the corresponding game executable before rebuilding. Run these commands one at a time from PowerShell in the project root and check `$LASTEXITCODE` after each process; continue when it is 0.
 
-Compile the dependencies. GLAD is C11; the PNG decoder implementation is C++ and is compiled exactly once.
+### Debug
 
-```powershell
-gcc -std=c11 -Iexternal/glad/include -c external/glad/src/gl.c -o gl.o
-g++ -std=c++20 -Wall -Wextra -Wpedantic -Iexternal/stb -c external/stb/stb_image.cpp -o stb_image.o
-```
-
-Compile the five application translation units.
+Configure the Ninja build with the UCRT64 compilers and installed package prefix:
 
 ```powershell
-g++ -std=c++20 -Wall -Wextra -Wpedantic -c src/World.cpp -o world.o
-g++ -std=c++20 -Wall -Wextra -Wpedantic -c src/Camera.cpp -o camera.o
-g++ -std=c++20 -Wall -Wextra -Wpedantic -DGLFW_DLL -DGLFW_INCLUDE_NONE -c src/Input.cpp -o input.o
-g++ -std=c++20 -Wall -Wextra -Wpedantic -Iexternal/glad/include -Iexternal/stb -c src/Renderer.cpp -o renderer.o
-g++ -std=c++20 -Wall -Wextra -Wpedantic -DGLFW_DLL -DGLFW_INCLUDE_NONE -Iexternal/glad/include -c main.cpp -o main.o
+cmake -S . -B build/debug -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DCMAKE_PREFIX_PATH=C:/msys64/ucrt64 -DBUILD_TESTING=ON -DVOXEL_BUILD_GAME=ON
 ```
 
-Link all seven objects with GLFW, then run.
+Build and run the registered data test:
 
 ```powershell
-g++ main.o camera.o input.o renderer.o world.o gl.o stb_image.o -o voxel.exe -lglfw3
-.\voxel.exe
+cmake --build build/debug --parallel 2
+ctest --test-dir build/debug --output-on-failure --no-tests=error
 ```
 
-After editing a .cpp, recompile its object and link again. After editing a header, recompile all application units that depend on it directly or indirectly; rebuilding all five application units is a simple option at this scale. Rebuild the data tests when World.hpp or World.cpp changes. Reuse dependency objects while their source, headers and build options remain unchanged. GLM requires no separate object or -lglm.
+Expected: world_data passes, one test is executed and CTest returns 0. Launch the game from the project root:
 
-Run from the project root for relative texture paths. PNG changes take effect after restarting the application. The UCRT64 PATH entry supplies the GLFW DLL and compiler runtime libraries for this development setup.
+```powershell
+.\build\debug\voxel.exe
+```
+
+The executable path does not change its working directory. The game still loads assets/textures/blocks/ relative to that directory, so start it from the project root. Assets are not copied into build/. A root-level voxel.exe left from manual compilation is a different build output.
+
+### Release
+
+Use a separate build directory:
+
+```powershell
+cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DCMAKE_PREFIX_PATH=C:/msys64/ucrt64 -DBUILD_TESTING=ON -DVOXEL_BUILD_GAME=ON
+cmake --build build/release --parallel 2
+ctest --test-dir build/release --output-on-failure --no-tests=error
+.\build\release\voxel.exe
+```
+
+Release uses the toolchain's optimized configuration. The world_tests target adds -UNDEBUG after the configuration flags to keep assert active, including in Release. The scene and control rules remain the same; build configuration alone is not a performance benchmark.
+
+### Incremental builds and target options
+
+After editing source, build again and run the tests. Ninja rebuilds the affected translation units and dependent targets; an unchanged build reports no work to do. Include dependencies track header changes. Register a new .cpp in the appropriate CMake target when adding source files.
+
+World.cpp belongs to voxel_world and is compiled once per configuration for use by both executables. GLAD is compiled as C11; stb_image is implemented in one C++ translation unit. Imported glfw/glm targets provide their usage requirements, including GLFW_DLL from the installed glfw target. The game defines GLFW_INCLUDE_NONE.
+
+| Option | Default used here | Purpose |
+| --- | --- | --- |
+| CMAKE_BUILD_TYPE | Debug or Release in separate directories | Select configuration-specific compiler options. |
+| BUILD_TESTING | ON | Build world_tests and register world_data with CTest. |
+| VOXEL_BUILD_GAME | ON | Build the OpenGL application and its dependencies. Set OFF for data-only work. |
+
+Build caches belong to their build directories. Use a new directory under build/ when selecting a different compiler or generator. The UCRT64 PATH entry supplies the GLFW DLL and compiler runtime libraries for this setup. PNG edits take effect after restarting the application.
 
 ## WORLD DATA TESTS
 
-Build and run the separate test executable from the project root. These commands need only the standard C++ library; do not link this test main into voxel.exe.
+CTest runs world_tests from the selected build directory. Add -V to see its output on success:
 
 ```powershell
-g++ -std=c++20 -Wall -Wextra -Wpedantic tests/world_tests.cpp src/World.cpp -o world-tests.exe
-.\world-tests.exe
+ctest --test-dir build/debug -V --no-tests=error
 ```
 
-Expected output for the restored default dimensions:
+For the default grid, the executable prints:
 
 ```text
 World tests passed; cells: 75; blocks: 27
 ```
 
-Both compilation and execution should return 0. The tests use assert and are compiled without NDEBUG. They check distinct cell addresses on all axes, invalid-write rejection without array changes, outside queries as Air, replacement/removal, counts and repeatable initialization. The executable is ignored; its source is tracked under tests/.
+The tests check distinct addresses on all axes, invalid-write rejection without storage changes, outside queries as Air, replacement/removal, counts and repeatable initialization. They do not open a window. CTest treats nonzero process status as failure; --no-tests=error also rejects an empty test run. Build before testing after source changes.
+
+For a configuration that needs only world data and tests:
+
+```powershell
+cmake -S . -B build/data-only -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DVOXEL_BUILD_GAME=OFF -DBUILD_TESTING=ON
+cmake --build build/data-only --parallel 2
+ctest --test-dir build/data-only --output-on-failure --no-tests=error
+```
+
+This mode skips graphics-package discovery and game targets. It produces world_tests.exe and the world library, with no voxel.exe or graphics dependencies.
+
+## EDITOR CONFIGURATION
+
+CMake generates build/debug/compile_commands.json with the commands used for each translation unit. I use it to configure C/C++ IntelliSense. In the existing configuration in .vscode/c_cpp_properties.json, the property is:
+
+```json
+"compileCommands": "${workspaceFolder}/build/debug/compile_commands.json"
+```
+
+This is a property inside the configuration object, not a complete JSON file. Generate build/debug first, and preserve valid JSON commas when editing. The compilation database and machine-specific editor configuration remain ignored; CMakeLists.txt is the versioned build description.
 
 ## USEFUL SETTINGS
 
-These settings are edited in source and take effect after recompilation and linking. Values below describe the current defaults, not runtime controls.
+These settings are edited in source and take effect after rebuilding the corresponding configuration with CMake. Values below describe the current defaults, not runtime controls.
 
 | Setting | Location | Default | Useful change and effect |
 | --- | --- | --- | --- |
@@ -298,34 +345,31 @@ The camera starts with a free cursor. Click inside the active window to begin co
 
 ## CURRENT MILESTONE CHECKS
 
-I completed these checks for the finite block grid. Restore temporary changes before the final build and commit.
+I completed the CMake acceptance checks below, restoring temporary edits before the final builds. The finite scene remains 75 cells and 27 occupied blocks.
 
 | Test | Expected result |
 | --- | --- |
-| Build and run world-tests.exe. | No window; success message with 75 cells and 27 blocks; exit 0. |
-| Compile the five application units and link all seven objects. | No compiler warnings or unresolved references. |
-| Launch without clicking. | A 5 × 5 platform and two-block center pillar; free cursor; grid diagnostic reports 75 cells and 27 blocks. |
-| Inspect the pillar and platform. | Grass platform, Dirt at center y=1 and Grass at center y=2. |
-| Fly around and below the scene. | Adjacent cubes meet, textures retain their orientation, and bottom materials remain correct. |
-| Temporarily set cell (4,0,4) to Air after initialization. | Corner hole; count becomes 26. |
-| Temporarily change center cell (2,1,2) from Dirt to Grass. | Material changes; count remains 27. |
-| Temporarily clear all cells to Air. | Count 0 and the blue background; application remains responsive. |
-| Temporarily clear the world and place one Grass at (2,0,2). | One central cube; count 1. |
-| Temporarily use dimensions 3 × 4 × 4 and rebuild the application/tests. | A 3 × 4 platform and pillar; 48 cells, 14 blocks and passing data tests. Restore 5 × 3 × 5. |
-| Use mouse/WASD, Space/Shift, Escape and R. | Existing controls work; R returns to (6,5,8) looking toward the origin. |
-| Switch focus, minimize/restore and resize wide/tall. | No accumulated movement jump, free cursor on return and correct proportions. |
-| Restore changes, rebuild and close normally. | Default scene of 27 blocks and exit 0. |
-| Inspect git status --short. | World sources and test source are tracked when added; objects, executables and local art remain ignored. |
+| Configure Debug with Ninja and the UCRT64 compilers. | GNU toolchain detected, installed dependencies found, configuration/generation complete and exit 0. |
+| Build Debug. | voxel, world_tests and local libraries built without warnings or errors. |
+| Run CTest in Debug. | One world_data test passes; exit 0. |
+| Run build/debug/voxel.exe from the root. | Existing 27-block scene, native materials, controls, focus handling and normal shutdown are preserved. |
+| Build again without edits. | No compilation work is necessary. |
+| Temporarily add and then remove a comment in World.hpp. | Dependent units rebuild; unrelated units retain their objects; restored tests pass. |
+| Configure/build/test Release and launch it. | Separate optimized build, passing data tests and the same scene/control rules. |
+| Temporarily return 7 at the start of the test main, rebuild world_tests and run CTest. | Failure is detected. After restoring and rebuilding, the test passes again. |
+| Configure/build/test with VOXEL_BUILD_GAME=OFF. | World library and data test only; test passes without game/graphics sources or a game executable. |
+| Use the generated compilation database for IntelliSense. | C/C++ suggestions work with the build's include paths and definitions. |
+| Check ignore rules and Git status. | CMakeLists.txt is source; build caches, objects, libraries, executables, local editor settings and art remain ignored. |
 
-Inspect `$LASTEXITCODE` immediately after each process ends. Retain the earlier control, projection, shader, texture and failure-cleanup checks as regressions. Timing benchmarks have not been performed for this milestone.
+Check `$LASTEXITCODE` immediately after each command. I retain the earlier grid-access, material, camera, projection and cleanup checks as regressions. No performance comparison is claimed for this build-system milestone.
 
 ### Implementation notes
 
-World stores BlockType values in a fixed std::array. The prototype types are Air, Grass and Dirt; their numbers are not a save-file format. Coordinates are checked before converting to a linear index. X varies first, then Z and then Y: index = x + WorldWidth × (z + WorldDepth × y). Queries outside the finite grid return Air; invalid writes return false without modifying storage.
+The build graph separates voxel_world, voxel_glad, voxel_stb, voxel and world_tests. Public include directories and imported package usage requirements reach consumers through target dependencies. The two executables have distinct mains; the data test does not link the game's graphics libraries. CTest registers the test target and resolves its executable path.
 
-The renderer receives const World&, skips Air and translates the shared unit cube to each occupied cell. For the default grid, X/Z cell coordinates 0..4 become cube-center positions -2..2. View/projection are uploaded once per frame; model is uploaded per block. Grass uses the three existing material groups, and Dirt uses one material for all faces. Complete cube faces are still submitted, including surfaces hidden by neighbors.
+World remains a fixed std::array of Air, Grass and Dirt cells with checked coordinate access. Renderer reads const World&, skips Air and translates shared cube geometry. View/projection are frame-wide, model is per block, and complete internal cube faces are still submitted. These rendering/data rules were not changed by the build automation.
 
-World depends only on the standard library. Camera/Input continue to own their respective pose/control state, and the window holds a non-owning InputState pointer. main keeps states alive, detaches input and releases GPU resources before destroying the context. World does not own or copy those graphics resources.
+The application keeps input state alive until its window association is detached, releases GPU resources with the context current and then destroys the window. Debug/Release are build configurations; runtime resource paths and ownership remain explicit in the program.
 
 ## TEXTURE ASSETS AND DECODER
 
@@ -341,9 +385,9 @@ The decoder header, license and pinned source record remain under external/stb/.
 
 ## NEXT RENDERING MILESTONE
 
-Automate the application build and independent world-data tests with CMake. There are now five application translation units and a separate test executable, making the build rules a useful next responsibility to encode.
+Define region/chunk representation, coordinate conversion and boundary access. After validating that data layer, I will build an exposed-surface mesh for opaque full cubes and compare its face counts and rendering with the current finite-grid baseline.
 
-After that, I will develop region/chunk storage and surface-mesh generation from block data. The finite full-cube scene provides a correctness baseline for face counts, borders and rendering comparisons. Texture arrays and batching will be evaluated with representative world meshes and measurements.
+Partial shapes will require their own coverage rules. Texture arrays, batching and further optimization will be evaluated on representative meshes with measurements.
 
 ## WHAT I'VE LEARNED SO FAR
 
@@ -398,5 +442,12 @@ After that, I will develop region/chunk storage and surface-mesh generation from
 - How occupied cells differ from rendered meshes and shared GPU resources.
 - How per-block model transforms reuse geometry while view/projection remain frame-wide.
 - How independent data tests verify bounds, replacement, removal, counts and initialization without graphics.
+- How CMake describes targets, Ninja executes build rules and CTest runs registered tests.
+- How target usage requirements propagate includes, definitions and library dependencies.
+- How static libraries reuse compiled code and how header dependencies drive incremental builds.
+- How source/build directories and Debug/Release configurations keep generated outputs separate.
+- Why Release data tests need assertions kept active and how CTest reports process failures.
+- How a data-only build verifies independence from graphics dependencies.
+- How compile_commands.json connects IntelliSense to the actual compilation commands.
 - How to test changes, investigate errors and record progress with Git.
 
