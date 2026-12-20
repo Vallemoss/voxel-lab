@@ -4,15 +4,17 @@ A study project focused on learning C++, Computer Graphics, and Game Engines, ce
 
 ## PROJECT STATUS
 
-The prototype stores a finite 5 × 3 × 5 block grid independently of rendering: 75 cells, 27 occupied blocks and 48 Air cells. The scene is a 5 × 5 Grass platform with Dirt and Grass stacked above its center. The renderer reuses one cube mesh and three shared native 64 × 64 textures.
+The prototype stores its finite 5 × 3 × 5 scene through World → Region → Chunk. Its logical area is still 75 cells: 27 occupied blocks and 48 Air cells. The scene remains a 5 × 5 Grass platform with Dirt and Grass stacked above its center. The renderer reuses one cube mesh and three shared native 64 × 64 textures.
 
-The build is now described in CMakeLists.txt. CMake generates Ninja rules for the game, shared world-data code, vendored GLAD/stb_image and independent data tests. I validated Debug and Release builds, CTest execution, incremental rebuilding, header dependencies, controlled test failure and the data-only configuration. IntelliSense uses the generated compile_commands.json.
+A chunk stores 16 × 16 × 16 cells. A region groups 2 × 2 × 2 chunks, giving it capacity for 32,768 cells. World currently owns one origin region and keeps the original finite scene bounds. All 27 scene blocks fit in its first chunk; independent tests exercise the other chunks and regions at negative coordinates.
 
-World contains bounds-checked cell access, initialization and counting using only the C++ standard library. Camera and Input retain time-based free-flight controls, mouse capture and focus handling. The camera starts/resets at (6,5,8); Space ascends and either Shift descends. There is no player collision or gravity yet.
+BlockType is shared through Block.hpp. Coordinate helpers separate global block addresses, global chunk addresses, region addresses and their local positions. Integer division/remainder correction handles negative coordinates without floating-point conversion or abs. Chunk and region data remain independent of graphics and use the C++ standard library.
 
-The renderer still draws complete cubes, including internal faces. My next milestones are region/chunk representation and exposed-surface mesh generation, using the finite scene and data tests as a correctness baseline. Performance comparisons remain future work.
+CMake builds voxel_world from World.cpp, Coordinates.cpp, Chunk.cpp and Region.cpp. CTest runs world_data and chunk_data with assertions active in Debug and Release. I completed the checkpoint checks, including border access, signed extremes, invalid-write preservation, data-only builds and the existing visual/control regressions.
 
-Startup diagnostics report GLFW/OpenGL, grid dimensions and counts, textures and controls. Normal closure returns 0; initialization, shader, uniform and texture failures report diagnostics in English and return 1.
+Camera and Input retain time-based free-flight controls, mouse capture and focus handling. The camera starts/resets at (6,5,8); Space ascends and either Shift descends. There is no player collision or gravity yet. Startup diagnostics still report GLFW/OpenGL, scene dimensions and counts, textures and controls; normal closure returns 0.
+
+The renderer still submits complete cubes, including internal faces. There is no region streaming, procedural terrain or automatic lookup across multiple world regions yet. Lightweight performance instrumentation, multi-region world access and exposed-surface meshing are planned next. No performance comparison has been made.
 
 ## LICENSE AND AUTHORSHIP
 
@@ -90,7 +92,10 @@ Features will be checked off after implementing and testing them. Unchecked item
 - [x] Store and draw a small finite block grid with shared geometry and textures.
 - [x] Test world access, bounds, initialization and occupied-cell counts independently of graphics.
 - [ ] Add block-specific states independently of their meshes.
-- [ ] Store a small world in chunks.
+- [x] Store the finite scene through chunk-backed storage.
+- [x] Group chunks into a finite in-memory region.
+- [x] Test signed global/local coordinate conversion and chunk/region boundaries.
+- [ ] Route world queries across a collection of neighboring regions.
 - [ ] Build chunk meshes that omit fully hidden faces between opaque cubes.
 - [ ] Select, break and place blocks.
 - [ ] Update affected chunk meshes after edits, including chunk borders.
@@ -119,6 +124,11 @@ Features will be checked off after implementing and testing them. Unchecked item
 - [ ] Add basic material lighting.
 - [ ] Add directional sunlight and shadows.
 - [ ] Explore atmosphere and water effects with adjustable quality settings.
+- [ ] Record FPS and frame times with a lightweight diagnostic display and exportable measurements.
+- [ ] Count submitted draw calls, triangles and active world data.
+- [ ] Measure process memory and CPU usage with explicitly labeled scopes.
+- [ ] Add a toggleable debug panel with history graphs.
+- [ ] Add asynchronous GPU timing and optional hardware-monitoring integration.
 - [ ] Build repeatable frame-time and memory benchmarks.
 - [ ] Measure the cost of generating and rebuilding chunks.
 - [ ] Optimize confirmed bottlenecks and record before-and-after results.
@@ -186,16 +196,24 @@ voxel-lab/
   CMakeLists.txt
   main.cpp
   src/
+    Block.hpp
+    Coordinates.hpp
+    Coordinates.cpp
+    Chunk.hpp
+    Chunk.cpp
+    Region.hpp
+    Region.cpp
+    World.hpp
+    World.cpp
     Camera.hpp
     Camera.cpp
     Input.hpp
     Input.cpp
     Renderer.hpp
     Renderer.cpp
-    World.hpp
-    World.cpp
   tests/
     world_tests.cpp
+    chunk_tests.cpp
   assets/textures/blocks/
   external/glad/
   external/stb/
@@ -209,11 +227,16 @@ voxel-lab/
 | --- | --- |
 | CMakeLists.txt | Build targets, dependency discovery, language standards, options and CTest registration. |
 | main.cpp | Window/context setup, frame timing, orchestration and shutdown order. |
+| Block | Shared prototype cell types; independent of storage and rendering. |
+| Coordinates | Integer grid positions and signed block/chunk/region address conversion. |
+| Chunk | Fixed cell storage with checked local block access and occupied-cell counts. |
+| Region | Positioned chunk grouping; resolves global block coordinates within that region. |
+| World | Finite logical bounds, region-backed access, scene initialization and scene counts. |
 | Camera | Pose, direction, normalized movement and rotation math; depends on GLM. |
 | Input | Keyboard/mouse controls, capture, focus and activity state; applies changes to the camera. |
 | Renderer | Shaders, textures, shared geometry, transforms, world drawing and GPU resource cleanup. |
-| World | Finite cell storage, coordinate bounds, block access, scene initialization and counts; standard-library only. |
-| tests/world_tests.cpp | Independent executable for world-data checks. |
+| tests/world_tests.cpp | Existing finite-scene regressions and logical bounds versus storage capacity. |
+| tests/chunk_tests.cpp | Chunk/region storage, signed conversions, boundary and invalid-write checks. |
 
 Only runtime assets are included in this public tree. I keep editable art masters locally under art/textures/blocks/, which is ignored by Git and backed up separately. They are not required to build or run the program.
 
@@ -231,14 +254,14 @@ Configure the Ninja build with the UCRT64 compilers and installed package prefix
 cmake -S . -B build/debug -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DCMAKE_PREFIX_PATH=C:/msys64/ucrt64 -DBUILD_TESTING=ON -DVOXEL_BUILD_GAME=ON
 ```
 
-Build and run the registered data test:
+Build and run both registered data tests:
 
 ```powershell
 cmake --build build/debug --parallel 2
 ctest --test-dir build/debug --output-on-failure --no-tests=error
 ```
 
-Expected: world_data passes, one test is executed and CTest returns 0. Launch the game from the project root:
+Expected: world_data and chunk_data pass, two tests are executed and CTest returns 0. Launch the game from the project root:
 
 ```powershell
 .\build\debug\voxel.exe
@@ -257,37 +280,42 @@ ctest --test-dir build/release --output-on-failure --no-tests=error
 .\build\release\voxel.exe
 ```
 
-Release uses the toolchain's optimized configuration. The world_tests target adds -UNDEBUG after the configuration flags to keep assert active, including in Release. The scene and control rules remain the same; build configuration alone is not a performance benchmark.
+Release uses the toolchain's optimized configuration. Both world_tests and chunk_tests add -UNDEBUG after the configuration flags to keep assert active, including in Release. The scene and control rules remain the same; build configuration alone is not a performance benchmark.
 
 ### Incremental builds and target options
 
 After editing source, build again and run the tests. Ninja rebuilds the affected translation units and dependent targets; an unchanged build reports no work to do. Include dependencies track header changes. Register a new .cpp in the appropriate CMake target when adding source files.
 
-World.cpp belongs to voxel_world and is compiled once per configuration for use by both executables. GLAD is compiled as C11; stb_image is implemented in one C++ translation unit. Imported glfw/glm targets provide their usage requirements, including GLFW_DLL from the installed glfw target. The game defines GLFW_INCLUDE_NONE.
+World.cpp, Coordinates.cpp, Chunk.cpp and Region.cpp belong to voxel_world. Each is compiled once per configuration for reuse by the game and both test executables. GLAD is compiled as C11; stb_image is implemented in one C++ translation unit. Imported glfw/glm targets provide their usage requirements, including GLFW_DLL from the installed glfw target. The game defines GLFW_INCLUDE_NONE.
 
 | Option | Default used here | Purpose |
 | --- | --- | --- |
 | CMAKE_BUILD_TYPE | Debug or Release in separate directories | Select configuration-specific compiler options. |
-| BUILD_TESTING | ON | Build world_tests and register world_data with CTest. |
+| BUILD_TESTING | ON | Build world_tests/chunk_tests and register world_data/chunk_data with CTest. |
 | VOXEL_BUILD_GAME | ON | Build the OpenGL application and its dependencies. Set OFF for data-only work. |
 
 Build caches belong to their build directories. Use a new directory under build/ when selecting a different compiler or generator. The UCRT64 PATH entry supplies the GLFW DLL and compiler runtime libraries for this setup. PNG edits take effect after restarting the application.
 
 ## WORLD DATA TESTS
 
-CTest runs world_tests from the selected build directory. Add -V to see its output on success:
+CTest runs two independent executables from the selected build directory. Add -V to see their output on success:
 
 ```powershell
 ctest --test-dir build/debug -V --no-tests=error
 ```
 
-For the default grid, the executable prints:
+With the default dimensions, the output includes:
 
 ```text
 World tests passed; cells: 75; blocks: 27
+Chunk data tests passed; cells per chunk: 4096; chunks per region: 8; cells per region: 32768
 ```
 
-The tests check distinct addresses on all axes, invalid-write rejection without storage changes, outside queries as Air, replacement/removal, counts and repeatable initialization. They do not open a window. CTest treats nonzero process status as failure; --no-tests=error also rejects an empty test run. Build before testing after source changes.
+world_data preserves finite-scene access, bounds, replacement/removal, counts and repeatable initialization. It also checks that a cell in unused region capacity does not enlarge the logical scene, and that initialization clears it again.
+
+chunk_data checks positive/negative boundaries, INT_MIN/INT_MAX conversion, recomposition using a wider integer type, complete chunk and region cell access, invalid writes without storage changes, replacement/removal and adjacent regions. These tests do not open a window or depend on GLFW, GLAD, GLM, stb_image or runtime assets.
+
+Build before testing after source changes. CTest treats nonzero process status as failure; --no-tests=error also rejects an empty test run. Disabling the negative-remainder correction is a controlled regression: chunk_data must fail, and both tests must pass after restoration and rebuilding.
 
 For a configuration that needs only world data and tests:
 
@@ -297,7 +325,19 @@ cmake --build build/data-only --parallel 2
 ctest --test-dir build/data-only --output-on-failure --no-tests=error
 ```
 
-This mode skips graphics-package discovery and game targets. It produces world_tests.exe and the world library, with no voxel.exe or graphics dependencies.
+This mode skips graphics-package discovery and game targets. It produces the world library, world_tests.exe and chunk_tests.exe, with no voxel.exe or graphics dependencies.
+
+### Addressing and storage contracts
+
+| Layer | Address passed to its public access functions | Outside behavior |
+| --- | --- | --- |
+| Chunk | Local block coordinates in [0, ChunkSize) on each axis. | Read Air; reject the write. |
+| Region | Global integer block coordinates belonging to its position. | Read Air; reject the write. No neighboring-region lookup. |
+| World | Coordinates inside the current finite, nonnegative scene. | Read Air; reject the write. |
+
+For ChunkSize = 16, block X = -1 maps to chunk -1/local block 15. With two chunks per region on X, that chunk maps to region -1/local chunk 1. Block X = 32 maps to chunk 2/local block 0, then region 1/local chunk 0. Y and Z use their corresponding region dimensions.
+
+Chunks and regions flatten arrays with X varying first, then Z, then Y. A region is an in-memory grouping, not a file format. Type values and storage dimensions do not define a persistent save format. Future loading must distinguish an absent/unloaded region from a cell known to be Air.
 
 ## EDITOR CONFIGURATION
 
@@ -324,7 +364,9 @@ These settings are edited in source and take effect after rebuilding the corresp
 | VSync request | main.cpp, glfwSwapInterval argument | 1 | 0 disables requested synchronization for a timing experiment; the driver may override it. Movement remains time-based. |
 | Background color | src/Renderer.cpp, glClearColor arguments | (0.10f, 0.20f, 0.35f, 1.0f) | Edit RGB components between 0 and 1 to change the background. Keep alpha 1 for an opaque clear color. |
 | Face texture paths | src/Renderer.cpp, texturePaths | grass_side.png, grass_top.png, dirt.png | Assign other 64 × 64 PNGs to sides, top and bottom in that order. |
-| Test-grid dimensions | src/World.hpp, WorldWidth / WorldHeight / WorldDepth | 5 / 3 / 5 cells | Each dimension is at least 3 for this exercise. A 3 / 4 / 4 grid has 48 cells and 14 blocks. Rebuild dependent units and data tests. |
+| Test-grid dimensions | src/World.hpp, WorldWidth / WorldHeight / WorldDepth | 5 / 3 / 5 cells | Each dimension is at least 3 and must fit in the origin region. A 3 / 4 / 4 grid has 48 cells and 14 blocks. Rebuild dependent units and data tests. |
+| Chunk dimensions | src/Chunk.hpp, ChunkSize | 16 blocks per edge | Capacity is ChunkSize cubed. Try 8 for a smaller storage unit; keep the scene within region capacity. The current stack-based prototype caps this at 16. |
+| Region dimensions | src/Region.hpp, RegionWidth / RegionHeight / RegionDepth | 2 / 2 / 2 chunks | Positive dimensions, currently at most 8 chunks in total. Changing them changes global-to-local grouping; rebuild and repeat boundary tests. |
 
 Restore temporary experiments before committing. Input flags, GPU handles and mesh-layout constants are implementation state rather than appearance or control settings.
 
@@ -345,31 +387,43 @@ The camera starts with a free cursor. Click inside the active window to begin co
 
 ## CURRENT MILESTONE CHECKS
 
-I completed the CMake acceptance checks below, restoring temporary edits before the final builds. The finite scene remains 75 cells and 27 occupied blocks.
+Chunk/region checkpoint checks completed, restoring temporary edits before the final builds. The scene remains 75 logical cells and 27 occupied blocks; region capacity is a separate quantity.
 
 | Test | Expected result |
 | --- | --- |
-| Configure Debug with Ninja and the UCRT64 compilers. | GNU toolchain detected, installed dependencies found, configuration/generation complete and exit 0. |
-| Build Debug. | voxel, world_tests and local libraries built without warnings or errors. |
-| Run CTest in Debug. | One world_data test passes; exit 0. |
-| Run build/debug/voxel.exe from the root. | Existing 27-block scene, native materials, controls, focus handling and normal shutdown are preserved. |
-| Build again without edits. | No compilation work is necessary. |
-| Temporarily add and then remove a comment in World.hpp. | Dependent units rebuild; unrelated units retain their objects; restored tests pass. |
-| Configure/build/test Release and launch it. | Separate optimized build, passing data tests and the same scene/control rules. |
-| Temporarily return 7 at the start of the test main, rebuild world_tests and run CTest. | Failure is detected. After restoring and rebuilding, the test passes again. |
-| Configure/build/test with VOXEL_BUILD_GAME=OFF. | World library and data test only; test passes without game/graphics sources or a game executable. |
-| Use the generated compilation database for IntelliSense. | C/C++ suggestions work with the build's include paths and definitions. |
-| Check ignore rules and Git status. | CMakeLists.txt is source; build caches, objects, libraries, executables, local editor settings and art remain ignored. |
+| Extract BlockType before changing storage. | The existing finite-world test continues to pass. |
+| Build/test the new modules before migrating World. | world_data and chunk_data pass independently. |
+| Convert signed boundaries and int extremes. | Local coordinates stay nonnegative and below their group sizes; recomposition recovers the original address. |
+| Write/read every chunk and region cell. | Cells retain their expected contents across all three axes. |
+| Attempt writes outside each finite container. | Writes return false and preserve all stored cells; outside reads return Air. |
+| Place blocks on adjacent region borders. | Each region owns the correct side of the boundary and does not overwrite its neighbor. |
+| Migrate World to its origin region. | Existing 75-cell/27-block initialization, bounds, replacement and removal checks pass. |
+| Write into unused region capacity during a data test. | Logical scene count stays 27; region count temporarily reaches 28; initialization restores it. |
+| Build and test Debug and Release. | world_data and chunk_data pass with active assertions; exit 0. |
+| Build and test with VOXEL_BUILD_GAME=OFF. | Both tests pass without game/graphics dependencies. |
+| Temporarily disable negative-remainder correction. | chunk_data fails; after restoration and rebuilding both tests pass. |
+| Rebuild without edits. | Ninja has no compilation work. |
+| Run Debug/Release from the root and repeat camera/focus/resize checks. | Existing scene, textures, controls and shutdown remain correct; normal exit 0. |
 
-Check `$LASTEXITCODE` immediately after each command. I retain the earlier grid-access, material, camera, projection and cleanup checks as regressions. No performance comparison is claimed for this build-system milestone.
+Check `$LASTEXITCODE` immediately after each command. Frame-rate, resource-use and Minecraft comparisons remain unmeasured.
 
 ### Implementation notes
 
-The build graph separates voxel_world, voxel_glad, voxel_stb, voxel and world_tests. Public include directories and imported package usage requirements reach consumers through target dependencies. The two executables have distinct mains; the data test does not link the game's graphics libraries. CTest registers the test target and resolves its executable path.
+Block.hpp has no dependency on World. Chunk owns its cells; Region owns its chunks; World owns one origin region. Region positions are assigned before populating their cells. Small address results are returned by value, while queries and writes receive storage objects by reference.
 
-World remains a fixed std::array of Air, Grass and Dirt cells with checked coordinate access. Renderer reads const World&, skips Air and translates shared cube geometry. View/projection are frame-wide, model is per block, and complete internal cube faces are still submitted. These rendering/data rules were not changed by the build automation.
+The logical scene bounds remain separate from the reserved storage capacity. Large arrays and full-storage copies in tests are intentionally bounded in this prototype. Expanding the world will require explicit allocation, ownership and limits rather than simply enlarging stack objects.
 
-The application keeps input state alive until its window association is detached, releases GPU resources with the context current and then destroys the window. Debug/Release are build configurations; runtime resource paths and ownership remain explicit in the program.
+voxel_world contains four implementation units and is shared by voxel, world_tests and chunk_tests. The data tests have separate mains and no graphics linkage. Renderer still reads const World& through getBlock, skips Air and draws complete shared cubes. Internal faces are not removed yet.
+
+## PERFORMANCE MEASUREMENT PLAN
+
+Instrumentation is planned and is not implemented in this checkpoint. I will start with a small optional diagnostic module before changing world scale and mesh generation: FPS, frame duration in milliseconds, draw calls, submitted triangles and active world-data counts. Initial output can use the window title and a measurement file, with a limited display refresh rate.
+
+I will distinguish wall-clock frame duration, CPU-side code timing and GPU execution time. Waiting for presentation/VSync affects frame duration; it is not the same as CPU utilization. GPU timing will be added separately with asynchronous queries, avoiding forced completion of GPU work for every sample.
+
+Memory measurements will name their scope: process resident/private memory, system RAM, estimated resource allocations or driver-reported GPU memory are different quantities. A later debug panel may graph these measurements. Full-device temperatures, clocks, power and utilization can remain in external monitoring tools until their integrations provide a clear testing benefit.
+
+For comparisons, I will record a Release build, commit, scene, camera route, resolution, VSync/frame-cap setting and measurement interval. A stable average FPS alone cannot describe frame-time spikes. The current 27-block scene is a correctness baseline, not evidence of large-world performance.
 
 ## TEXTURE ASSETS AND DECODER
 
@@ -383,11 +437,11 @@ Texture review includes native size, integer nearest-neighbor enlargement, repea
 
 The decoder header, license and pinned source record remain under external/stb/. Its integration source enables STB_IMAGE_IMPLEMENTATION in exactly one translation unit and STBI_ONLY_PNG for this build. Preserve upstream notices.
 
-## NEXT RENDERING MILESTONE
+## NEXT DEVELOPMENT MILESTONES
 
-Define region/chunk representation, coordinate conversion and boundary access. After validating that data layer, I will build an exposed-surface mesh for opaque full cubes and compare its face counts and rendering with the current finite-grid baseline.
+First, add lightweight performance measurements so later changes have a recorded baseline. Then introduce world ownership and lookup across neighboring regions/chunks while retaining a finite, testable scene.
 
-Partial shapes will require their own coverage rules. Texture arrays, batching and further optimization will be evaluated on representative meshes with measurements.
+After boundary queries are established, build exposed-surface meshes for opaque full cubes and validate face counts across chunk borders before comparing rendering and timing. Partial shapes need their own coverage rules. Streaming, texture arrays, batching and further optimization will follow measured needs.
 
 ## WHAT I'VE LEARNED SO FAR
 
@@ -449,5 +503,11 @@ Partial shapes will require their own coverage rules. Texture arrays, batching a
 - Why Release data tests need assertions kept active and how CTest reports process failures.
 - How a data-only build verifies independence from graphics dependencies.
 - How compile_commands.json connects IntelliSense to the actual compilation commands.
+- How to separate cell types, coordinate conversion, chunk storage, regions and world rules.
+- How floor-style integer grouping keeps local coordinates valid for negative world addresses.
+- How to check coordinate reconstruction at signed integer extremes using a wider type.
+- How logical scene bounds differ from reserved capacity and occupied-cell counts.
+- How a stable access interface lets the renderer survive a storage change.
+- How to validate region borders and make a coordinate regression observable through CTest.
 - How to test changes, investigate errors and record progress with Git.
 

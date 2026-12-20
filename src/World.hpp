@@ -5,25 +5,20 @@
 #ifndef VOXEL_LAB_WORLD_HPP
 #define VOXEL_LAB_WORLD_HPP
 
-#include <array>
-#include <cstddef>
+#include "Region.hpp"
 
-// Finite test-grid dimensions
+// Visible test-grid dimensions, independent of storage capacity
 constexpr int WorldWidth = 5;
 constexpr int WorldHeight = 3;
 constexpr int WorldDepth = 5;
 static_assert(WorldWidth >= 3 && WorldHeight >= 3 && WorldDepth >= 3, "The test world needs at least three cells on each axis");
+static_assert(WorldWidth <= RegionWidth * ChunkSize
+    && WorldHeight <= RegionHeight * ChunkSize
+    && WorldDepth <= RegionDepth * ChunkSize, "The finite test world must fit in its origin region");
 constexpr std::size_t WorldCellCount = static_cast<std::size_t>(WorldWidth) * WorldHeight * WorldDepth;
 
-// Prototype cell types; these values are not a save-file format
-enum class BlockType {
-    Air = 0,
-    Grass = 1,
-    Dirt = 2
-};
-
 struct World {
-    std::array<BlockType, WorldCellCount> blocks{};
+    Region region;
 };
 
 bool isInsideWorld(int x, int y, int z);

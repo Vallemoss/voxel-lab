@@ -29,14 +29,16 @@ int main() {
     assert(getBlock(world, 1, 1, 1) == BlockType::Air);
 
     // Invalid writes preserve the entire array; invalid reads return Air
-    const auto beforeInvalidWrites = world.blocks;
+    const auto beforeInvalidWrites = world.region.chunks;
     assert(!setBlock(world, -1, 0, 0, BlockType::Dirt));
     assert(!setBlock(world, WorldWidth, 0, 0, BlockType::Dirt));
     assert(!setBlock(world, 0, -1, 0, BlockType::Dirt));
     assert(!setBlock(world, 0, WorldHeight, 0, BlockType::Dirt));
     assert(!setBlock(world, 0, 0, -1, BlockType::Dirt));
     assert(!setBlock(world, 0, 0, WorldDepth, BlockType::Dirt));
-    assert(world.blocks == beforeInvalidWrites);
+    for (std::size_t i = 0; i < beforeInvalidWrites.size(); ++i) {
+        assert(world.region.chunks[i].blocks == beforeInvalidWrites[i].blocks);
+    }
     assert(getBlock(world, -1, 0, 0) == BlockType::Air);
     assert(getBlock(world, WorldWidth, 0, 0) == BlockType::Air);
     assert(getBlock(world, 0, -1, 0) == BlockType::Air);
@@ -63,6 +65,18 @@ int main() {
     initializeTestWorld(world);
     assert(countBlocks(world) == expected);
     assert(getBlock(world, 0, 1, 0) == BlockType::Air);
+
+    // Storage outside the finite scene must not change its logical count
+    assert(samePosition(world.region.position, {0, 0, 0}));
+    assert(countRegionBlocks(world.region) == expected);
+    if (WorldWidth < RegionWidth * ChunkSize) {
+        assert(setRegionBlock(world.region, WorldWidth, 0, 0, BlockType::Dirt));
+        assert(getBlock(world, WorldWidth, 0, 0) == BlockType::Air);
+        assert(countBlocks(world) == expected);
+        assert(countRegionBlocks(world.region) == expected + 1);
+        initializeTestWorld(world);
+        assert(countRegionBlocks(world.region) == expected);
+    }
 
     std::cout << "World tests passed; cells: " << WorldCellCount << "; blocks: " << countBlocks(world) << '\n';
     return 0;

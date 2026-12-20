@@ -19,7 +19,12 @@ include(CTest)
 option(VOXEL_BUILD_GAME "Build the OpenGL application" ON)
 
 # Shared world data: no graphics dependency
-add_library(voxel_world STATIC src/World.cpp)
+add_library(voxel_world STATIC
+    src/World.cpp
+    src/Coordinates.cpp
+    src/Chunk.cpp
+    src/Region.cpp
+)
 target_include_directories(voxel_world PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_world PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -54,4 +59,9 @@ if(BUILD_TESTING)
     target_compile_options(world_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_link_libraries(world_tests PRIVATE voxel_world)
     add_test(NAME world_data COMMAND world_tests)
+
+    add_executable(chunk_tests tests/chunk_tests.cpp)
+    target_compile_options(chunk_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(chunk_tests PRIVATE voxel_world)
+    add_test(NAME chunk_data COMMAND chunk_tests)
 endif()
