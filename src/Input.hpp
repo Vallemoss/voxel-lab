@@ -1,0 +1,31 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#ifndef VOXEL_LAB_INPUT_HPP
+#define VOXEL_LAB_INPUT_HPP
+
+struct GLFWwindow;
+struct CameraState;
+
+// Input settings and runtime state
+struct InputState {
+    float mouseSensitivity = 0.10f; // Degrees per cursor unit.
+    bool mouseCaptured = false;
+    bool firstMouseSample = true;
+    bool leftMouseWasDown = false;
+    bool resetKeyWasDown = false;
+    bool focusLost = false;
+    bool wasActive = false;
+    double lastMouseX = 0.0;
+    double lastMouseY = 0.0;
+};
+
+// Keep input alive at the same address until detachInput
+void attachInput(GLFWwindow* window, InputState& input);
+void detachInput(GLFWwindow* window, InputState& input);
+// Returns false while this prototype should pause
+bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera,
+                 double elapsedSeconds, int framebufferWidth, int framebufferHeight);
+
+#endif

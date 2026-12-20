@@ -10,3 +10,6 @@ build/
 
 # Personal checkpoint guides are stored outside this repository.
 /docs/
+
+# Private editable art sources and review files.
+/art/

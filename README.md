@@ -4,15 +4,15 @@ A study project focused on learning C++, Computer Graphics, and Game Engines, ce
 
 ## PROJECT STATUS
 
-Implemented a free-flight camera with keyboard movement, mouse look and elapsed-time updates. WASD moves relative to the view, E/Q moves along the world's vertical axis, and R restores the initial camera pose. Clicking captures the mouse; Escape releases it and pauses movement. Focus loss also releases the cursor, and returning to the window requires a fresh click.
+The textured-cube prototype is organized into separate camera, input and renderer source/header pairs. main.cpp coordinates the window, OpenGL loading, frame timing and shutdown. Camera contains the movement math; Input interprets platform events and held controls; Renderer owns GPU resources and draws the scene.
 
-Validated continuous movement, mouse orientation, normalized diagonals, opposite inputs, pitch limits, reset behavior, capture and release, focus changes, minimization, resizing and normal shutdown. Movement speed is expressed in world units per second. I cap each camera update at 0.1 seconds to limit jumps after interruptions; excess time is discarded rather than recovered.
+I completed the file-separation acceptance checks, including camera controls, resizing, diagnostics and shutdown. The current control mapping uses Space to ascend and either Shift key to descend. The checks below cover this mapping and should be repeated after control changes.
 
-The renderer uses explicit model, view and perspective projection transforms through GLM 1.0.3. The view is rebuilt from the camera position and forward direction each active frame. The cube retains 24 face-specific vertices, 36 indices and three 64 × 64 textures: grass on top, shared grass-and-dirt sides and dirt on the bottom.
+Movement uses elapsed seconds and normalized combined directions. Mouse look uses cursor displacement. Escape and focus loss release capture; returning requires a fresh click. Camera updates are capped at 0.1 seconds, deliberately discarding excess interruption time.
 
-This camera is a development tool without collision or gravity. My next milestone is separating camera, input and rendering responsibilities into manageable source and header files.
+The cube uses model/view/perspective transforms through GLM 1.0.3, 24 face-specific vertices, 36 indices and three shared 64 × 64 textures. This is a development fly camera without gravity or collision. My next milestone is a small block grid with world data kept separate from rendering.
 
-Startup messages report GLFW, the OpenGL context, the loaded texture paths and dimensions, and the camera controls. Normal closure returns 0. Initialization, shader, transform-uniform and texture-input guards report failures in English and return 1.
+Startup diagnostics report GLFW, the OpenGL context, loaded textures and controls. Normal closure returns 0; initialization, shader, uniform and texture failures report diagnostics in English and return 1.
 
 ## LICENSE AND AUTHORSHIP
 
@@ -72,13 +72,14 @@ Features will be checked off after implementing and testing them. Unchecked item
 - [x] Draw an indexed square using two triangles.
 - [x] Adjust the rendering viewport when the framebuffer is resized.
 - [x] Display the first 64 × 64 pixel-art texture.
+- [x] Author block tiles at native 64 × 64 and keep editable masters in a private local art folder.
 - [x] Draw a cube with independent materials on its faces.
 - [x] Enable depth testing and clear the depth buffer each frame.
 - [x] Add explicit model, view and perspective projection transforms.
 - [x] Add a controllable 3D camera.
 - [x] Base camera movement on elapsed time and normalize combined movement.
 - [x] Handle mouse capture, release, focus changes and camera reset.
-- [ ] Separate camera, input and rendering responsibilities into source and header files.
+- [x] Separate camera, input and rendering responsibilities into source and header files.
 - [ ] Automate the build with CMake.
 
 ### Voxel world and interaction
@@ -169,43 +170,86 @@ Using GLM 1.0.3 for vector and matrix calculations, including a right-handed vie
 
 GLM is used through its headers, so the build does not require a separate glm.o or -lglm. Its license is preserved in licenses/GLM.txt, and the dependency is listed in THIRD_PARTY_NOTICES.md.
 
+## PROJECT STRUCTURE
+
+```text
+voxel-lab/
+  main.cpp
+  src/
+    Camera.hpp
+    Camera.cpp
+    Input.hpp
+    Input.cpp
+    Renderer.hpp
+    Renderer.cpp
+  assets/textures/blocks/
+  external/glad/
+  external/stb/
+  licenses/
+  README.md
+  LICENSE
+  THIRD_PARTY_NOTICES.md
+```
+
+| Module | Responsibility |
+| --- | --- |
+| main.cpp | Window/context setup, frame timing, orchestration and shutdown order. |
+| Camera | Pose, direction, normalized movement and rotation math; depends on GLM. |
+| Input | Keyboard/mouse controls, capture, focus and activity state; applies changes to the camera. |
+| Renderer | Shaders, textures, geometry, transforms, drawing and GPU resource cleanup. |
+
+Only runtime assets are included in this public tree. I keep editable art masters locally under art/textures/blocks/, which is ignored by Git and backed up separately. They are not required to build or run the program.
+
+Headers declare interfaces and shared types. Each implementation is compiled separately and linked once. Personal checkpoint guides and reference solutions remain outside this repository.
+
 ## COMPILE AND RUN
 
-Run these commands from PowerShell in the project root, checking that each step succeeds before continuing.
+Close the application before rebuilding. Run these commands one at a time from PowerShell in the project root. Check `$LASTEXITCODE` after each compile/link command; continue when it is 0.
 
-Compile the GLAD dependency as C.
+Compile the dependencies. GLAD is C11; the PNG decoder implementation is C++ and is compiled exactly once.
 
 ```powershell
 gcc -std=c11 -Iexternal/glad/include -c external/glad/src/gl.c -o gl.o
-```
-
-Compile the PNG decoder as C++. This implementation is compiled exactly once.
-
-```powershell
 g++ -std=c++20 -Wall -Wextra -Wpedantic -Iexternal/stb -c external/stb/stb_image.cpp -o stb_image.o
 ```
 
-Compile the application as C++.
+Compile the four application translation units.
 
 ```powershell
-g++ -std=c++20 -Wall -Wextra -Wpedantic -DGLFW_DLL -DGLFW_INCLUDE_NONE -Iexternal/glad/include -Iexternal/stb -c main.cpp -o main.o
+g++ -std=c++20 -Wall -Wextra -Wpedantic -c src/Camera.cpp -o camera.o
+g++ -std=c++20 -Wall -Wextra -Wpedantic -DGLFW_DLL -DGLFW_INCLUDE_NONE -c src/Input.cpp -o input.o
+g++ -std=c++20 -Wall -Wextra -Wpedantic -Iexternal/glad/include -Iexternal/stb -c src/Renderer.cpp -o renderer.o
+g++ -std=c++20 -Wall -Wextra -Wpedantic -DGLFW_DLL -DGLFW_INCLUDE_NONE -Iexternal/glad/include -c main.cpp -o main.o
 ```
 
-Link all three object files with GLFW.
+Link all six objects with GLFW, then run.
 
 ```powershell
-g++ main.o gl.o stb_image.o -o voxel.exe -lglfw3
-```
-
-Run the program.
-
-```powershell
+g++ main.o camera.o input.o renderer.o gl.o stb_image.o -o voxel.exe -lglfw3
 .\voxel.exe
 ```
 
-If only `main.cpp` changed, reuse `gl.o` and `stb_image.o` and repeat application compilation, linking and execution. Rebuild a dependency object when its source, headers or build settings change. When only a PNG changes, restart the application; the image is loaded at startup. Run from the project root so relative asset paths resolve correctly.
+After editing a .cpp, recompile its object and link again. After editing a header, recompile all application units that depend on it directly or indirectly; rebuilding all four is a simple option at this scale. Reuse dependency objects while their source, headers and build options remain unchanged. GLM requires no separate object or -lglm.
 
-The GLFW DLL and the compiler runtime libraries must be available at execution time. The PATH entry described above supplies them for the current development setup.
+Run from the project root for relative texture paths. PNG changes take effect after restarting the application. The UCRT64 PATH entry supplies the GLFW DLL and compiler runtime libraries for this development setup.
+
+## USEFUL SETTINGS
+
+These settings are edited in source and take effect after recompilation and linking. Values below describe the current defaults, not runtime controls.
+
+| Setting | Location | Default | Useful change and effect |
+| --- | --- | --- | --- |
+| moveSpeed | src/Camera.hpp, CameraState | 3.0f world units/second | 6.0f doubles flight speed. Use a positive value. |
+| mouseSensitivity | src/Input.hpp, InputState | 0.10f degrees/cursor unit | 0.05f halves mouse-look sensitivity. |
+| verticalFovDegrees | src/Renderer.hpp, RendererState | 45.0f degrees | 60.0f gives a wider vertical field of view. Keep it strictly between 0 and 180 degrees. |
+| nearPlane / farPlane | src/Renderer.hpp, RendererState | 0.1f / 100.0f world units | Increase farPlane to see farther. Keep 0 < nearPlane < farPlane; very small near values reduce depth precision. |
+| Initial/reset position | src/Camera.hpp position and src/Camera.cpp resetCameraPose | (2.0f, 1.5f, 3.0f) | Change both copies consistently. Reset aims toward the origin, so choose a nonzero position. |
+| Window dimensions | main.cpp, glfwCreateWindow arguments | 960 × 540 | Try 1280 × 720. These are initial window dimensions; framebuffer size is queried every frame. |
+| VSync request | main.cpp, glfwSwapInterval argument | 1 | 0 disables requested synchronization for a timing experiment; the driver may override it. Movement remains time-based. |
+| Background color | src/Renderer.cpp, glClearColor arguments | (0.10f, 0.20f, 0.35f, 1.0f) | Edit RGB components between 0 and 1 to change the background. Keep alpha 1 for an opaque clear color. |
+| Face texture paths | src/Renderer.cpp, texturePaths | grass_side.png, grass_top.png, dirt.png | Assign other 64 × 64 PNGs to sides, top and bottom in that order. |
+
+Restore temporary experiments before committing. Input flags, GPU handles and mesh-layout constants are implementation state rather than appearance or control settings.
 
 ## CAMERA CONTROLS
 
@@ -217,64 +261,66 @@ The camera starts with a free cursor. Click inside the active window to begin co
 | Captured mouse movement | Change yaw and pitch. |
 | W / S | Move forward / backward along the viewing direction, including its vertical component. |
 | A / D | Move left / right relative to the camera. |
-| E / Q | Move up / down along the world's Y axis. |
+| Space / Shift | Move up / down along the world's Y axis. Either Shift key works; holding both counts as one downward input. |
 | Escape | Release the cursor and stop movement control. |
 | R | Restore the initial position and orientation, including while the cursor is free. |
 | Window close button | Exit normally. |
 
 ## CURRENT MILESTONE CHECKS
 
-Close the application before rebuilding and restore deliberate test changes before committing. These checks were completed for the free-flight camera:
+The modularization passed its acceptance checks. Repeat these checks for the Space/Shift controls and after further changes; manual timing comparisons are approximate, not benchmarks.
 
 | Test | Expected result |
 | --- | --- |
-| Build and launch without clicking. | The textured perspective cube appears in the initial camera pose; the cursor is free and the console lists the controls. |
-| Press WASD before capturing the mouse. | The camera does not move. |
-| Click and move the mouse horizontally and vertically. | The view follows the motion without an initial jump. |
-| Hold W, S, A and D separately. | Movement is continuous in the corresponding direction. |
-| Use E and Q. | Movement follows the world's vertical axis. |
-| Hold W+S or E+Q. | Opposite movement directions cancel. |
-| Compare one direction with W+D. | The diagonal has the same speed magnitude. |
-| Look far upward and downward. | Pitch stays within its limits, with no upside-down flip or invalid lateral direction. |
-| Press Escape during movement. | The cursor becomes visible, movement stops, and free cursor motion does not rotate the view. |
-| Keep the left button held while releasing capture with Escape. | Capture stays released until the button is released and clicked again. |
-| Switch away with Alt+Tab, wait and return. | The camera pauses while inactive and returns with a free cursor and no large jump; a fresh click is needed. |
-| Minimize, wait and restore. | Time spent inactive does not become a large movement step. |
-| Move away, rotate and press R. | The initial camera pose returns; holding R does not repeatedly reset it. |
-| Move through the cube. | The free-flight camera passes through it; collision and gravity are not implemented. |
-| Temporarily compare VSync enabled and disabled over similar movement durations. | Speed is approximately equivalent at typical update rates, although presentation cadence may change. Restore glfwSwapInterval(1). |
-| Resize between wide and tall windows. | Perspective proportions remain correct across the framebuffer. |
-| Restore all temporary changes, rebuild and close normally. | The program exits with code 0. |
+| Compile each source and link all six objects. | No warnings or unresolved references. |
+| Launch without clicking. | Same textured perspective cube, free cursor, diagnostics and updated control help. |
+| Capture the mouse and use mouse look/WASD. | Orientation and normalized continuous movement are preserved. |
+| Hold Space, Left Shift and Right Shift separately. | Space ascends; either Shift descends along world Y. |
+| Hold both Shift keys. | Same downward speed as one Shift, not twice the speed. |
+| Hold Space and Shift. | Vertical inputs cancel. |
+| Press E and Q without movement keys. | Neither key moves the camera. |
+| Test diagonals and opposite WASD inputs. | Diagonals keep the same speed magnitude; opposite directions cancel. |
+| Press Escape while moving; hold the left button and release Escape. | Cursor is free and capture waits for a fresh click. |
+| Press R after moving/turning. | Initial camera pose returns once per press, without a mouse-sample jump. |
+| Switch away and return, including a quick Alt+Tab cycle. | Paused while inactive; free cursor and no accumulated jump on return. |
+| Minimize/restore and resize wide/tall. | Responsive return and correct proportions. |
+| Temporarily request VSync 0, then restore 1. | Approximately equivalent movement over similar durations at typical update rates. |
+| Temporarily use a missing third texture path, rebuild and run. | English diagnostic, partial cleanup and process exit 1. Restore the path. |
+| Temporarily query missingView instead of view, rebuild and run. | Uniform diagnostic and exit 1 before image loading. Restore the name. |
+| Restore temporary edits, rebuild and close normally. | Exit 0; cursor and resources released. |
+| Inspect git status --short. | Source/header changes are visible; objects and executable remain ignored. |
 
-Inspect `$LASTEXITCODE` immediately after the process ends. Manual timing comparisons are approximate, not precise distance or performance measurements. I retain the earlier projection, material, depth-order, shader, uniform and texture-loading checks as regression checks.
+Inspect `$LASTEXITCODE` immediately after exit. Retain the earlier projection, material, depth-order, shader and texture checks as regressions.
 
 ### Implementation notes
 
-CameraState groups the pose, movement settings and input state. Update functions take references to this state. The GLFW window stores its address for the focus callback without taking ownership; the state remains alive until callbacks are detached and the window is destroyed.
+CameraState contains pose and movement settings. InputState contains mouse sampling, capture, activity and key-transition state. The window stores a non-owning InputState pointer for its focus callback; main keeps it alive at a stable address until detachInput clears the association.
 
-Keyboard displacement is a normalized, nonzero movement direction multiplied by speed and elapsed seconds. Mouse look uses the accumulated cursor displacement and sensitivity without multiplying by elapsed time again. The first mouse sample establishes a reference, and pitch is limited to avoid alignment with the world-up vector. Raw mouse motion is enabled when supported.
+Input converts held keys into a combined direction and mouse displacement into angular changes. Camera normalizes nonzero movement, applies speed × elapsed seconds, wraps yaw and limits pitch. The active loop polls events; inactive windows wait with a timeout and reset timing/sampling before resuming. The 0.1-second cap discards excess interruption time rather than implementing a fixed-step simulation.
 
-The active loop processes events with glfwPollEvents and updates the camera continuously. Without focus, while minimized or with a zero-area framebuffer, the prototype pauses and uses glfwWaitEventsTimeout. Timing and mouse sampling are reset on reactivation. A latched focus-loss event also handles losing and regaining focus between frame updates. Click and reset actions use input transitions rather than repeating while held.
+RendererState owns the GPU handles and cannot be copied. initializeRenderer cleans partial failures; drawFrame reads the camera and framebuffer dimensions without querying input or swapping buffers. main detaches input and calls shutdownRenderer while the context is current, before destroying the window.
 
-Each camera step is capped at 0.1 seconds. This avoids large steps after interruptions but deliberately slows motion if updates consistently take longer than that limit. It is not a fixed-step simulation. VSync requests presentation pacing; it does not replace elapsed-time movement.
-
-The vertex shader applies projection * view * model to each local position. The view uses the current position and position + forward as its target. GLM supplies column-major matrix data through glm::value_ptr for glUniformMatrix4fv with GL_FALSE. The full framebuffer viewport and floating-point aspect ratio preserve projection proportions.
-
-The cube retains its face-specific vertices, indexed material groups and depth testing. Color and depth are cleared each frame. Decoded CPU pixels are freed after upload; buffers, textures and the shader program are released before the OpenGL context is destroyed. Cursor capture and the window's camera association are cleared during normal shutdown.
+The renderer retains model/view/projection transforms, perspective-correct texture interpolation, face-specific cube vertices and depth testing. GLM matrices are uploaded without transposition. Original ownership and layout constraints remain documented with concise English block comments.
 
 ## TEXTURE ASSETS AND DECODER
 
-The approved grass-and-dirt material uses three original 64 × 64 PNG tiles: grass_top.png, grass_side.png and dirt.png under assets/textures/blocks/. Editable XCFs and review images are under art/textures/blocks/. The concept was created with ImageGen and the final tiles were produced in GIMP. The four side faces now share grass_side.png, the top uses grass_top.png and the bottom uses dirt.png.
+The grass-and-dirt material uses three approved PNG tiles authored natively at 64 × 64: grass_top.png, grass_side.png and dirt.png under assets/textures/blocks/. The four sides share grass_side.png, the top uses grass_top.png and the bottom uses dirt.png.
 
-The decoder header, license and pinned source record are under external/stb/. Its integration source enables STB_IMAGE_IMPLEMENTATION in exactly one translation unit and STBI_ONLY_PNG for this build. Preserve the upstream notices.
+Using Aseprite 1.3.18.7 with layered masters and 1:1 PNG export. The current tiles were composed directly on the 64 × 64 grid using Lua-assisted bases and editable detail layers. The earlier concept was explored with ImageGen; these replacement tiles were produced locally in Aseprite without resampling the earlier images.
+
+Editable .aseprite masters and earlier .xcf/review files remain in my local art/textures/blocks/ folder. The entire art/ directory is ignored and is not part of the public source tree. I maintain a separate private backup because ignored files are not protected by normal Git commits. A clean checkout needs only the exported PNGs to run.
+
+Texture review includes native size, integer nearest-neighbor enlargement, repeated tiles and the material on the cube. Image dimensions alone do not establish the scale or quality of its drawn details. Production PNGs keep their native dimensions; enlargement is used only for review.
+
+The decoder header, license and pinned source record remain under external/stb/. Its integration source enables STB_IMAGE_IMPLEMENTATION in exactly one translation unit and STBI_ONLY_PNG for this build. Preserve upstream notices.
 
 ## NEXT RENDERING MILESTONE
 
-Separate camera, input and rendering responsibilities into manageable source and header files while preserving the current behavior and acceptance checks. After that, I will introduce a small grid of blocks with explicit world data before expanding to chunks and mesh generation.
+A small grid of blocks will be introduced with explicit world data kept separate from drawing. This will provide a countable scene before chunk storage and mesh generation. Build automation with CMake is planned as the project gains more source files.
 
-Texture arrays will be evaluated for uniform block tiles when I have a representative world mesh. Terrain batching and atlas-versus-array measurements remain future work.
+Texture arrays will be evaluated for uniform block tiles when a representative world mesh is available. Terrain batching and atlas-versus-array measurements remain future work.
 
-## WHAT I'VE LEARNED
+## WHAT I'VE LEARNED SO FAR
 
 - The difference between source code, object files and executables.
 - How to compile C and C++ source files and link the results.
@@ -306,7 +352,7 @@ Texture arrays will be evaluated for uniform block tiles when I have a represent
 - How camera distance, field of view and near/far clipping affect the visible scene.
 - How to upload GLM matrices to shader uniforms.
 - How framebuffer aspect ratio and zero-area handling preserve valid projection updates.
-- How a struct groups camera pose, configuration and input state.
+- How structs group related state and how camera data differs from platform input state.
 - How references, const references and non-owning user pointers affect state access and lifetime.
 - How yaw, pitch and vector products define camera orientation and lateral movement.
 - Why keyboard movement uses elapsed time while mouse displacement does not need another time multiplier.
@@ -315,5 +361,12 @@ Texture arrays will be evaluated for uniform block tiles when I have a represent
 - How capture, initial mouse samples and focus handling prevent unexpected camera changes.
 - How a continuous event loop differs from waiting for events in an idle scene.
 - Why a capped camera interval and VSync are separate from fixed-step simulation.
+- How declarations, definitions, include guards and forward declarations support separate compilation.
+- How the linker resolves calls between object files and why signatures must match.
+- How unnamed namespaces keep implementation helpers local to a translation unit.
+- Why non-owning callback pointers and non-copyable GPU state require explicit lifetime rules.
+- How to keep comments focused on block purpose, ownership and constraints.
+- Why native texel detail differs from file dimensions and how to review texture repetition.
+- How ignored local art sources differ from runtime assets tracked in Git.
 - How to test changes, investigate errors and record progress with Git.
 
