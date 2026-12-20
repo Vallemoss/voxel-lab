@@ -4,13 +4,15 @@ A study project focused on learning C++, Computer Graphics, and Game Engines, ce
 
 ## PROJECT STATUS
 
-Implemented explicit model, view and perspective projection transforms for the textured cube using GLM 1.0.3. The camera has a configurable position, target and up vector. Vertical field of view and near/far clipping are configured separately.
+Implemented a free-flight camera with keyboard movement, mouse look and elapsed-time updates. WASD moves relative to the view, E/Q moves along the world's vertical axis, and R restores the initial camera pose. Clicking captures the mouse; Escape releases it and pauses movement. Focus loss also releases the cursor, and returning to the window requires a fresh click.
 
-Validated camera distance and orientation changes, field of view, clipping, model translation and rotation, framebuffer resizing, uniform diagnostics and normal shutdown. The viewport now fills the framebuffer, and its aspect ratio is applied to the projection to preserve proportions. A zero-area guard handles minimized framebuffers before calculating the projection.
+Validated continuous movement, mouse orientation, normalized diagonals, opposite inputs, pitch limits, reset behavior, capture and release, focus changes, minimization, resizing and normal shutdown. Movement speed is expressed in world units per second. I cap each camera update at 0.1 seconds to limit jumps after interruptions; excess time is discarded rather than recovered.
 
-The cube still uses 24 face-specific vertices, 36 indices and three 64 × 64 textures: grass on top, shared grass-and-dirt sides and dirt on the bottom. My next rendering milestone is keyboard and mouse camera control with movement based on elapsed time.
+The renderer uses explicit model, view and perspective projection transforms through GLM 1.0.3. The view is rebuilt from the camera position and forward direction each active frame. The cube retains 24 face-specific vertices, 36 indices and three 64 × 64 textures: grass on top, shared grass-and-dirt sides and dirt on the bottom.
 
-Startup messages report GLFW, the OpenGL context and all three loaded image paths and dimensions. Normal closure returns 0. The existing initialization, shader, transform-uniform and texture-input guards report failures in English and return 1.
+This camera is a development tool without collision or gravity. My next milestone is separating camera, input and rendering responsibilities into manageable source and header files.
+
+Startup messages report GLFW, the OpenGL context, the loaded texture paths and dimensions, and the camera controls. Normal closure returns 0. Initialization, shader, transform-uniform and texture-input guards report failures in English and return 1.
 
 ## LICENSE AND AUTHORSHIP
 
@@ -73,7 +75,10 @@ Features will be checked off after implementing and testing them. Unchecked item
 - [x] Draw a cube with independent materials on its faces.
 - [x] Enable depth testing and clear the depth buffer each frame.
 - [x] Add explicit model, view and perspective projection transforms.
-- [ ] Add a controllable 3D camera.
+- [x] Add a controllable 3D camera.
+- [x] Base camera movement on elapsed time and normalize combined movement.
+- [x] Handle mouse capture, release, focus changes and camera reset.
+- [ ] Separate camera, input and rendering responsibilities into source and header files.
 - [ ] Automate the build with CMake.
 
 ### Voxel world and interaction
@@ -202,35 +207,60 @@ If only `main.cpp` changed, reuse `gl.o` and `stb_image.o` and repeat applicatio
 
 The GLFW DLL and the compiler runtime libraries must be available at execution time. The PATH entry described above supplies them for the current development setup.
 
+## CAMERA CONTROLS
+
+The camera starts with a free cursor. Click inside the active window to begin controlling it. After switching back from another application, click again to capture the mouse.
+
+| Input | Action |
+| --- | --- |
+| Left click | Capture the mouse. |
+| Captured mouse movement | Change yaw and pitch. |
+| W / S | Move forward / backward along the viewing direction, including its vertical component. |
+| A / D | Move left / right relative to the camera. |
+| E / Q | Move up / down along the world's Y axis. |
+| Escape | Release the cursor and stop movement control. |
+| R | Restore the initial position and orientation, including while the cursor is free. |
+| Window close button | Exit normally. |
+
 ## CURRENT MILESTONE CHECKS
 
-Close the application before rebuilding and restore deliberate test changes before committing. I completed these checks for the fixed perspective camera:
+Close the application before rebuilding and restore deliberate test changes before committing. These checks were completed for the free-flight camera:
 
 | Test | Expected result |
 | --- | --- |
-| Build and launch without interacting. | The textured cube appears with perspective, correct materials and three loaded 64x64 images. |
-| Resize between wide and tall windows. | Proportions are preserved across the full framebuffer. Changing only width at a fixed height does not stretch the cube. |
-| Minimize and restore. | The image returns and the application remains responsive. |
-| Temporarily move the camera from (2, 1.5, 3) to (4, 3, 6), keeping the target at the origin. | The cube becomes smaller from approximately the same viewing direction. Restore the original position. |
-| Temporarily change camera x from 2 to -2. | The opposite side becomes visible along with the top. Restore x=2. |
-| Temporarily increase vertical field of view from 45 to 70 degrees. | The cube occupies less of the image without moving the camera. Restore 45 degrees. |
-| Temporarily change the far plane from 100 to 1. | The cube is clipped and only the blue background remains. Restore 100. |
-| Temporarily translate the model by (0, 0.5, 0). | The cube moves upward while the camera target remains at the origin. Restore the identity model. |
-| Temporarily rotate the model by 30 degrees around Y. | The cube rotates around its center. Restore the identity model. |
-| Temporarily look up missingView instead of view. | The transform-uniform guard reports the failure and the process returns 1 before loading textures. Restore view. |
-| Restore all test changes, rebuild and close normally. | The correct perspective cube appears and the process returns 0. |
+| Build and launch without clicking. | The textured perspective cube appears in the initial camera pose; the cursor is free and the console lists the controls. |
+| Press WASD before capturing the mouse. | The camera does not move. |
+| Click and move the mouse horizontally and vertically. | The view follows the motion without an initial jump. |
+| Hold W, S, A and D separately. | Movement is continuous in the corresponding direction. |
+| Use E and Q. | Movement follows the world's vertical axis. |
+| Hold W+S or E+Q. | Opposite movement directions cancel. |
+| Compare one direction with W+D. | The diagonal has the same speed magnitude. |
+| Look far upward and downward. | Pitch stays within its limits, with no upside-down flip or invalid lateral direction. |
+| Press Escape during movement. | The cursor becomes visible, movement stops, and free cursor motion does not rotate the view. |
+| Keep the left button held while releasing capture with Escape. | Capture stays released until the button is released and clicked again. |
+| Switch away with Alt+Tab, wait and return. | The camera pauses while inactive and returns with a free cursor and no large jump; a fresh click is needed. |
+| Minimize, wait and restore. | Time spent inactive does not become a large movement step. |
+| Move away, rotate and press R. | The initial camera pose returns; holding R does not repeatedly reset it. |
+| Move through the cube. | The free-flight camera passes through it; collision and gravity are not implemented. |
+| Temporarily compare VSync enabled and disabled over similar movement durations. | Speed is approximately equivalent at typical update rates, although presentation cadence may change. Restore glfwSwapInterval(1). |
+| Resize between wide and tall windows. | Perspective proportions remain correct across the framebuffer. |
+| Restore all temporary changes, rebuild and close normally. | The program exits with code 0. |
 
-Inspect `$LASTEXITCODE` immediately after the process ends. I retain the earlier material, depth-order, shader and texture-loading checks as regression checks.
+Inspect `$LASTEXITCODE` immediately after the process ends. Manual timing comparisons are approximate, not precise distance or performance measurements. I retain the earlier projection, material, depth-order, shader, uniform and texture-loading checks as regression checks.
 
 ### Implementation notes
 
-The vertex shader applies projection * view * model to each local position. The GPU handles clipping, division by w and perspective-correct interpolation. Camera changes use transforms rather than rewriting the local vertices stored in the VBO.
+CameraState groups the pose, movement settings and input state. Update functions take references to this state. The GLFW window stores its address for the focus callback without taking ownership; the state remains alive until callbacks are detached and the window is destroyed.
 
-One matrix is uploaded at a time using glUniformMatrix4fv after selecting the shader program. GLM supplies the float data through glm::value_ptr, and GL_FALSE keeps the compatible column-major layout without transposition. A uniform location of zero is valid; -1 indicates that the lookup failed.
+Keyboard displacement is a normalized, nonzero movement direction multiplied by speed and elapsed seconds. Mouse look uses the accumulated cursor displacement and sensitivity without multiplying by elapsed time again. The first mouse sample establishes a reference, and pitch is limited to avoid alignment with the world-up vector. Raw mouse motion is enabled when supported.
 
-The projection uses the framebuffer width divided by height in floating point. A zero-area framebuffer waits for events before the next iteration. The full viewport and the projection now preserve proportions together, replacing the earlier square viewport.
+The active loop processes events with glfwPollEvents and updates the camera continuously. Without focus, while minimized or with a zero-area framebuffer, the prototype pauses and uses glfwWaitEventsTimeout. Timing and mouse sampling are reset on reactivation. A latched focus-loss event also handles losing and regaining focus between frame updates. Click and reset actions use input transitions rather than repeating while held.
 
-The cube retains 24 complete vertex entries, 36 indices, three shared material groups and depth testing. I clear color and depth each frame. CPU image pixels are released after upload, and GPU resources are released before destroying the context. The scene remains static between events; continuous camera movement is the next step.
+Each camera step is capped at 0.1 seconds. This avoids large steps after interruptions but deliberately slows motion if updates consistently take longer than that limit. It is not a fixed-step simulation. VSync requests presentation pacing; it does not replace elapsed-time movement.
+
+The vertex shader applies projection * view * model to each local position. The view uses the current position and position + forward as its target. GLM supplies column-major matrix data through glm::value_ptr for glUniformMatrix4fv with GL_FALSE. The full framebuffer viewport and floating-point aspect ratio preserve projection proportions.
+
+The cube retains its face-specific vertices, indexed material groups and depth testing. Color and depth are cleared each frame. Decoded CPU pixels are freed after upload; buffers, textures and the shader program are released before the OpenGL context is destroyed. Cursor capture and the window's camera association are cleared during normal shutdown.
 
 ## TEXTURE ASSETS AND DECODER
 
@@ -240,7 +270,7 @@ The decoder header, license and pinned source record are under external/stb/. It
 
 ## NEXT RENDERING MILESTONE
 
-Add keyboard and mouse camera control, including orientation, translation and movement based on elapsed time. I will update the view matrix as the camera moves and adapt event processing for continuous updates, including focus changes and mouse capture.
+Separate camera, input and rendering responsibilities into manageable source and header files while preserving the current behavior and acceptance checks. After that, I will introduce a small grid of blocks with explicit world data before expanding to chunks and mesh generation.
 
 Texture arrays will be evaluated for uniform block tiles when I have a representative world mesh. Terrain batching and atlas-versus-array measurements remain future work.
 
@@ -276,5 +306,14 @@ Texture arrays will be evaluated for uniform block tiles when I have a represent
 - How camera distance, field of view and near/far clipping affect the visible scene.
 - How to upload GLM matrices to shader uniforms.
 - How framebuffer aspect ratio and zero-area handling preserve valid projection updates.
+- How a struct groups camera pose, configuration and input state.
+- How references, const references and non-owning user pointers affect state access and lifetime.
+- How yaw, pitch and vector products define camera orientation and lateral movement.
+- Why keyboard movement uses elapsed time while mouse displacement does not need another time multiplier.
+- Why combined movement must be normalized and zero input handled separately.
+- How input transitions differ from held keys and operating-system key repeat.
+- How capture, initial mouse samples and focus handling prevent unexpected camera changes.
+- How a continuous event loop differs from waiting for events in an idle scene.
+- Why a capped camera interval and VSync are separate from fixed-step simulation.
 - How to test changes, investigate errors and record progress with Git.
 

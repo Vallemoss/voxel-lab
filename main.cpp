@@ -4,6 +4,7 @@
 
 // Use the standard streams for startup diagnostics and GLFW for window management.
 #include <iostream>
+#include <cmath>
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 #include "stb_image.h"
@@ -11,7 +12,129 @@
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/gtc/type_ptr.hpp>
+struct CameraState {
+    glm::vec3 position{2.0f, 1.5f, 3.0f};
+    glm::vec3 worldUp{0.0f, 1.0f, 0.0f};
+    float yawDegrees = 0.0f;
+    float pitchDegrees = 0.0f;
+    float moveSpeed = 3.0f;
+    float mouseSensitivity = 0.10f;
+    bool mouseCaptured = false;
+    bool firstMouseSample = true;
+    bool leftMouseWasDown = false;
+    bool resetKeyWasDown = false;
+    bool focusLost = false;
+    double lastMouseX = 0.0;
+    double lastMouseY = 0.0;
+};
 
+void resetCameraPose(CameraState& camera) {
+    camera.position = glm::vec3(2.0f, 1.5f, 3.0f);
+    const glm::vec3 direction = glm::normalize(-camera.position);
+    camera.yawDegrees = glm::degrees(std::atan2(direction.z, direction.x));
+    camera.pitchDegrees = glm::degrees(std::asin(direction.y));
+    camera.firstMouseSample = true;
+}
+
+glm::vec3 cameraFoward(const CameraState& camera) {
+    const float yaw = glm::radians(camera.yawDegrees);
+    const float pitch = glm::radians(camera.pitchDegrees);
+    const glm::vec3 direction(std::cos(yaw) * std::cos(pitch), std::sin(pitch), std::sin(yaw) * std::cos(pitch));
+    return glm::normalize(direction);
+}
+
+float cameraDeltaTime(double elapsedSeconds) {
+    // Limit a long interruption instead of apllying one very large camera step.
+    return static_cast<float>(glm::clamp(elapsedSeconds, 0.0, 0.1));
+}
+
+void moveCamera(CameraState& camera, const glm::vec3& movement, float deltaTime) {
+    const float lenght = glm::length(movement);
+    if (lenght > 0.0f) {
+        camera.position += (movement / lenght) * camera.moveSpeed * deltaTime;
+    }
+}
+
+void applyMouseLook(CameraState& camera, double x, double y) {
+    if (!camera.mouseCaptured) {
+        return;
+    }
+    if (camera.firstMouseSample) {
+        camera.lastMouseX = x;
+        camera.lastMouseY = y;
+        camera.firstMouseSample = false;
+        return;
+    }
+
+    const float dx = static_cast<float>(x - camera.lastMouseX);
+    const float dy = static_cast<float>(camera.lastMouseY - y);
+    camera.lastMouseX = x;
+    camera.lastMouseY = y;
+
+    // Mouse displacement is already accumulated; it is not a per-second velocity.
+    camera.yawDegrees += dx * camera.mouseSensitivity;
+    camera.pitchDegrees += dy * camera.mouseSensitivity;
+    camera.yawDegrees = std::remainder(camera.yawDegrees, 360.0f);
+    camera.pitchDegrees = glm:: clamp(camera.pitchDegrees, -89.0f, 89.0f);
+}
+
+void setMouseCapture(GLFWwindow* window, CameraState& camera, bool captured) {
+    if (camera.mouseCaptured == captured){
+        return;
+    }
+    camera.mouseCaptured = captured;
+    camera.firstMouseSample = true;
+    glfwSetInputMode(window, GLFW_CURSOR, captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+    if (glfwRawMouseMotionSupported() == GLFW_TRUE) {
+        glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, captured ? GLFW_TRUE : GLFW_FALSE);
+    }
+}
+
+void onWindowFocus (GLFWwindow* window, int focused) {
+    auto* camera = static_cast<CameraState*>(glfwGetWindowUserPointer(window));
+    if (camera != nullptr && focused == GLFW_FALSE) {
+        // Latch the event even if focus returns before the next frame.
+        camera->focusLost = true;
+    }
+}
+
+void updateCameraInput(GLFWwindow* window, CameraState& camera, float deltaTime) {
+    const bool leftMouseDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+    const bool escapeDown = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
+    const bool resetDown = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
+
+    if (escapeDown) {
+        setMouseCapture(window, camera, false);
+    } else if (leftMouseDown && !camera.leftMouseWasDown) {
+        setMouseCapture(window, camera, true);
+    }
+    camera.leftMouseWasDown = leftMouseDown;
+
+    if (resetDown && !camera.resetKeyWasDown) {
+        resetCameraPose(camera);
+    }
+    camera.resetKeyWasDown = resetDown;
+    if (!camera.mouseCaptured) {
+        return;
+    }
+
+    double mouseX = 0.0;
+    double mouseY = 0.0;
+    glfwGetCursorPos(window, &mouseX, &mouseY);
+    applyMouseLook(camera, mouseX, mouseY);
+
+    const glm::vec3 forward = cameraFoward(camera);
+    const glm::vec3 right = glm::normalize(glm::cross(forward, camera.worldUp));
+    glm::vec3 movement(0.0f);
+    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) movement += forward;
+    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) movement -= forward;
+    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) movement += right;
+    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) movement -= right;
+    if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS) movement += camera.worldUp;
+    if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS) movement -= camera.worldUp;
+    moveCamera(camera, movement, deltaTime); 
+}
+    
 GLuint compileShader (GLenum shaderType, const char* source) {
     // Reject a missing source before passing its pointer to the driver.
     if (source == nullptr) {
@@ -166,6 +289,7 @@ int main() {
 
     // Select this window's context before looking up OpenGL functions.
     glfwMakeContextCurrent(window);
+    glfwSwapInterval(1);
 
     // Pass the lookup function itself so GLAD can request each OpenGL entry point.
     int loadedVersion = gladLoadGL(glfwGetProcAddress);
@@ -338,29 +462,68 @@ void main() {
 
     // Identity keeps the cube centered in world space without changing its size .
     glm::mat4 model(1.0f);
-    const glm::vec3 cameraPosition(2.0f, 1.5f, 3.0f);
-    const glm::vec3 cameraTarget(0.0f, 0.0f, 0.0f);
-    const glm::vec3 cameraUp(0.0f, 1.0f, 0.0f);
-    glm::mat4 view = glm::lookAtRH(cameraPosition, cameraTarget, cameraUp);
+    CameraState camera;
+    resetCameraPose(camera);
+    glfwSetWindowUserPointer(window, &camera);
+    glfwSetWindowFocusCallback(window, onWindowFocus);
 
     const float verticalFovDegrees = 45.0f;
     const float nearPlane = 0.1f;
     const float farPlane = 100.0f;
+    std::cout << "Controls: click to capture; WASD to move, E/Q up/down; Escape realeses; R resets" << '\n';
 
-    // The picture is static, so render once per event rather than spinning while idle.
+    double previousTime = glfwGetTime();
+    bool wasActive = false;
+
+    // Process input and render continuously while the window is active.
     while (glfwWindowShouldClose(window) == GLFW_FALSE) {
-        // The framebuffer size can change when the window is resized, so query it each frame.
-        int framebufferWidth = 0;
-        int framebufferHeight = 0;
-        glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
-        
-        // A minimized window may have no drawable framebuffer area.
-        if (framebufferWidth <= 0 || framebufferHeight <= 0) {
-            glfwWaitEvents();
-            continue;
+        glfwPollEvents();
+        if (glfwWindowShouldClose(window) == GLFW_TRUE) {
+            break;
         }
-        glViewport(0, 0, framebufferWidth, framebufferHeight);
-        const float aspect = static_cast<float>(framebufferWidth) / static_cast<float>(framebufferHeight);
+        const double now = glfwGetTime();
+        double elapsedSeconds = now - previousTime;
+        previousTime = now;
+
+        if (camera.focusLost) {
+            setMouseCapture(window, camera, false);
+            camera.focusLost = false;
+            wasActive = false;
+        }
+
+        int frameBufferWidth = 0;
+        int frameBufferHeight = 0;
+        glfwGetFramebufferSize(window, &frameBufferWidth, &frameBufferHeight);
+        const bool hasFocus = glfwGetWindowAttrib(window, GLFW_FOCUSED) == GLFW_TRUE;
+        const bool minimized = glfwGetWindowAttrib(window, GLFW_ICONIFIED) == GLFW_TRUE;
+        if (!hasFocus || minimized || frameBufferWidth <= 0 || frameBufferHeight <= 0){
+            setMouseCapture(window, camera, false);
+            camera.firstMouseSample = true;
+            wasActive = false;
+            // Pause this prototype while inactive; keep processing window events.
+            glfwWaitEventsTimeout(0.1);
+            previousTime = glfwGetTime();
+            continue; 
+        }
+
+        if (!wasActive) {
+            elapsedSeconds = 0.0;
+            camera.firstMouseSample = true;
+            // A click used only to activate the window must not recapture mouse.
+            camera.leftMouseWasDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+            camera.resetKeyWasDown = glfwGetMouseButton(window, GLFW_KEY_R) == GLFW_PRESS;
+        }
+        wasActive = true;
+        if (elapsedSeconds > 0.1) {
+            camera.firstMouseSample = true;
+        }
+        const float deltaTime = cameraDeltaTime(elapsedSeconds);
+        updateCameraInput(window, camera, deltaTime);
+        const glm::vec3 forward = cameraFoward(camera);
+        glm::mat4 view = glm::lookAtRH(camera.position, camera.position + forward, camera.worldUp);
+
+        glViewport(0, 0, frameBufferWidth, frameBufferHeight);
+        const float aspect = static_cast<float>(frameBufferWidth) / static_cast<float>(frameBufferHeight);
         glm::mat4 projection = glm::perspectiveRH_NO(glm::radians(verticalFovDegrees), aspect, nearPlane, farPlane);
 
         // Clear the framebuffer to the color we set earlier.
@@ -382,10 +545,13 @@ void main() {
         glBindTexture(GL_TEXTURE_2D, blockTextures[2]);
         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, reinterpret_cast<const void*>(30 * sizeof(unsigned int)));
 
-        // Present the rendered image to the window and wait for user input.
+        // VSync can pace presentation; elapsed time determines camera displacement.
         glfwSwapBuffers(window);
-        glfwWaitEvents();
     }
+
+    setMouseCapture(window, camera, false);
+    glfwSetWindowFocusCallback(window, nullptr);
+    glfwSetWindowUserPointer(window, nullptr);
 
     // Release GPU objects before destroying the context that owns them.
     glBindVertexArray(0);
