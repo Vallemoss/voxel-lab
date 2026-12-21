@@ -310,16 +310,17 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     glActiveTexture(GL_TEXTURE0);
     glBindVertexArray(renderer.vao);
 
-    // Grid coordinates become cube-center positions in world space
-    const float centerX = static_cast<float>(WorldWidth - 1) * 0.5f;
-    const float centerZ = static_cast<float>(WorldDepth - 1) * 0.5f;
-    for (int y = 0; y < WorldHeight; ++y) {
-        for (int z = 0; z < WorldDepth; ++z) {
-            for (int x = 0; x < WorldWidth; ++x) {
-                const BlockType type = getBlock(world, x, y, z);
-                if (type == BlockType::Air) {
+    // Scan the display fixture in global data coordinates; preserve its visual framing
+    const float centerX = static_cast<float>(TestSceneWidth - 1) * 0.5f;
+    const float centerZ = static_cast<float>(TestSceneDepth - 1) * 0.5f;
+    for (int y = 0; y < TestSceneHeight; ++y) {
+        for (int z = 0; z < TestSceneDepth; ++z) {
+            for (int x = 0; x < TestSceneWidth; ++x) {
+                const BlockQuery sample = queryBlock(world, TestSceneOrigin.x + x, TestSceneOrigin.y + y, TestSceneOrigin.z + z);
+                if (sample.status != BlockQueryStatus::Available || sample.type == BlockType::Air) {
                     continue;
                 }
+                const BlockType type = sample.type;
                 ++counters.blocksSubmitted;
                 const glm::vec3 position(static_cast<float>(x) - centerX, static_cast<float>(y), static_cast<float>(z) - centerZ);
                 const glm::mat4 model = glm::translate(glm::mat4(1.0f), position);

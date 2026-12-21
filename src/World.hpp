@@ -7,24 +7,56 @@
 
 #include "Region.hpp"
 
-// Visible test-grid dimensions, independent of storage capacity
-constexpr int WorldWidth = 5;
-constexpr int WorldHeight = 3;
-constexpr int WorldDepth = 5;
-static_assert(WorldWidth >= 3 && WorldHeight >= 3 && WorldDepth >= 3, "The test world needs at least three cells on each axis");
-static_assert(WorldWidth <= RegionWidth * ChunkSize
-    && WorldHeight <= RegionHeight * ChunkSize
-    && WorldDepth <= RegionDepth * ChunkSize, "The finite test world must fit in its origin region");
-constexpr std::size_t WorldCellCount = static_cast<std::size_t>(WorldWidth) * WorldHeight * WorldDepth;
+#include <array>
+#include <cstddef>
+#include <limits>
+#include <map>
 
-struct World {
-    Region region;
+// Finite display fixture; these bounds no longer limit world queries
+constexpr int TestSceneWidth = 5;
+constexpr int TestSceneHeight = 3;
+constexpr int TestSceneDepth = 5;
+constexpr GridPosition TestSceneOrigin = {-2, 0, -2};
+static_assert(TestSceneWidth >= 3 && TestSceneHeight >= 3 && TestSceneDepth >= 3, "The test scene needs at least three cells on each axis");
+static_assert(static_cast<long long>(TestSceneOrigin.x) + TestSceneWidth - 1 <= std::numeric_limits<int>::max()
+    && static_cast<long long>(TestSceneOrigin.y) + TestSceneHeight - 1 <= std::numeric_limits<int>::max()
+    && static_cast<long long>(TestSceneOrigin.z) + TestSceneDepth - 1 <= std::numeric_limits<int>::max(), "Test-scene coordinates must fit in int");
+constexpr std::size_t TestSceneCellCount = static_cast<std::size_t>(TestSceneWidth) * TestSceneHeight * TestSceneDepth;
+
+// Bound the number of resident regions, not total process memory
+constexpr std::size_t WorldRegionLimit = 8;
+static_assert(WorldRegionLimit > 0, "The region limit must be positive");
+using RegionKey = std::array<int, 3>;
+
+enum class BlockQueryStatus {
+    Available,
+    RegionMissing
 };
 
-bool isInsideWorld(int x, int y, int z);
+struct BlockQuery {
+    BlockQueryStatus status = BlockQueryStatus::RegionMissing;
+    BlockType type = BlockType::Air;
+};
+
+// Mutate through the functions below; key and Region::position must agree
+struct World {
+    std::map<RegionKey, Region> regions;
+
+    World() = default;
+    World(const World&) = delete;
+    World& operator=(const World&) = delete;
+};
+
+bool ensureRegion(World& world, const GridPosition& position);
+bool removeRegion(World& world, const GridPosition& position);
+const Region* findRegion(const World& world, const GridPosition& position);
+std::size_t countRegions(const World& world);
+BlockQuery queryBlock(const World& world, int x, int y, int z);
+// Convenience for callers that intentionally treat missing regions as empty
 BlockType getBlock(const World& world, int x, int y, int z);
+// Writes require an existing region; they never allocate one implicitly
 bool setBlock(World& world, int x, int y, int z, BlockType type);
-void initializeTestWorld(World& world);
+bool initializeTestWorld(World& world);
 std::size_t countBlocks(const World& world);
 
 #endif

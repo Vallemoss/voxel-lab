@@ -58,9 +58,18 @@ int main() {
 
     // Scene and controls
     World world;
-    initializeTestWorld(world);
-    std::cout << "World grid: " << WorldWidth << "x" << WorldHeight << "x" << WorldDepth << "; cells: " << WorldCellCount << "; blocks: " << countBlocks(world) << '\n';
-    std::cout << "Origin region storage: " << world.region.chunks.size() << " allocated chunks; " << RegionCellCount << " cell capacity" << '\n';
+    if (!initializeTestWorld(world)) {
+        std::cerr << "Failed to initialize the test scene within the region limit" << '\n';
+        glfwDestroyWindow(window);
+        glfwTerminate();
+        return 1;
+    }
+    std::cout << "Test scene: " << TestSceneWidth << "x" << TestSceneHeight << "x" << TestSceneDepth
+        << "; origin: " << TestSceneOrigin.x << "," << TestSceneOrigin.y << "," << TestSceneOrigin.z
+        << "; cells: " << TestSceneCellCount << "; blocks: " << countBlocks(world) << '\n';
+    const std::size_t regionCount = countRegions(world);
+    std::cout << "World storage: " << regionCount << " regions; " << regionCount * RegionChunkCount
+        << " allocated chunks; " << regionCount * RegionCellCount << " cell capacity" << '\n';
     RendererState renderer;
     if (!initializeRenderer(renderer)) {
         glfwDestroyWindow(window);

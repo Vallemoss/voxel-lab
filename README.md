@@ -4,17 +4,17 @@ A study project focused on learning C++, Computer Graphics, and Game Engines, ce
 
 ## PROJECT STATUS
 
-The prototype stores its finite 5 × 3 × 5 scene through World → Region → Chunk. Its logical area is still 75 cells: 27 occupied blocks and 48 Air cells. The scene remains a 5 × 5 Grass platform with Dirt and Grass stacked above its center. The renderer reuses one cube mesh and three shared native 64 × 64 textures.
+World now owns a bounded collection of regions, indexed by global region coordinates in std::map<RegionKey, Region>. Queries cross chunk and region boundaries, including negative coordinates. Region creation and removal are explicit; reads and ordinary writes never create missing regions.
 
-A chunk stores 16 × 16 × 16 cells. A region groups 2 × 2 × 2 chunks, giving it capacity for 32,768 cells. World currently owns one origin region and keeps the original finite scene bounds. All 27 scene blocks fit in its first chunk; independent tests exercise the other chunks and regions at negative coordinates.
+The display fixture remains 5 × 3 × 5 cells with 27 occupied blocks and 48 Air positions. Its global origin is (-2,0,-2), so the platform crosses four regions around zero. These regions reserve 32 chunks and capacity for 131,072 cells. This reserves more storage than the previous single-region fixture; it is a routing/correctness milestone, not a memory optimization. The renderer preserves the same platform, column, framing and shared native 64 × 64 textures.
 
-BlockType is shared through Block.hpp. Coordinate helpers separate global block addresses, global chunk addresses, region addresses and their local positions. Integer division/remainder correction handles negative coordinates without floating-point conversion or abs. Chunk and region data remain independent of graphics and use the C++ standard library.
+Each chunk contains 16 × 16 × 16 cells, and each region groups 2 × 2 × 2 chunks. WorldRegionLimit currently allows eight present regions. The map owns its dynamically allocated entries; World copying is disabled to avoid accidental duplication of the collection. Block and coordinate modules remain independent of graphics.
 
-CMake builds voxel_world from World.cpp, Coordinates.cpp, Chunk.cpp and Region.cpp. The independent voxel_diagnostics library aggregates frame intervals and formats diagnostics. CTest runs world_data, chunk_data and performance_data with assertions active in Debug and Release. I completed the diagnostics acceptance checks and repeated the existing scene, camera, pause and data-only regressions.
+queryBlock distinguishes Available content from RegionMissing. Known Air is therefore separate from absent region data. getBlock remains a convenience for callers intentionally treating missing regions as empty. setBlock requires the destination region to exist. countBlocks counts occupied cells across all present regions, including those outside the display fixture.
 
-Camera and Input retain time-based free-flight controls, mouse capture and focus handling. The camera starts/resets at (6,5,8); Space ascends and either Shift descends. There is no player collision or gravity yet. Startup diagnostics still report GLFW/OpenGL, scene dimensions and counts, textures and controls; normal closure returns 0.
+The CMake targets and three CTest cases remain unchanged. I completed the multi-region checks and existing scene, camera, diagnostics, Debug/Release and data-only regressions. The title still reports 27 submitted blocks, 79 draw calls and 324 triangles for the default fixture, plus FPS and frame durations. Input remains time-based free flight with no collision or gravity.
 
-The renderer still submits complete cubes, including internal faces. There is no region streaming, procedural terrain or automatic lookup across multiple world regions yet. Lightweight diagnostics now report FPS, average/maximum frame duration and submitted geometry in the window title, plus an active-session summary on exit. Multi-region world access and exposed-surface meshing are next. No cross-version or Minecraft performance comparison has been made.
+The renderer still scans the small display fixture and submits complete cubes, including internal faces. There is no procedural generation, streaming, persistence or rendering of every present chunk yet. CPU exposed-face extraction and subsequent textured GPU meshes are the next milestones. No cross-version or Minecraft performance comparison has been made.
 
 ## LICENSE AND AUTHORSHIP
 
@@ -95,7 +95,9 @@ Features will be checked off after implementing and testing them. Unchecked item
 - [x] Store the finite scene through chunk-backed storage.
 - [x] Group chunks into a finite in-memory region.
 - [x] Test signed global/local coordinate conversion and chunk/region boundaries.
-- [ ] Route world queries across a collection of neighboring regions.
+- [x] Route world queries across a collection of neighboring regions.
+- [x] Distinguish known Air from missing region data without allocating on queries.
+- [x] Bound explicit region creation and test removal, recreation and cross-region access.
 - [ ] Build chunk meshes that omit fully hidden faces between opaque cubes.
 - [ ] Select, break and place blocks.
 - [ ] Update affected chunk meshes after edits, including chunk borders.
@@ -236,12 +238,12 @@ voxel-lab/
 | Coordinates | Integer grid positions and signed block/chunk/region address conversion. |
 | Chunk | Fixed cell storage with checked local block access and occupied-cell counts. |
 | Region | Positioned chunk grouping; resolves global block coordinates within that region. |
-| World | Finite logical bounds, region-backed access, scene initialization and scene counts. |
+| World | Owned region collection, explicit allocation/removal, global queries with availability status, fixture initialization and world-wide occupied-cell counts. |
 | Camera | Pose, direction, normalized movement and rotation math; depends on GLM. |
 | Input | Keyboard/mouse controls, capture, focus and activity state; applies changes to the camera. |
 | Renderer | Shaders, textures, shared geometry, transforms, world drawing, per-frame submission counters and GPU resource cleanup. |
 | Performance | Frame-duration aggregation, report/session statistics and English diagnostic formatting; standard-library only. |
-| tests/world_tests.cpp | Existing finite-scene regressions and logical bounds versus storage capacity. |
+| tests/world_tests.cpp | Missing/known data, region collection limits/lifetime, signed border routing, extreme coordinates and fixture regressions. |
 | tests/chunk_tests.cpp | Chunk/region storage, signed conversions, boundary and invalid-write checks. |
 | tests/performance_tests.cpp | Deterministic timing, counter, report reset, formatting and invalid-sample checks. |
 
@@ -314,12 +316,12 @@ ctest --test-dir build/debug -V --no-tests=error
 With the default dimensions, the output includes:
 
 ```text
-World tests passed; cells: 75; blocks: 27
+World tests passed; scene cells: 75; scene blocks: 27; regions: 4
 Chunk data tests passed; cells per chunk: 4096; chunks per region: 8; cells per region: 32768
 Performance tests passed; aggregation, counters, reset and invalid samples
 ```
 
-world_data preserves finite-scene access, bounds, replacement/removal, counts and repeatable initialization. It also checks that a cell in unused region capacity does not enlarge the logical scene, and that initialization clears it again.
+world_data checks empty collections, known Air versus RegionMissing, read/write operations without implicit allocation, duplicate region requests without data loss, border routing on every axis, distinct region keys, neighbor availability, the region limit, removal/recreation, int extremes and repeatable fixture initialization. Writes to present cells outside the displayed fixture now participate in the world-wide occupied-cell count.
 
 chunk_data checks positive/negative boundaries, INT_MIN/INT_MAX conversion, recomposition using a wider integer type, complete chunk and region cell access, invalid writes without storage changes, replacement/removal and adjacent regions.
 
@@ -339,15 +341,23 @@ This mode skips graphics-package discovery and game targets. It builds voxel_wor
 
 ### Addressing and storage contracts
 
-| Layer | Address passed to its public access functions | Outside behavior |
+| Layer | Address passed to its public access functions | Missing/outside behavior |
 | --- | --- | --- |
-| Chunk | Local block coordinates in [0, ChunkSize) on each axis. | Read Air; reject the write. |
-| Region | Global integer block coordinates belonging to its position. | Read Air; reject the write. No neighboring-region lookup. |
-| World | Coordinates inside the current finite, nonnegative scene. | Read Air; reject the write. |
+| Chunk | Local block coordinates in (0, ChunkSize) on each axis. | Read Air; reject the write. |
+| Region | Global integer block coordinates belonging to its position. | Read Air; reject the write. The individual container does not search neighbors. |
+| World | Global integer block coordinates; display-fixture bounds do not restrict queries. | queryBlock returns RegionMissing when the target region is absent; setBlock returns false. Neither inserts an entry. |
 
 For ChunkSize = 16, block X = -1 maps to chunk -1/local block 15. With two chunks per region on X, that chunk maps to region -1/local chunk 1. Block X = 32 maps to chunk 2/local block 0, then region 1/local chunk 0. Y and Z use their corresponding region dimensions.
 
-Chunks and regions flatten arrays with X varying first, then Z, then Y. A region is an in-memory grouping, not a file format. Type values and storage dimensions do not define a persistent save format. Future loading must distinguish an absent/unloaded region from a cell known to be Air.
+RegionKey contains three region-coordinate integers. ensureRegion reuses an existing entry without clearing it, or constructs an empty Region in its map node if below WorldRegionLimit. Its key and Region::position must agree. Access the collection through the World functions; the public struct remains a convention-based teaching interface at this stage.
+
+findRegion returns a non-owning const Region pointer or nullptr. Existing pointers survive insertion, but removing that entry or clearing/destroying the collection invalidates them. removeRegion discards the region data; recreating it produces Air rather than restoring a saved copy. World copy/assignment are disabled.
+
+Available/Air means known empty content. RegionMissing means data is absent; its default type field does not establish that the terrain is Air. getBlock intentionally offers the simpler missing-as-Air behavior, while callers that need availability use queryBlock. The next face extractor will define its missing-neighbor policy explicitly.
+
+The fixture initializer replaces the existing collection. It explicitly ensures the required regions before writing its cells; ordinary setBlock does not do that. If the region limit cannot fit the fixture, initialization returns false and leaves an empty world rather than a partial scene. The previous contents are not preserved by this test helper.
+
+Chunks and regions flatten arrays with X varying first, then Z, then Y. A region is an in-memory grouping, not a save file. Type values and dimensions do not define a persistent format. The entry limit is not a measurement or bound of total process memory.
 
 ## EDITOR CONFIGURATION
 
@@ -375,8 +385,10 @@ These settings are edited in source and take effect after rebuilding the corresp
 | Diagnostic report interval | src/Performance.hpp, PerformanceReportIntervalSeconds | 0.5 seconds | Try 1.0 for a less frequent title update. Use a positive finite value. Every active frame interval is still sampled; this is not a frame-rate limiter. |
 | Background color | src/Renderer.cpp, glClearColor arguments | (0.10f, 0.20f, 0.35f, 1.0f) | Edit RGB components between 0 and 1 to change the background. Keep alpha 1 for an opaque clear color. |
 | Face texture paths | src/Renderer.cpp, texturePaths | grass_side.png, grass_top.png, dirt.png | Assign other 64 × 64 PNGs to sides, top and bottom in that order. |
-| Test-grid dimensions | src/World.hpp, WorldWidth / WorldHeight / WorldDepth | 5 / 3 / 5 cells | Each dimension is at least 3 and must fit in the origin region. A 3 / 4 / 4 grid has 48 cells and 14 blocks. Rebuild dependent units and data tests. |
-| Chunk dimensions | src/Chunk.hpp, ChunkSize | 16 blocks per edge | Capacity is ChunkSize cubed. Try 8 for a smaller storage unit; keep the scene within region capacity. The current stack-based prototype caps this at 16. |
+| Test-scene dimensions | src/World.hpp, TestSceneWidth / TestSceneHeight / TestSceneDepth | 5 / 3 / 5 cells | Dimensions of the fixture scanned by the renderer, not global World bounds. Each is at least 3. Rebuild and review fixture/capacity expectations after changes. |
+| Test-scene origin | src/World.hpp, TestSceneOrigin | (-2, 0, -2) global block coordinates | Moves fixture data across the world. The renderer retains its local centered framing; changes can alter the required regions and fixture-specific test expectations. |
+| Present-region limit | src/World.hpp, WorldRegionLimit | 8 regions | Bounds explicit creation. The default fixture needs four regions; reaching the limit rejects a new key while existing keys remain available. |
+| Chunk dimensions | src/Chunk.hpp, ChunkSize | 16 blocks per edge | Capacity is ChunkSize cubed. Changing it changes region coverage and the fixture's required entry count; repeat border/capacity tests. The current local-container/test protections cap this at 16. |
 | Region dimensions | src/Region.hpp, RegionWidth / RegionHeight / RegionDepth | 2 / 2 / 2 chunks | Positive dimensions, currently at most 8 chunks in total. Changing them changes global-to-local grouping; rebuild and repeat boundary tests. |
 
 Restore temporary experiments before committing. Input flags, GPU handles and mesh-layout constants are implementation state rather than appearance or control settings.
@@ -398,34 +410,34 @@ The camera starts with a free cursor. Click inside the active window to begin co
 
 ## CURRENT MILESTONE CHECKS
 
-Diagnostics checkpoint checks completed, with temporary delay code removed before the final builds. The logical scene remains 75 cells and 27 occupied blocks.
+Multi-region collection checks completed with the default fixture and region limit restored. The scene still displays 27 blocks, while its four regions reserve 32 chunks and 131,072 cells.
 
 | Test | Expected result |
 | --- | --- |
-| Configure/build Debug and run CTest. | world_data, chunk_data and performance_data pass; exit 0. |
-| Aggregate synthetic intervals of 10 and 30 ms. | 50 FPS, 20 ms average and 30 ms maximum. |
-| Record a synthetic 250 ms interval. | 250 ms average and 4 FPS; no camera-style clamp. |
-| Reset the report window. | Window cleared, session totals preserved and next report waits for new data. |
-| Submit zero, negative, NaN and infinite durations. | Rejected without changing the stored statistics. |
-| Open the game and wait for the first report. | warming up changes to the FPS/time/submission title. |
-| Observe the unchanged scene over multiple reports. | 27 blocks, 79 draw calls and 324 submitted triangles per frame; counters do not accumulate across frames. |
-| Look away from the scene. | Submission counts remain unchanged because visibility culling is not implemented. |
-| Lose focus/minimize, wait and return. | paused, then a new baseline/warmup; inactive gaps are excluded from accepted intervals. |
-| Repeat camera, resize, capture and reset checks. | Previous behavior remains correct. Active system stalls can appear in frame-time statistics. |
-| Temporarily sleep for 250 ms before swap. | Measured frame duration reflects the delay; remove the test delay and rebuild afterward. |
-| Close normally. | Active-session summary printed once; exit 0. |
-| Build/test Release and data-only. | Three tests pass with active assertions; no graphics dependency for the data tests. |
-| Repeat an unchanged build. | Ninja has no compilation work. |
+| Query/write an empty World. | RegionMissing; convenience getBlock returns Air; write false; zero entries inserted. |
+| Ensure a region, read an empty cell, then ensure it again after writing. | Available/Air initially; existing contents and entry count preserved. |
+| Read/write across signed chunk/region borders on each axis. | Correct cell and region, with no axis aliasing or neighbor overwrite. |
+| Write into absent regions in six directions and at int extremes. | Rejected with existing cell storage unchanged; no allocation. |
+| Create a missing neighbor and then write Dirt there. | RegionMissing becomes Available/Air, then Available/Dirt; the original side is preserved. |
+| Fill the eight-entry limit and request another region. | New key rejected; existing key still succeeds without data loss. |
+| Retain a pointer while inserting other entries. | Existing Region pointer remains valid. |
+| Remove and recreate a region. | Removed content becomes missing; recreation starts empty. Removed pointers are not reused. |
+| Ensure and access the regions containing INT_MIN/INT_MAX blocks. | Correct data without overflowing a reconstructed origin. |
+| Initialize/reinitialize the fixture. | Origin (-2,0,-2), 75 scene cells, 27 blocks and four regions; previous extra data cleared. |
+| Write outside the displayed fixture into a present region. | Included in countBlocks; the renderer's scan area remains separate. |
+| Build/test Debug, Release and data-only. | All three CTest cases pass with active assertions; no graphics dependency for data-only. |
+| Run the application and repeat camera, material, focus, resize and timing checks. | Existing appearance/controls and pause baselines preserved; 27 blocks, 79 draws and 324 triangles submitted. |
+| Rebuild unchanged and close normally. | Ninja has no compilation work; normal shutdown prints the summary and returns 0. |
 
-Check `$LASTEXITCODE` immediately after each command. The earlier world/chunk boundary, material and ownership tests remain regressions.
+Check `$LASTEXITCODE` immediately after each command. CMake target definitions, shader/texture resources, diagnostic formulas and camera movement rules are unchanged by the collection refactor.
 
 ### Implementation notes
 
-voxel_world retains the four world-data implementation units. voxel_diagnostics owns Performance.cpp and has no graphics dependency. The game links both libraries; each data-test executable links its relevant library.
+World owns std::map<RegionKey, Region>. Its nodes own the regions dynamically; each Region still reserves all its fixed chunks. This is sparse region allocation, not lazy per-chunk storage. try_emplace constructs the Region in place rather than copying a large temporary. Destruction/erase/clear release owned storage through the standard container.
 
-drawFrame returns fresh RenderCounters by value. Blocks are counted once after rejecting Air; the internal indexed-draw helper issues glDrawElements and records the same index count. Dirt uses one group and Grass uses three: 26 × 3 + 1 = 79 draws. The 27 complete cubes submit 972 indices, or 324 triangles. These are submitted counts, including internal, occluded and offscreen geometry, rather than visibility statistics.
+Queries use find, not insertion-capable operator[]. ensureRegion checks existence before the entry limit. World-wide counts traverse all present regions; the renderer instead scans the small TestScene fixture. These operations have different scopes and costs.
 
-World still owns one origin region. Its logical bounds differ from reserved capacity. Input/camera lifetime and GPU shutdown order are unchanged.
+The renderer translates local fixture indices to global block addresses for queryBlock and preserves local centered model placement. It still draws complete cubes, including internal/offscreen geometry: 26 Grass groups × 3 plus one Dirt group produce 79 draws, 972 indices and 324 submitted triangles. Visibility culling and GPU chunk meshes remain future work.
 
 ## PERFORMANCE DIAGNOSTICS
 
@@ -449,6 +461,18 @@ The maximum of 127.37 ms shows at least one longer interval despite the near-60 
 
 The quoted line is retained as recorded. Its rounded 16.69 ms mean implies about 59.9 FPS with the current N/T formula, so I will verify the 60.0 FPS field against a fresh unchanged capture. Build configuration, actual framebuffer resolution, driver, warm-up procedure and camera route were not recorded with this sample. It is an initial diagnostic observation rather than a reproducible cross-version or cross-game benchmark.
 
+### Multi-region observation
+
+With the same 27-block fixture distributed across four regions and VSync requested, I recorded these summary fields:
+
+```text
+Voxel Lab | 59.9 FPS | avg 16.68 ms | max 98.45 ms | blocks 27 | draws 79 | tris 324 | samples 3073
+```
+
+FPS and milliseconds are rounded independently. The maximum of 98.45 ms indicates at least one longer active interval; its cause and frequency are not determined by this summary. This run does not establish a performance improvement over the earlier capture simply because its maximum is lower.
+
+Build configuration, actual framebuffer resolution, driver, warm-up procedure and camera route were not recorded with this line. The reading confirms the expected diagnostic counters for the current fixture; controlled cross-version benchmarking remains planned.
+
 ### Planned extensions
 
 Frame-time sample export, history, percentiles and repeatable benchmarks remain planned. Process/system memory, CPU usage, GPU timing and hardware sensors are not implemented. Storage capacity is not a RAM/VRAM reading.
@@ -471,9 +495,9 @@ The decoder header, license and pinned source record remain under external/stb/.
 
 ## NEXT DEVELOPMENT MILESTONES
 
-Use the current diagnostics while introducing world ownership and lookup across neighboring regions/chunks, retaining a finite, testable scene. Record consistent measurement settings before comparing versions.
+Extract exposed faces of full opaque cubes on the CPU, using World neighbor queries across chunk/region borders and an explicit rule for RegionMissing. Test face counts and boundary behavior before changing GPU drawing.
 
-After boundary queries are established, build exposed-surface meshes for opaque full cubes and validate face counts across chunk borders before comparing rendering and timing. Partial shapes need their own coverage rules. Streaming, texture arrays, batching and further optimization will follow measured needs.
+Then convert the verified faces to textured GPU meshes, preserving UVs, material assignments and diagnostic scopes. Compare rendering and actual submissions before claiming a performance gain. Partial shapes need their own coverage rules; streaming, persistence and further optimizations will follow measured needs.
 
 ## WHAT I'VE LEARNED SO FAR
 
@@ -547,5 +571,11 @@ After boundary queries are established, build exposed-surface meshes for opaque 
 - How to count actual indexed submissions and distinguish submitted from visible geometry.
 - How report windows, active-session totals and pause/resume baselines differ.
 - How deterministic timing tests avoid depending on machine speed.
+- How an associative container maps region positions to owned storage.
+- How to separate explicit allocation from read/write queries and preserve entry limits.
+- Why known Air and missing region data need different query results.
+- How iterator pairs, non-owning lookup pointers and entry lifetime affect access.
+- How global world data and a finite displayed fixture can have different bounds and counts.
+- How to test neighboring-region transitions, removal/recreation and capacity failures.
 - How to test changes, investigate errors and record progress with Git.
 

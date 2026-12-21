@@ -4,52 +4,101 @@
 
 #include "World.hpp"
 
-// Keep the finite scene contract while its storage changes
-bool isInsideWorld(int x, int y, int z) {
-    return x >= 0 && x < WorldWidth
-        && y >= 0 && y < WorldHeight
-        && z >= 0 && z < WorldDepth;
+namespace {
+
+RegionKey regionKey(const GridPosition& position) {
+    return {position.x, position.y, position.z};
+}
+
+GridPosition blockRegion(int x, int y, int z) {
+    return splitChunkPosition(splitBlockPosition({x, y, z}).chunk).region;
+}
+
+// Only test-scene construction creates regions while placing its cells
+bool writeSceneBlock(World& world, int x, int y, int z, BlockType type) {
+    const GridPosition block = {TestSceneOrigin.x + x, TestSceneOrigin.y + y, TestSceneOrigin.z + z};
+    return ensureRegion(world, blockRegion(block.x, block.y, block.z))
+        && setBlock(world, block.x, block.y, block.z, type);
+}
+
+} // namespace
+
+bool ensureRegion(World& world, const GridPosition& position) {
+    const RegionKey key = regionKey(position);
+    if (world.regions.find(key) != world.regions.end()) {
+        return true;
+    }
+    if (world.regions.size() >= WorldRegionLimit) {
+        return false;
+    }
+    // Construct the large Region directly inside its map node
+    const auto inserted = world.regions.try_emplace(key);
+    inserted.first->second.position = position;
+    return true;
+}
+
+bool removeRegion(World& world, const GridPosition& position) {
+    return world.regions.erase(regionKey(position)) != 0;
+}
+
+const Region* findRegion(const World& world, const GridPosition& position) {
+    const auto found = world.regions.find(regionKey(position));
+    if (found == world.regions.end()) {
+        return nullptr;
+    }
+    return &found->second;
+}
+
+std::size_t countRegions(const World& world) {
+    return world.regions.size();
+}
+
+BlockQuery queryBlock(const World& world, int x, int y, int z) {
+    const Region* region = findRegion(world, blockRegion(x, y, z));
+    if (region == nullptr) {
+        return {BlockQueryStatus::RegionMissing, BlockType::Air};
+    }
+    return {BlockQueryStatus::Available, getRegionBlock(*region, x, y, z)};
 }
 
 BlockType getBlock(const World& world, int x, int y, int z) {
-    if (!isInsideWorld(x, y, z)) {
-        return BlockType::Air;
-    }
-    return getRegionBlock(world.region, x, y, z);
+    return queryBlock(world, x, y, z).type;
 }
 
 bool setBlock(World& world, int x, int y, int z, BlockType type) {
-    if (!isInsideWorld(x, y, z)) {
+    const auto found = world.regions.find(regionKey(blockRegion(x, y, z)));
+    if (found == world.regions.end()) {
         return false;
     }
-    return setRegionBlock(world.region, x, y, z, type);
+    return setRegionBlock(found->second, x, y, z, type);
 }
 
-// Reset storage and reproduce the existing 27-block scene
-void initializeTestWorld(World& world) {
-    world.region = Region{};
-    for (int z = 0; z < WorldDepth; ++z) {
-        for (int x = 0; x < WorldWidth; ++x) {
-            setBlock(world, x, 0, z, BlockType::Grass);
-        }
-    }
-    const int centerX = WorldWidth / 2;
-    const int centerZ = WorldDepth / 2;
-    setBlock(world, centerX, 1, centerZ, BlockType::Dirt);
-    setBlock(world, centerX, 2, centerZ, BlockType::Grass);
-}
-
-// Count the logical scene, not the region's unused capacity
-std::size_t countBlocks(const World& world) {
-    std::size_t count = 0;
-    for (int y = 0; y < WorldHeight; ++y) {
-        for (int z = 0; z < WorldDepth; ++z) {
-            for (int x = 0; x < WorldWidth; ++x) {
-                if (getBlock(world, x, y, z) != BlockType::Air) {
-                    ++count;
-                }
+// Replace the fixture; a capacity failure leaves an empty world
+bool initializeTestWorld(World& world) {
+    world.regions.clear();
+    for (int z = 0; z < TestSceneDepth; ++z) {
+        for (int x = 0; x < TestSceneWidth; ++x) {
+            if (!writeSceneBlock(world, x, 0, z, BlockType::Grass)) {
+                world.regions.clear();
+                return false;
             }
         }
+    }
+    const int centerX = TestSceneWidth / 2;
+    const int centerZ = TestSceneDepth / 2;
+    if (!writeSceneBlock(world, centerX, 1, centerZ, BlockType::Dirt)
+        || !writeSceneBlock(world, centerX, 2, centerZ, BlockType::Grass)) {
+        world.regions.clear();
+        return false;
+    }
+    return true;
+}
+
+// Count all present regions, including cells outside the display fixture
+std::size_t countBlocks(const World& world) {
+    std::size_t count = 0;
+    for (const auto& entry : world.regions) {
+        count += countRegionBlocks(entry.second);
     }
     return count;
 }
