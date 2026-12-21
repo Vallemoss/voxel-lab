@@ -28,6 +28,12 @@ add_library(voxel_world STATIC
 target_include_directories(voxel_world PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_world PRIVATE -Wall -Wextra -Wpedantic)
 
+# CPU surface extraction consumes world data, with no graphics dependency
+add_library(voxel_surface STATIC src/Surface.cpp)
+target_include_directories(voxel_surface PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_options(voxel_surface PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(voxel_surface PUBLIC voxel_world)
+
 # Diagnostics data and formatting: independent of graphics
 add_library(voxel_diagnostics STATIC src/Performance.cpp)
 target_include_directories(voxel_diagnostics PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -74,4 +80,9 @@ if(BUILD_TESTING)
     target_compile_options(performance_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_link_libraries(performance_tests PRIVATE voxel_diagnostics)
     add_test(NAME performance_data COMMAND performance_tests)
+
+    add_executable(surface_tests tests/surface_tests.cpp)
+    target_compile_options(surface_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(surface_tests PRIVATE voxel_surface)
+    add_test(NAME surface_data COMMAND surface_tests)
 endif()

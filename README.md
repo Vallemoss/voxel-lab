@@ -12,9 +12,9 @@ Each chunk contains 16 × 16 × 16 cells, and each region groups 2 × 2 × 2 chu
 
 queryBlock distinguishes Available content from RegionMissing. Known Air is therefore separate from absent region data. getBlock remains a convenience for callers intentionally treating missing regions as empty. setBlock requires the destination region to exist. countBlocks counts occupied cells across all present regions, including those outside the display fixture.
 
-The CMake targets and three CTest cases remain unchanged. I completed the multi-region checks and existing scene, camera, diagnostics, Debug/Release and data-only regressions. The title still reports 27 submitted blocks, 79 draw calls and 324 triangles for the default fixture, plus FPS and frame durations. Input remains time-based free flight with no collision or gravity.
+CMake now builds voxel_surface for independent CPU face extraction. CTest runs world_data, chunk_data, performance_data and surface_data. I completed the surface checks and repeated Debug/Release, data-only and existing game regressions. The title still reports 27 submitted blocks, 79 draw calls and 324 triangles for the default fixture, plus FPS and frame durations. Input remains time-based free flight with no collision or gravity.
 
-The renderer still scans the small display fixture and submits complete cubes, including internal faces. There is no procedural generation, streaming, persistence or rendering of every present chunk yet. CPU exposed-face extraction and subsequent textured GPU meshes are the next milestones. No cross-version or Minecraft performance comparison has been made.
+The renderer still scans the small display fixture and submits complete cubes, including internal faces. There is no procedural generation, streaming, persistence or rendering of every present chunk yet. The CPU extractor now produces 78 unit-face descriptors for the fixture, including 25 provisional faces beside missing neighbor data. These descriptors are not consumed by the game renderer yet. Textured GPU mesh construction and reconstruction tracking are the next milestones. No cross-version or Minecraft performance comparison has been made.
 
 ## LICENSE AND AUTHORSHIP
 
@@ -98,7 +98,9 @@ Features will be checked off after implementing and testing them. Unchecked item
 - [x] Route world queries across a collection of neighboring regions.
 - [x] Distinguish known Air from missing region data without allocating on queries.
 - [x] Bound explicit region creation and test removal, recreation and cross-region access.
-- [ ] Build chunk meshes that omit fully hidden faces between opaque cubes.
+- [x] Extract exposed unit-face descriptors for full opaque cubes on the CPU.
+- [x] Test face ownership, materials, directions, provisional boundaries and signed chunk/region seams.
+- [ ] Build textured GPU chunk meshes from the verified surface descriptors.
 - [ ] Select, break and place blocks.
 - [ ] Update affected chunk meshes after edits, including chunk borders.
 - [ ] Add partial block shapes and volumetric objects.
@@ -209,6 +211,8 @@ voxel-lab/
     Region.cpp
     World.hpp
     World.cpp
+    Surface.hpp
+    Surface.cpp
     Camera.hpp
     Camera.cpp
     Input.hpp
@@ -221,6 +225,7 @@ voxel-lab/
     world_tests.cpp
     chunk_tests.cpp
     performance_tests.cpp
+    surface_tests.cpp
   assets/textures/blocks/
   external/glad/
   external/stb/
@@ -243,9 +248,11 @@ voxel-lab/
 | Input | Keyboard/mouse controls, capture, focus and activity state; applies changes to the camera. |
 | Renderer | Shaders, textures, shared geometry, transforms, world drawing, per-frame submission counters and GPU resource cleanup. |
 | Performance | Frame-duration aggregation, report/session statistics and English diagnostic formatting; standard-library only. |
+| Surface | CPU unit-face descriptors for a target chunk, using global World neighbors and explicit missing/out-of-range policies. |
 | tests/world_tests.cpp | Missing/known data, region collection limits/lifetime, signed border routing, extreme coordinates and fixture regressions. |
 | tests/chunk_tests.cpp | Chunk/region storage, signed conversions, boundary and invalid-write checks. |
 | tests/performance_tests.cpp | Deterministic timing, counter, report reset, formatting and invalid-sample checks. |
+| tests/surface_tests.cpp | Opaque occlusion, descriptor validity, seam ownership, missing-neighbor transitions, complete chunks and coordinate boundaries. |
 
 Only runtime assets are included in this public tree. I keep editable art masters locally under art/textures/blocks/, which is ignored by Git and backed up separately. They are not required to build or run the program.
 
@@ -263,14 +270,14 @@ Configure the Ninja build with the UCRT64 compilers and installed package prefix
 cmake -S . -B build/debug -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DCMAKE_PREFIX_PATH=C:/msys64/ucrt64 -DBUILD_TESTING=ON -DVOXEL_BUILD_GAME=ON
 ```
 
-Build and run all three registered data tests:
+Build and run all four registered data tests:
 
 ```powershell
 cmake --build build/debug --parallel 2
 ctest --test-dir build/debug --output-on-failure --no-tests=error
 ```
 
-Expected: world_data, chunk_data and performance_data pass; three tests are executed and CTest returns 0. Launch the game from the project root:
+Expected: world_data, chunk_data, performance_data and surface_data pass; four tests are executed and CTest returns 0. Launch the game from the project root:
 
 ```powershell
 .\build\debug\voxel.exe
@@ -289,25 +296,25 @@ ctest --test-dir build/release --output-on-failure --no-tests=error
 .\build\release\voxel.exe
 ```
 
-Release uses the toolchain's optimized configuration. world_tests, chunk_tests and performance_tests add -UNDEBUG after the configuration flags to keep assert active, including in Release. The scene and control rules remain the same; build configuration alone is not a performance benchmark.
+Release uses the toolchain's optimized configuration. world_tests, chunk_tests, performance_tests and surface_tests add -UNDEBUG after the configuration flags to keep assert active, including in Release. The scene and control rules remain the same; build configuration alone is not a performance benchmark.
 
 ### Incremental builds and target options
 
 After editing source, build again and run the tests. Ninja rebuilds the affected translation units and dependent targets; an unchanged build reports no work to do. Include dependencies track header changes. Register a new .cpp in the appropriate CMake target when adding source files.
 
-World.cpp, Coordinates.cpp, Chunk.cpp and Region.cpp belong to voxel_world. Each is compiled once per configuration for reuse by the game, world_tests and chunk_tests. Performance.cpp is compiled in voxel_diagnostics, shared by the game and performance_tests. GLAD is compiled as C11; stb_image is implemented in one C++ translation unit. Imported glfw/glm targets provide their usage requirements, including GLFW_DLL from the installed glfw target. The game defines GLFW_INCLUDE_NONE.
+World.cpp, Coordinates.cpp, Chunk.cpp and Region.cpp belong to voxel_world. Each is compiled once per configuration for reuse by the game, world_tests and chunk_tests. Performance.cpp is compiled in voxel_diagnostics, shared by the game and performance_tests. Surface.cpp is compiled in voxel_surface, which publicly depends on voxel_world and is consumed by surface_tests. The game does not link voxel_surface yet. GLAD is compiled as C11; stb_image is implemented in one C++ translation unit. Imported glfw/glm targets provide their usage requirements, including GLFW_DLL from the installed glfw target. The game defines GLFW_INCLUDE_NONE.
 
 | Option | Default used here | Purpose |
 | --- | --- | --- |
 | CMAKE_BUILD_TYPE | Debug or Release in separate directories | Select configuration-specific compiler options. |
-| BUILD_TESTING | ON | Build the world, chunk and performance test executables; register world_data, chunk_data and performance_data. |
+| BUILD_TESTING | ON | Build the world, chunk, performance and surface test executables and register their four CTest cases. |
 | VOXEL_BUILD_GAME | ON | Build the OpenGL application and its dependencies. Set OFF for data-only work. |
 
 Build caches belong to their build directories. Use a new directory under build/ when selecting a different compiler or generator. The UCRT64 PATH entry supplies the GLFW DLL and compiler runtime libraries for this setup. PNG edits take effect after restarting the application.
 
 ## DATA TESTS
 
-CTest runs three independent executables from the selected build directory. Add -V to see their output on success:
+CTest runs four independent executables from the selected build directory. Add -V to see their output on success:
 
 ```powershell
 ctest --test-dir build/debug -V --no-tests=error
@@ -319,6 +326,8 @@ With the default dimensions, the output includes:
 World tests passed; scene cells: 75; scene blocks: 27; regions: 4
 Chunk data tests passed; cells per chunk: 4096; chunks per region: 8; cells per region: 32768
 Performance tests passed; aggregation, counters, reset and invalid samples
+Surface fixture: 27 blocks; 78 faces; 25 missing-neighbor faces
+Surface tests passed; descriptors, opaque neighbors, seams, provisional faces and coordinate bounds
 ```
 
 world_data checks empty collections, known Air versus RegionMissing, read/write operations without implicit allocation, duplicate region requests without data loss, border routing on every axis, distinct region keys, neighbor availability, the region limit, removal/recreation, int extremes and repeatable fixture initialization. Writes to present cells outside the displayed fixture now participate in the world-wide occupied-cell count.
@@ -327,9 +336,11 @@ chunk_data checks positive/negative boundaries, INT_MIN/INT_MAX conversion, reco
 
 performance_data checks empty statistics, unequal frame durations, elapsed-time aggregation, maximum duration, last-frame counters, report readiness, report-window reset without session loss, English formatting and rejection of nonpositive/nonfinite samples. A 250 ms sample remains 250 ms rather than being capped by camera timing.
 
+surface_data checks absent versus known-empty targets, descriptor uniqueness, global owner addresses, material and direction correctness, opaque Grass/Dirt occlusion, diagonal contact, positive/negative chunk and region seams on every axis, missing-neighbor transitions, full chunks and covered halos, coordinate extremes and the 78-face fixture. The tests verify the actual descriptors as well as totals.
+
 These tests do not open a window or depend on GLFW, GLAD, GLM, stb_image or runtime assets. Build before testing after source changes. CTest treats nonzero process status as failure; --no-tests=error also rejects an empty test run.
 
-For a configuration that needs only data and diagnostics:
+For a configuration that needs only world data, diagnostics and CPU surfaces:
 
 ```powershell
 cmake -S . -B build/data-only -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DVOXEL_BUILD_GAME=OFF -DBUILD_TESTING=ON
@@ -337,13 +348,13 @@ cmake --build build/data-only --parallel 2
 ctest --test-dir build/data-only --output-on-failure --no-tests=error
 ```
 
-This mode skips graphics-package discovery and game targets. It builds voxel_world and voxel_diagnostics plus world_tests.exe, chunk_tests.exe and performance_tests.exe, with no voxel.exe or graphics dependencies.
+This mode skips graphics-package discovery and game targets. It builds voxel_world, voxel_diagnostics and voxel_surface plus all four test executables, with no voxel.exe or graphics dependencies.
 
 ### Addressing and storage contracts
 
 | Layer | Address passed to its public access functions | Missing/outside behavior |
 | --- | --- | --- |
-| Chunk | Local block coordinates in (0, ChunkSize) on each axis. | Read Air; reject the write. |
+| Chunk | Local block coordinates satisfying `0 <= coordinate < ChunkSize` on each axis. | Read Air; reject the write. |
 | Region | Global integer block coordinates belonging to its position. | Read Air; reject the write. The individual container does not search neighbors. |
 | World | Global integer block coordinates; display-fixture bounds do not restrict queries. | queryBlock returns RegionMissing when the target region is absent; setBlock returns false. Neither inserts an entry. |
 
@@ -353,7 +364,7 @@ RegionKey contains three region-coordinate integers. ensureRegion reuses an exis
 
 findRegion returns a non-owning const Region pointer or nullptr. Existing pointers survive insertion, but removing that entry or clearing/destroying the collection invalidates them. removeRegion discards the region data; recreating it produces Air rather than restoring a saved copy. World copy/assignment are disabled.
 
-Available/Air means known empty content. RegionMissing means data is absent; its default type field does not establish that the terrain is Air. getBlock intentionally offers the simpler missing-as-Air behavior, while callers that need availability use queryBlock. The next face extractor will define its missing-neighbor policy explicitly.
+Available/Air means known empty content. RegionMissing means data is absent; its default type field does not establish that the terrain is Air. getBlock intentionally offers the simpler missing-as-Air behavior, while callers that need availability use queryBlock. The CPU face extractor exposes provisional exterior faces beside missing neighbors and records their count; callers must rebuild affected chunks after neighbor data changes.
 
 The fixture initializer replaces the existing collection. It explicitly ensures the required regions before writing its cells; ordinary setBlock does not do that. If the region limit cannot fit the fixture, initialization returns false and leaves an empty world rather than a partial scene. The previous contents are not preserved by this test helper.
 
@@ -387,7 +398,7 @@ These settings are edited in source and take effect after rebuilding the corresp
 | Face texture paths | src/Renderer.cpp, texturePaths | grass_side.png, grass_top.png, dirt.png | Assign other 64 × 64 PNGs to sides, top and bottom in that order. |
 | Test-scene dimensions | src/World.hpp, TestSceneWidth / TestSceneHeight / TestSceneDepth | 5 / 3 / 5 cells | Dimensions of the fixture scanned by the renderer, not global World bounds. Each is at least 3. Rebuild and review fixture/capacity expectations after changes. |
 | Test-scene origin | src/World.hpp, TestSceneOrigin | (-2, 0, -2) global block coordinates | Moves fixture data across the world. The renderer retains its local centered framing; changes can alter the required regions and fixture-specific test expectations. |
-| Present-region limit | src/World.hpp, WorldRegionLimit | 8 regions | Bounds explicit creation. The default fixture needs four regions; reaching the limit rejects a new key while existing keys remain available. |
+| Present-region limit | src/World.hpp, WorldRegionLimit | 8 regions | Bounds explicit creation. The default fixture needs four regions; the full-chunk surface halo test uses seven. Keep the default eight for this suite. Reaching the limit rejects a new key while existing keys remain available. |
 | Chunk dimensions | src/Chunk.hpp, ChunkSize | 16 blocks per edge | Capacity is ChunkSize cubed. Changing it changes region coverage and the fixture's required entry count; repeat border/capacity tests. The current local-container/test protections cap this at 16. |
 | Region dimensions | src/Region.hpp, RegionWidth / RegionHeight / RegionDepth | 2 / 2 / 2 chunks | Positive dimensions, currently at most 8 chunks in total. Changing them changes global-to-local grouping; rebuild and repeat boundary tests. |
 
@@ -410,34 +421,54 @@ The camera starts with a free cursor. Click inside the active window to begin co
 
 ## CURRENT MILESTONE CHECKS
 
-Multi-region collection checks completed with the default fixture and region limit restored. The scene still displays 27 blocks, while its four regions reserve 32 chunks and 131,072 cells.
+CPU surface extraction checks completed with the default fixture and configuration restored. The surface library is tested separately; the game still uses its previous cube renderer.
 
 | Test | Expected result |
 | --- | --- |
-| Query/write an empty World. | RegionMissing; convenience getBlock returns Air; write false; zero entries inserted. |
-| Ensure a region, read an empty cell, then ensure it again after writing. | Available/Air initially; existing contents and entry count preserved. |
-| Read/write across signed chunk/region borders on each axis. | Correct cell and region, with no axis aliasing or neighbor overwrite. |
-| Write into absent regions in six directions and at int extremes. | Rejected with existing cell storage unchanged; no allocation. |
-| Create a missing neighbor and then write Dirt there. | RegionMissing becomes Available/Air, then Available/Dirt; the original side is preserved. |
-| Fill the eight-entry limit and request another region. | New key rejected; existing key still succeeds without data loss. |
-| Retain a pointer while inserting other entries. | Existing Region pointer remains valid. |
-| Remove and recreate a region. | Removed content becomes missing; recreation starts empty. Removed pointers are not reused. |
-| Ensure and access the regions containing INT_MIN/INT_MAX blocks. | Correct data without overflowing a reconstructed origin. |
-| Initialize/reinitialize the fixture. | Origin (-2,0,-2), 75 scene cells, 27 blocks and four regions; previous extra data cleared. |
-| Write outside the displayed fixture into a present region. | Included in countBlocks; the renderer's scan area remains separate. |
-| Build/test Debug, Release and data-only. | All three CTest cases pass with active assertions; no graphics dependency for data-only. |
-| Run the application and repeat camera, material, focus, resize and timing checks. | Existing appearance/controls and pause baselines preserved; 27 blocks, 79 draws and 324 triangles submitted. |
-| Rebuild unchanged and close normally. | Ninja has no compilation work; normal shutdown prints the summary and returns 0. |
+| Extract an absent target chunk. | RegionMissing, empty result and no region insertion. |
+| Extract a known-empty chunk. | Ready, zero faces and zero opaque blocks. |
+| Extract one isolated opaque cube. | Six unique directions with the correct global owner and material. |
+| Extract adjacent Grass and Dirt cubes. | Ten faces; both sides of the opaque contact are omitted. |
+| Extract two cubes touching only diagonally. | Twelve faces. |
+| Place adjacent cubes across chunk/region borders on each axis and sign. | Five faces per owner chunk, with no internal seam or ownership duplication. |
+| Remove the neighbor block and explicitly rebuild. | The exposed face returns; the prior result remains a snapshot. |
+| Change the adjacent region from missing to known Air, then opaque, then absent. | Six/six/five/six owner faces and one/zero/zero/one missing-neighbor face. |
+| Extract a solid 16-cubed chunk surrounded by known Air. | 4,096 blocks and 1,536 unit faces only on its outer planes. |
+| Cover all six sides with opaque neighbors and rebuild. | No faces, while still processing the 4,096 target blocks. |
+| Validate every descriptor. | Unique owner/direction keys, correct material and owner chunk, no known opaque neighbor across an emitted face. |
+| Test invalid chunk ranges and int-domain edges. | Reject an unrepresentable target range; emit/count valid domain-edge faces without overflowing neighbor arithmetic. |
+| Extract the four occupied fixture chunks. | 27 blocks, 78 faces and 25 missing-neighbor faces; World contents unchanged. |
+| Build/test Debug, Release and data-only. | All four CTest cases pass with active assertions. |
+| Run the existing game and repeat camera, focus, resize, material and shutdown checks. | Same image and 27 blocks/79 draws/324 submitted triangles; normal exit 0. |
+| Rebuild without edits. | Ninja has no compilation work. |
 
-Check `$LASTEXITCODE` immediately after each command. CMake target definitions, shader/texture resources, diagnostic formulas and camera movement rules are unchanged by the collection refactor.
+Check `$LASTEXITCODE` immediately after each command. Synthetic surface counts are correctness checks, not GPU timing measurements.
 
-### Implementation notes
+## CPU SURFACE EXTRACTION
 
-World owns std::map<RegionKey, Region>. Its nodes own the regions dynamically; each Region still reserves all its fixed chunks. This is sparse region allocation, not lazy per-chunk storage. try_emplace constructs the Region in place rather than copying a large temporary. Destruction/erase/clear release owned storage through the standard container.
+buildChunkSurface receives a global chunk address, scans its cells and emits descriptors only for blocks owned by that chunk. ExposedFace stores the global block address, FaceDirection and BlockType. There are no GPU vertices, UVs or handles in this module.
 
-Queries use find, not insertion-capable operator[]. ensureRegion checks existence before the entry limit. World-wide counts traverse all present regions; the renderer instead scans the small TestScene fixture. These operations have different scopes and costs.
+Grass and Dirt are the two supported full opaque cubes. Each owner checks only its six face-adjacent World neighbors. A known opaque neighbor hides the face even when its material differs. Known Air exposes it; diagonal contact does not cover a face. Transparent or partial shapes need separate coverage rules.
 
-The renderer translates local fixture indices to global block addresses for queryBlock and preserves local centered model placement. It still draws complete cubes, including internal/offscreen geometry: 26 Grass groups × 3 plus one Dirt group produce 79 draws, 972 indices and 324 submitted triangles. Visibility culling and GPU chunk meshes remain future work.
+Missing neighbors expose provisional exterior faces and increment missingNeighborFaces. This is an explicit construction policy, not a claim that absent terrain is known Air. Ready means extraction succeeded under that policy and can include provisional faces. A missing target region instead returns RegionMissing with no invented geometry.
+
+Chunk origin products and neighbor additions use long long before checking the int block-coordinate range. A whole target chunk that cannot fit returns CoordinateOutOfRange. A valid block face pointing outside the current int-addressable domain is emitted and counted in coordinateBoundaryFaces without an invalid query.
+
+The returned std::vector owns a snapshot. Changing a block or region does not update it automatically; affected chunks must be extracted again. There is no cache invalidation, greedy merging, rendering visibility culling or background meshing yet. The reference scans the full chunk and uses World queries for correctness; no performance optimum is claimed.
+
+### Default fixture
+
+| Chunk | Opaque blocks | Faces |
+| --- | ---: | ---: |
+| (-1,0,-1) | 4 | 12 |
+| (0,0,-1) | 6 | 17 |
+| (-1,0,0) | 6 | 17 |
+| (0,0,0) | 11 | 32 |
+| Total | 27 | 78 |
+
+The 5 × 5 × 1 base contributes 70 unit faces. The two pillar blocks add 12 faces before their two contacts remove four: 70 + 12 - 4 = 78. Of these, 25 bottom faces point toward absent regions at region Y = -1 and are provisional. coordinateBoundaryFaces is zero for this fixture.
+
+The renderer remains independent of this new library and still submits complete cubes: 79 draw calls, 972 indices and 324 triangles. Two triangles per extracted face would give 156 triangles in a future GPU representation, but that integration has not happened. Face count and draw-call count are separate quantities; batching/material groups will determine submissions.
 
 ## PERFORMANCE DIAGNOSTICS
 
@@ -473,6 +504,18 @@ FPS and milliseconds are rounded independently. The maximum of 98.45 ms indicate
 
 Build configuration, actual framebuffer resolution, driver, warm-up procedure and camera route were not recorded with this line. The reading confirms the expected diagnostic counters for the current fixture; controlled cross-version benchmarking remains planned.
 
+### CPU-surface checkpoint observation
+
+I ran Debug and Release and used the code-defined default window size of 960 × 540. This single recorded summary was not labeled with its originating build, so it remains one measurement rather than separate results for both configurations. main.cpp still requests swap interval 1.
+
+```text
+Voxel Lab | 60.1 FPS | avg 16.64 ms | max 17.08 ms | blocks 27 | draws 79 | tris 324 | samples 901
+```
+
+The 901 intervals represent about 15.0 seconds of sampled active time, estimated from the rounded mean rather than a measured wall-session duration. Earlier captures contained roughly three thousand intervals, so their maxima are not directly comparable to this shorter capture. Actual framebuffer size, hardware/driver, warm-up procedure and route were not recorded with the line.
+
+The submitted counts remain 27/79/324 because CPU surface extraction is not consumed by the runtime renderer yet. This reading does not measure extraction cost or establish a performance gain from face removal. Future records will retain the checkpoint, raw summary and available settings, with unknown metadata left explicit. Separate labeled captures for Debug and Release will support later comparisons.
+
 ### Planned extensions
 
 Frame-time sample export, history, percentiles and repeatable benchmarks remain planned. Process/system memory, CPU usage, GPU timing and hardware sensors are not implemented. Storage capacity is not a RAM/VRAM reading.
@@ -495,9 +538,9 @@ The decoder header, license and pinned source record remain under external/stb/.
 
 ## NEXT DEVELOPMENT MILESTONES
 
-Extract exposed faces of full opaque cubes on the CPU, using World neighbor queries across chunk/region borders and an explicit rule for RegionMissing. Test face counts and boundary behavior before changing GPU drawing.
+Convert the verified CPU descriptors to textured GPU buffers and present chunk meshes, preserving face orientation/winding, UVs, material assignments and diagnostic scopes. Validate the image and actual submissions before claiming a performance gain.
 
-Then convert the verified faces to textured GPU meshes, preserving UVs, material assignments and diagnostic scopes. Compare rendering and actual submissions before claiming a performance gain. Partial shapes need their own coverage rules; streaming, persistence and further optimizations will follow measured needs.
+Then track reconstruction when block data or neighboring region presence changes, including both sides of chunk borders. Partial shapes, transparency and further optimization need their own correctness rules and measurements.
 
 ## WHAT I'VE LEARNED SO FAR
 
@@ -577,5 +620,12 @@ Then convert the verified faces to textured GPU meshes, preserving UVs, material
 - How iterator pairs, non-owning lookup pointers and entry lifetime affect access.
 - How global world data and a finite displayed fixture can have different bounds and counts.
 - How to test neighboring-region transitions, removal/recreation and capacity failures.
+- How six face-neighbor queries identify exposed surfaces of opaque full cubes.
+- How face ownership and global queries prevent internal seams across chunks and regions.
+- Why missing neighbors need a provisional construction policy and later reconstruction.
+- How descriptor vectors and independent invariants test geometry before GPU integration.
+- How to validate whole-chunk coordinate ranges and neighbor additions before narrowing to int.
+- Why CPU face counts, submitted triangles and draw calls describe different stages.
+- How to retain checkpoint measurements without inventing missing context or comparative conclusions.
 - How to test changes, investigate errors and record progress with Git.
 
