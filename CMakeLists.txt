@@ -17,10 +17,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(CTest)
 option(VOXEL_BUILD_GAME "Build the OpenGL application" ON)
+option(VOXEL_ENABLE_MESH_EDIT_DEMO "Enable fixed-scene development edit keys" OFF)
 
 # Shared world data: no graphics dependency
 add_library(voxel_world STATIC
     src/World.cpp
+    src/WorldChanges.cpp
     src/Coordinates.cpp
     src/Chunk.cpp
     src/Region.cpp
@@ -65,6 +67,10 @@ if(VOXEL_BUILD_GAME)
         src/Input.cpp
         src/Renderer.cpp
     )
+    if(VOXEL_ENABLE_MESH_EDIT_DEMO)
+        target_sources(voxel PRIVATE src/MeshEditDemo.cpp)
+        target_compile_definitions(voxel PRIVATE VOXEL_ENABLE_MESH_EDIT_DEMO)
+    endif()
     target_compile_definitions(voxel PRIVATE GLFW_INCLUDE_NONE)
     target_compile_options(voxel PRIVATE -Wall -Wextra -Wpedantic)
     target_link_libraries(voxel PRIVATE voxel_world voxel_mesh voxel_diagnostics voxel_glad voxel_stb glfw glm::glm)
@@ -96,4 +102,8 @@ if(BUILD_TESTING)
     target_compile_options(mesh_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_link_libraries(mesh_tests PRIVATE voxel_mesh)
     add_test(NAME mesh_data COMMAND mesh_tests)
+    add_executable(world_changes_tests tests/world_changes_tests.cpp)
+    target_compile_options(world_changes_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(world_changes_tests PRIVATE voxel_mesh)
+    add_test(NAME world_changes_data COMMAND world_changes_tests)
 endif()

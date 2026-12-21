@@ -6,6 +6,7 @@
 #define VOXEL_LAB_WORLD_HPP
 
 #include "Region.hpp"
+#include "WorldChanges.hpp"
 
 #include <array>
 #include <cstddef>
@@ -41,6 +42,7 @@ struct BlockQuery {
 // Mutate through the functions below; key and Region::position must agree
 struct World {
     std::map<RegionKey, Region> regions;
+    WorldChanges changes;
 
     World() = default;
     World(const World&) = delete;
@@ -56,6 +58,9 @@ BlockQuery queryBlock(const World& world, int x, int y, int z);
 BlockType getBlock(const World& world, int x, int y, int z);
 // Writes require an existing region; they never allocate one implicitly
 bool setBlock(World& world, int x, int y, int z, BlockType type);
+// Clear through this function so removed GPU meshes can be invalidated
+void clearWorld(World& world);
+void markAllChunksChanged(World& world);
 bool initializeTestWorld(World& world);
 std::size_t countBlocks(const World& world);
 

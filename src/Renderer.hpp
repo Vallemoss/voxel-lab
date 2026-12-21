@@ -20,6 +20,16 @@ struct GpuChunkMesh {
     GLuint ebo = 0;
     std::array<IndexRange, BlockMaterialCount> materials{};
     std::size_t representedBlocks = 0;
+    std::size_t vertexCount = 0;
+    std::size_t missingNeighborFaces = 0;
+};
+
+// Per synchronization, separate from frame cadence and draw counters
+struct MeshUpdateStats {
+    std::size_t queuedChunks = 0;
+    std::size_t rebuiltChunks = 0;
+    std::size_t uploadedMeshes = 0;
+    std::size_t removedMeshes = 0;
 };
 
 struct RendererState {
@@ -38,8 +48,10 @@ struct RendererState {
     RendererState& operator=(const RendererState&) = delete;
 };
 
-// Fresh state, current context and loaded GLAD; snapshot World once
-bool initializeRenderer(RendererState& renderer, const World& world);
+// Fresh state, current context and loaded GLAD; include all present chunks
+bool initializeRenderer(RendererState& renderer, World& world);
+// Stage replacements before committing; failure preserves old meshes and pending changes
+bool synchronizeMeshes(RendererState& renderer, World& world, MeshUpdateStats& stats);
 RenderCounters drawFrame(const RendererState& renderer, const CameraState& camera, int frameBufferWidth, int frameBufferHeight);
 // Release partial or complete state while its context is still current
 void shutdownRenderer(RendererState& renderer);

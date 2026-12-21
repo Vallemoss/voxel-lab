@@ -31,6 +31,8 @@ bool ensureRegion(World& world, const GridPosition& position) {
     if (world.regions.size() >= WorldRegionLimit) {
         return false;
     }
+    // Mark before mutation: allocation failure may leave extra work, never an untracked edit
+    markRegionChanged(world.changes, position);
     // Construct the large Region directly inside its map node
     const auto inserted = world.regions.try_emplace(key);
     inserted.first->second.position = position;
@@ -38,7 +40,11 @@ bool ensureRegion(World& world, const GridPosition& position) {
 }
 
 bool removeRegion(World& world, const GridPosition& position) {
-    return world.regions.erase(regionKey(position)) != 0;
+    const auto found = world.regions.find(regionKey(position));
+    if (found == world.regions.end()) return false;
+    markRegionChanged(world.changes, position);
+    world.regions.erase(found);
+    return true;
 }
 
 const Region* findRegion(const World& world, const GridPosition& position) {
@@ -70,16 +76,30 @@ bool setBlock(World& world, int x, int y, int z, BlockType type) {
     if (found == world.regions.end()) {
         return false;
     }
+    if (getRegionBlock(found->second, x, y, z) == type) return true;
+    markBlockChanged(world.changes, {x, y, z});
     return setRegionBlock(found->second, x, y, z, type);
+}
+
+// Preserve invalidations for removed regions, including a complete scene reset
+void markAllChunksChanged(World& world) {
+    for (const auto& entry : world.regions) {
+        markRegionChanged(world.changes, {entry.first[0], entry.first[1], entry.first[2]});
+    }
+}
+
+void clearWorld(World& world) {
+    markAllChunksChanged(world);
+    world.regions.clear();
 }
 
 // Replace the fixture; a capacity failure leaves an empty world
 bool initializeTestWorld(World& world) {
-    world.regions.clear();
+    clearWorld(world);
     for (int z = 0; z < TestSceneDepth; ++z) {
         for (int x = 0; x < TestSceneWidth; ++x) {
             if (!writeSceneBlock(world, x, 0, z, BlockType::Grass)) {
-                world.regions.clear();
+                clearWorld(world);
                 return false;
             }
         }
@@ -88,7 +108,7 @@ bool initializeTestWorld(World& world) {
     const int centerZ = TestSceneDepth / 2;
     if (!writeSceneBlock(world, centerX, 1, centerZ, BlockType::Dirt)
         || !writeSceneBlock(world, centerX, 2, centerZ, BlockType::Grass)) {
-        world.regions.clear();
+        clearWorld(world);
         return false;
     }
     return true;

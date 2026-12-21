@@ -14,6 +14,7 @@
 #include <limits>
 #include <new>
 #include <type_traits>
+#include <algorithm>
 
 namespace {
 
@@ -176,25 +177,31 @@ bool uploadMesh(GpuChunkMesh& target, const ChunkMeshData& mesh) {
     if (!checkGlErrors("chunk mesh upload")) return false;
     target.materials = mesh.materials;
     target.representedBlocks = mesh.representedBlocks;
+    target.vertexCount = mesh.vertices.size();
+    target.missingNeighborFaces = mesh.missingNeighborFaces;
     return true;
 }
 
-bool chunkAddress(const RegionKey& region, int x, int y, int z, GridPosition& result) {
-    const long long cx = static_cast<long long>(region[0]) * RegionWidth + x;
-    const long long cy = static_cast<long long>(region[1]) * RegionHeight + y;
-    const long long cz = static_cast<long long>(region[2]) * RegionDepth + z;
-    const long long low = std::numeric_limits<int>::min();
-    const long long high = std::numeric_limits<int>::max();
-    if (cx < low || cx > high || cy < low || cy > high || cz < low || cz > high) return false;
-    result = {static_cast<int>(cx), static_cast<int>(cy), static_cast<int>(cz)};
-    return true;
+// Handles are owned by RendererState or by the temporary staging list
+void releaseMesh(GpuChunkMesh& mesh) {
+    glDeleteVertexArrays(1, &mesh.vao);
+    glDeleteBuffers(1, &mesh.vbo);
+    glDeleteBuffers(1, &mesh.ebo);
+    mesh.vao = mesh.vbo = mesh.ebo = 0;
+}
+
+void placeMesh(GpuChunkMesh& mesh, const ChunkKey& key) {
+    mesh.chunk = {key[0], key[1], key[2]};
+    mesh.translation = {
+        static_cast<float>(static_cast<long long>(key[0]) * ChunkSize - TestSceneOrigin.x) - (TestSceneWidth - 1) * 0.5f,
+        static_cast<float>(static_cast<long long>(key[1]) * ChunkSize - TestSceneOrigin.y),
+        static_cast<float>(static_cast<long long>(key[2]) * ChunkSize - TestSceneOrigin.z) - (TestSceneDepth - 1) * 0.5f};
 }
 
 } // namespace
 
-bool initializeRenderer(RendererState& renderer, const World& world) {
+bool initializeRenderer(RendererState& renderer, World& world) {
     try {
-        renderer.meshes.reserve(countRegions(world) * RegionChunkCount);
         if (!checkGlErrors("before renderer setup")) return false;
         // Shader sources
         const char* vertexSource = R"GLSL(#version 330 core
@@ -263,41 +270,18 @@ bool initializeRenderer(RendererState& renderer, const World& world) {
             shutdownRenderer(renderer);
             return false;
         }
+        markAllChunksChanged(world);
+        MeshUpdateStats initialUpdates;
+        if (!synchronizeMeshes(renderer, world, initialUpdates)) {
+            shutdownRenderer(renderer);
+            return false;
+        }
         std::size_t vertices = 0, indices = 0, provisional = 0, represented = 0;
-        for (const auto& entry : world.regions) {
-            for (int y = 0; y < RegionHeight; ++y) {
-                for (int z = 0; z < RegionDepth; ++z) {
-                    for (int x = 0; x < RegionWidth; ++x) {
-                        GridPosition chunk;
-                        if (!chunkAddress(entry.first, x, y, z, chunk)) {
-                            std::cerr << "Region chunk address is out of range" << '\n';
-                            shutdownRenderer(renderer);
-                            return false;
-                        }
-                        const ChunkMeshData mesh = buildChunkMesh(world, chunk);
-                        if (mesh.status != SurfaceStatus::Ready) {
-                            std::cerr << "Could not build a present chunk mesh" << '\n';
-                            shutdownRenderer(renderer);
-                            return false;
-                        }
-                        if (mesh.indices.empty()) continue;
-                        // Register ownership before allocating GL objects, including partial failures
-                        renderer.meshes.emplace_back();
-                        GpuChunkMesh& gpu = renderer.meshes.back();
-                        gpu.chunk = chunk;
-                        gpu.translation = {
-                            static_cast<float>(static_cast<long long>(chunk.x) * ChunkSize - TestSceneOrigin.x) - (TestSceneWidth - 1) * 0.5f,
-                            static_cast<float>(static_cast<long long>(chunk.y) * ChunkSize - TestSceneOrigin.y),
-                            static_cast<float>(static_cast<long long>(chunk.z) * ChunkSize - TestSceneOrigin.z) - (TestSceneDepth - 1) * 0.5f};
-                        if (!uploadMesh(gpu, mesh)) {
-                            shutdownRenderer(renderer);
-                            return false;
-                        }
-                        vertices += mesh.vertices.size(); indices += mesh.indices.size();
-                        provisional += mesh.missingNeighborFaces; represented += mesh.representedBlocks;
-                    }
-                }
-            }
+        for (const GpuChunkMesh& mesh : renderer.meshes) {
+            vertices += mesh.vertexCount;
+            for (const IndexRange& range : mesh.materials) indices += range.indexCount;
+            provisional += mesh.missingNeighborFaces;
+            represented += mesh.representedBlocks;
         }
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
@@ -318,7 +302,68 @@ bool initializeRenderer(RendererState& renderer, const World& world) {
     }
 }
 
-// Draw cached buffers; World queries and uploads belong to construction, not this loop
+// Single-threaded batch: prepare all replacements, then acknowledge all changes
+bool synchronizeMeshes(RendererState& renderer, World& world, MeshUpdateStats& stats) {
+    stats = {};
+    stats.queuedChunks = world.changes.chunks.size();
+    if (world.changes.chunks.empty()) return true;
+    if (renderer.shaderProgram == 0 || !checkGlErrors("before mesh synchronization")) return false;
+
+    std::vector<GpuChunkMesh> pending;
+    MeshUpdateStats committed;
+    committed.queuedChunks = stats.queuedChunks;
+    try {
+        // Reserve every commit-time slot before creating any replacement GL objects
+        pending.reserve(stats.queuedChunks);
+        renderer.meshes.reserve(renderer.meshes.size() + stats.queuedChunks);
+        for (const ChunkKey& key : world.changes.chunks) {
+            const ChunkMeshData mesh = buildChunkMesh(world, {key[0], key[1], key[2]});
+            if (mesh.status == SurfaceStatus::RegionMissing) continue;
+            if (mesh.status != SurfaceStatus::Ready) {
+                std::cerr << "Changed chunk is outside the mesh coordinate domain" << '\n';
+                for (GpuChunkMesh& staged : pending) releaseMesh(staged);
+                return false;
+            }
+            ++committed.rebuiltChunks;
+            if (mesh.indices.empty()) continue;
+            pending.emplace_back();
+            placeMesh(pending.back(), key);
+            if (!uploadMesh(pending.back(), mesh)) {
+                for (GpuChunkMesh& staged : pending) releaseMesh(staged);
+                return false;
+            }
+            ++committed.uploadedMeshes;
+        }
+    } catch (const std::bad_alloc&) {
+        std::cerr << "CPU allocation failed while staging changed chunk meshes" << '\n';
+        for (GpuChunkMesh& staged : pending) releaseMesh(staged);
+        return false;
+    }
+
+    // No allocations remain: retire affected handles, transfer ownership, then acknowledge
+    static_assert(std::is_nothrow_move_constructible_v<GpuChunkMesh>
+        && std::is_nothrow_move_assignable_v<GpuChunkMesh>
+        && std::is_nothrow_copy_constructible_v<GpuChunkMesh>, "Mesh commit must not throw");
+    glBindVertexArray(0);
+    auto current = renderer.meshes.begin();
+    while (current != renderer.meshes.end()) {
+        const ChunkKey key = {current->chunk.x, current->chunk.y, current->chunk.z};
+        if (world.changes.chunks.contains(key)) {
+            releaseMesh(*current);
+            current = renderer.meshes.erase(current);
+            ++committed.removedMeshes;
+        } else {
+            ++current;
+        }
+    }
+    for (const GpuChunkMesh& mesh : pending) renderer.meshes.push_back(mesh);
+    pending.clear(); // Ownership has transferred; passive records do not delete GL objects
+    world.changes.chunks.clear();
+    stats = committed;
+    return true;
+}
+
+// Draw cached buffers; edits are synchronized before this function
 RenderCounters drawFrame(const RendererState& renderer, const CameraState& camera, int frameBufferWidth, int frameBufferHeight) {
     RenderCounters counters;
     if (frameBufferWidth <= 0 || frameBufferHeight <= 0 || renderer.shaderProgram == 0) return counters;
@@ -353,9 +398,7 @@ void shutdownRenderer(RendererState& renderer) {
     glBindVertexArray(0);
     glUseProgram(0);
     for (GpuChunkMesh& mesh : renderer.meshes) {
-        glDeleteVertexArrays(1, &mesh.vao);
-        glDeleteBuffers(1, &mesh.vbo);
-        glDeleteBuffers(1, &mesh.ebo);
+        releaseMesh(mesh);
     }
     renderer.meshes.clear();
     glDeleteTextures(static_cast<GLsizei>(BlockMaterialCount), renderer.blockTextures);

@@ -12,9 +12,9 @@ Each chunk contains 16 × 16 × 16 cells, and each region groups 2 × 2 × 2 chu
 
 queryBlock distinguishes Available content from RegionMissing. Known Air is therefore separate from absent region data. getBlock remains a convenience for callers intentionally treating missing regions as empty. setBlock requires the destination region to exist. countBlocks counts occupied cells across all present regions, including those outside the display fixture.
 
-Textured chunk meshes are now built from the verified exposed-face descriptors. CMake builds voxel_mesh on top of voxel_surface, and CTest runs world_data, chunk_data, performance_data, surface_data and mesh_data. I completed Debug, Release, data-only and game acceptance checks. The default scene now submits 27 represented blocks, 12 draw calls and 156 triangles per frame. Input remains time-based free flight with no collision or gravity.
+Textured chunk meshes now update after block edits and region-presence changes. World records affected chunk keys without graphics dependencies, and the renderer synchronizes them before drawing. I completed the six data tests in Debug, Release, data-only and the optional development demo, plus the visual and lifecycle checks. The unchanged default scene still submits 27 represented blocks, 12 draw calls and 156 triangles per frame. Input remains time-based free flight with no collision or gravity.
 
-At initialization, the renderer scans chunks in the present regions, builds CPU geometry and uploads only nonempty meshes. The fixture produces four GPU chunk meshes from 78 exposed unit faces, including 25 provisional faces beside missing neighbor data. drawFrame reuses those buffers without World queries, extraction or buffer uploads. These meshes are snapshots: later block or region changes do not update the GPU automatically. Reconstruction tracking is next; procedural generation, streaming, persistence and visibility culling remain planned. No controlled cross-version or Minecraft performance comparison has been made.
+Initialization still builds four nonempty GPU chunk meshes from 78 exposed unit faces, including 25 provisional faces, for the default fixture. Later mutations through the World interface mark the owner and affected face neighbors, including across chunk/region borders. synchronizeMeshes stages replacement buffers, retires affected old records and acknowledges pending changes only after success. Unaffected meshes are reused; an empty change set performs no extraction or uploads. drawFrame itself remains a cached drawing path. Ray-based selection, gameplay editing, procedural generation, streaming, persistence and visibility culling remain planned. No controlled cross-version or Minecraft performance comparison has been made.
 
 ## LICENSE AND AUTHORSHIP
 
@@ -102,7 +102,8 @@ Features will be checked off after implementing and testing them. Unchecked item
 - [x] Test face ownership, materials, directions, provisional boundaries and signed chunk/region seams.
 - [x] Build textured GPU chunk meshes from the verified surface descriptors.
 - [ ] Select, break and place blocks.
-- [ ] Update affected chunk meshes after edits, including chunk borders.
+- [x] Update affected chunk meshes after edits, including chunk and region borders.
+- [x] Validate fixed block edits, region removal/recreation and resets through an optional development demo.
 - [ ] Add partial block shapes and volumetric objects.
 - [ ] Add player collision and movement.
 - [ ] Add an inventory and item previews.
@@ -211,6 +212,8 @@ voxel-lab/
     Region.cpp
     World.hpp
     World.cpp
+    WorldChanges.hpp
+    WorldChanges.cpp
     Surface.hpp
     Surface.cpp
     Mesh.hpp
@@ -221,6 +224,8 @@ voxel-lab/
     Input.cpp
     Renderer.hpp
     Renderer.cpp
+    MeshEditDemo.hpp
+    MeshEditDemo.cpp
     Performance.hpp
     Performance.cpp
   tests/
@@ -229,6 +234,7 @@ voxel-lab/
     performance_tests.cpp
     surface_tests.cpp
     mesh_tests.cpp
+    world_changes_tests.cpp
   assets/textures/blocks/
   external/glad/
   external/stb/
@@ -246,10 +252,12 @@ voxel-lab/
 | Coordinates | Integer grid positions and signed block/chunk/region address conversion. |
 | Chunk | Fixed cell storage with checked local block access and occupied-cell counts. |
 | Region | Positioned chunk grouping; resolves global block coordinates within that region. |
-| World | Owned region collection, explicit allocation/removal, global queries with availability status, fixture initialization and world-wide occupied-cell counts. |
+| World | Owned region collection, explicit allocation/removal, global queries, mutation notifications, tracked clear/reset and world-wide occupied-cell counts. |
+| WorldChanges | Deduplicated changed-chunk keys; block-face and region-face invalidation rules, independent of graphics. |
 | Camera | Pose, direction, normalized movement and rotation math; depends on GLM. |
 | Input | Keyboard/mouse controls, capture, focus and activity state; applies changes to the camera. |
-| Renderer | Shaders and textures, one-time upload of nonempty chunk meshes, cached material-group draws, actual submission counters and GPU resource cleanup. |
+| Renderer | Shaders/textures, staged synchronization of changed chunk meshes, cached material-group draws, submission counters and GPU resource cleanup. |
+| MeshEditDemo | Optional development-only F5-F8 key transitions for fixed-scene block/region edits; excluded from normal builds. |
 | Performance | Frame-duration aggregation, report/session statistics and English diagnostic formatting; standard-library only. |
 | Surface | CPU unit-face descriptors for a target chunk, using global World neighbors and explicit missing/out-of-range policies. |
 | Mesh | CPU chunk-local vertices, UVs, 32-bit indices, per-material index ranges and counts of blocks represented by faces; independent of graphics. |
@@ -258,6 +266,7 @@ voxel-lab/
 | tests/performance_tests.cpp | Deterministic timing, counter, report reset, formatting and invalid-sample checks. |
 | tests/surface_tests.cpp | Opaque occlusion, descriptor validity, seam ownership, missing-neighbor transitions, complete chunks and coordinate boundaries. |
 | tests/mesh_tests.cpp | Local geometry, UVs, outward winding, index bounds/ranges, material routing, negative-coordinate seams and represented-block counts. |
+| tests/world_changes_tests.cpp | Mutation footprints, no-op/failure rules, availability transitions, signed region seams and incremental-cache equivalence to a complete rebuild. |
 
 Only runtime assets are included in this public tree. I keep editable art masters locally under art/textures/blocks/, which is ignored by Git and backed up separately. They are not required to build or run the program.
 
@@ -272,17 +281,17 @@ Close the corresponding game executable before rebuilding. Run these commands on
 Configure the Ninja build with the UCRT64 compilers and installed package prefix:
 
 ```powershell
-cmake -S . -B build/debug -G Ninja "-DCMAKE_BUILD_TYPE=Debug" "-DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe" "-DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe" "-DCMAKE_PREFIX_PATH=C:/msys64/ucrt64" -DBUILD_TESTING=ON -DVOXEL_BUILD_GAME=ON
+cmake -S . -B build/debug -G Ninja "-DCMAKE_BUILD_TYPE=Debug" "-DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe" "-DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe" "-DCMAKE_MAKE_PROGRAM=C:/msys64/ucrt64/bin/ninja.exe" "-DCMAKE_PREFIX_PATH=C:/msys64/ucrt64" -DBUILD_TESTING=ON -DVOXEL_BUILD_GAME=ON -DVOXEL_ENABLE_MESH_EDIT_DEMO=OFF
 ```
 
-Build and run all five registered data tests:
+Build and run all six registered data tests:
 
 ```powershell
 cmake --build build/debug --parallel 2
 ctest --test-dir build/debug --output-on-failure --no-tests=error
 ```
 
-Expected: world_data, chunk_data, performance_data, surface_data and mesh_data pass; five tests are executed and CTest returns 0. Launch the game from the project root:
+Expected: world_data, chunk_data, performance_data, surface_data, mesh_data and world_changes_data pass; six tests are executed and CTest returns 0. Launch the game from the project root:
 
 ```powershell
 .\build\debug\voxel.exe
@@ -295,31 +304,54 @@ The executable path does not change its working directory. The game still loads 
 Use a separate build directory:
 
 ```powershell
-cmake -S . -B build/release -G Ninja "-DCMAKE_BUILD_TYPE=Release" "-DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe" "-DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe" "-DCMAKE_PREFIX_PATH=C:/msys64/ucrt64" -DBUILD_TESTING=ON -DVOXEL_BUILD_GAME=ON
+cmake -S . -B build/release -G Ninja "-DCMAKE_BUILD_TYPE=Release" "-DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe" "-DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe" "-DCMAKE_MAKE_PROGRAM=C:/msys64/ucrt64/bin/ninja.exe" "-DCMAKE_PREFIX_PATH=C:/msys64/ucrt64" -DBUILD_TESTING=ON -DVOXEL_BUILD_GAME=ON -DVOXEL_ENABLE_MESH_EDIT_DEMO=OFF
 cmake --build build/release --parallel 2
 ctest --test-dir build/release --output-on-failure --no-tests=error
 .\build\release\voxel.exe
 ```
 
-Release uses the toolchain's optimized configuration. world_tests, chunk_tests, performance_tests, surface_tests and mesh_tests add -UNDEBUG after the configuration flags to keep assert active, including in Release. The scene and control rules remain the same; build configuration alone is not a performance benchmark.
+Release uses the toolchain's optimized configuration. world_tests, chunk_tests, performance_tests, surface_tests, mesh_tests and world_changes_tests add -UNDEBUG after the configuration flags to keep assert active, including in Release. The scene and control rules remain the same; build configuration alone is not a performance benchmark.
+
+### Optional mesh-edit development demo
+
+Normal Debug/Release builds keep VOXEL_ENABLE_MESH_EDIT_DEMO=OFF. The separate build below enables fixed-scene test keys; it is not ray-based selection, persistence or the gameplay editing interface.
+
+```powershell
+cmake -S . -B build/mesh-demo -G Ninja "-DCMAKE_BUILD_TYPE=Debug" "-DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe" "-DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe" "-DCMAKE_MAKE_PROGRAM=C:/msys64/ucrt64/bin/ninja.exe" "-DCMAKE_PREFIX_PATH=C:/msys64/ucrt64" -DBUILD_TESTING=ON -DVOXEL_BUILD_GAME=ON -DVOXEL_ENABLE_MESH_EDIT_DEMO=ON
+cmake --build build/mesh-demo --parallel 2
+ctest --test-dir build/mesh-demo --output-on-failure --no-tests=error
+.\build\mesh-demo\voxel.exe
+```
+
+The configuration enables MeshEditDemo.cpp and its compile definition only for the game target. All six data tests remain available. Keep the default scene dimensions for the fixed demo positions.
+
+| Key | Development action |
+| --- | --- |
+| F5 | Toggle the top block at (0,2,0) between Grass and Air. |
+| F6 | Toggle the boundary block at (-1,0,-1); a missing region rejects the edit without allocation. |
+| F7 | Remove region (-1,0,-1), or recreate it with its four default fixture blocks. This does not restore a saved edit history. |
+| F8 | Reinitialize the entire default fixture through the tracked World interface. |
+
+One press triggers one action; holding a key does not repeat the edit every frame. The ordinary camera controls remain available. Mesh updates diagnostics are printed only for pending batches; the frame title still updates at its existing cadence.
 
 ### Incremental builds and target options
 
 After editing source, build again and run the tests. Ninja rebuilds the affected translation units and dependent targets; an unchanged build reports no work to do. Include dependencies track header changes. Register a new .cpp in the appropriate CMake target when adding source files.
 
-World.cpp, Coordinates.cpp, Chunk.cpp and Region.cpp belong to voxel_world. Each is compiled once per configuration for reuse by the game, world_tests and chunk_tests. Performance.cpp is compiled in voxel_diagnostics, shared by the game and performance_tests. Surface.cpp is compiled in voxel_surface, which publicly depends on voxel_world. Mesh.cpp is compiled in voxel_mesh, which publicly depends on voxel_surface and is consumed by the game and mesh_tests. surface_tests continues to test the extractor directly. The game links voxel_mesh and receives its surface/world dependency chain. GLAD is compiled as C11; stb_image is implemented in one C++ translation unit. Imported glfw/glm targets provide their usage requirements, including GLFW_DLL from the installed glfw target. The game defines GLFW_INCLUDE_NONE.
+World.cpp, WorldChanges.cpp, Coordinates.cpp, Chunk.cpp and Region.cpp belong to voxel_world. Each is compiled once per configuration for reuse by the game, world_tests and chunk_tests. Performance.cpp is compiled in voxel_diagnostics, shared by the game and performance_tests. Surface.cpp is compiled in voxel_surface, which publicly depends on voxel_world. Mesh.cpp is compiled in voxel_mesh, which publicly depends on voxel_surface and is consumed by the game and mesh_tests. surface_tests continues to test the extractor directly. The game links voxel_mesh and receives its surface/world dependency chain. GLAD is compiled as C11; stb_image is implemented in one C++ translation unit. Imported glfw/glm targets provide their usage requirements, including GLFW_DLL from the installed glfw target. The game defines GLFW_INCLUDE_NONE.
 
 | Option | Default used here | Purpose |
 | --- | --- | --- |
 | CMAKE_BUILD_TYPE | Debug or Release in separate directories | Select configuration-specific compiler options. |
-| BUILD_TESTING | ON | Build the world, chunk, performance, surface and mesh test executables and register their five CTest cases. |
+| BUILD_TESTING | ON | Build the world, chunk, performance, surface, mesh and world-change test executables and register their six CTest cases. |
 | VOXEL_BUILD_GAME | ON | Build the OpenGL application and its dependencies. Set OFF for data-only work. |
+| VOXEL_ENABLE_MESH_EDIT_DEMO | OFF | Add MeshEditDemo.cpp and its compile definition to the game. Use ON only in the separate development-demo build. |
 
 Build caches belong to their build directories. Use a new directory under build/ when selecting a different compiler or generator. The UCRT64 PATH entry supplies the GLFW DLL and compiler runtime libraries for this setup. PNG edits take effect after restarting the application.
 
 ## DATA TESTS
 
-CTest runs five independent executables from the selected build directory. Add -V to see their output on success:
+CTest runs six independent executables from the selected build directory. Add -V to see their output on success:
 
 ```powershell
 ctest --test-dir build/debug -V --no-tests=error
@@ -335,6 +367,7 @@ Surface fixture: 27 blocks; 78 faces; 25 missing-neighbor faces
 Surface tests passed; descriptors, opaque neighbors, seams, provisional faces and coordinate bounds
 Mesh fixture: 312 vertices; 468 indices; 12 batches; 27 represented blocks
 Mesh tests passed; local geometry, UVs, outward winding, indices and materials
+World change tests passed; deduplication, face neighbors, region transitions, resets and incremental equivalence
 ```
 
 world_data checks empty collections, known Air versus RegionMissing, read/write operations without implicit allocation, duplicate region requests without data loss, border routing on every axis, distinct region keys, neighbor availability, the region limit, removal/recreation, int extremes and repeatable fixture initialization. Writes to present cells outside the displayed fixture now participate in the world-wide occupied-cell count.
@@ -347,17 +380,19 @@ surface_data checks absent versus known-empty targets, descriptor uniqueness, gl
 
 mesh_data checks absent versus known-empty chunks, four vertices and six indices per quad, valid local positions, original UV corner order, nondegenerate outward winding, contiguous material ranges, Grass/Dirt assignments, signed chunk-local placement, cross-chunk contact and the complete fixture totals. A full 16-cubed chunk has 4,096 opaque blocks but 1,352 represented blocks in its exposed shell.
 
+world_changes_data checks unique owner/face-neighbor footprints, no diagonal halo, region-volume/exterior-face notifications, unchanged or rejected operations, signed coordinate-domain edges, missing/Air/opaque transitions and positive/negative regional borders on all axes. It compares an incrementally updated CPU cache with a complete rebuild, including vertices, UVs, indices, materials and metadata after edits, region recreation, foreign-region removal, clears and fixture resets.
+
 These tests do not open a window or depend on GLFW, GLAD, GLM, stb_image or runtime assets. Build before testing after source changes. CTest treats nonzero process status as failure; --no-tests=error also rejects an empty test run.
 
 For a configuration that needs only world data, diagnostics, CPU surfaces and CPU meshes:
 
 ```powershell
-cmake -S . -B build/data-only -G Ninja "-DCMAKE_BUILD_TYPE=Release" "-DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe" "-DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe" -DVOXEL_BUILD_GAME=OFF -DBUILD_TESTING=ON
+cmake -S . -B build/data-only -G Ninja "-DCMAKE_BUILD_TYPE=Release" "-DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe" "-DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe" "-DCMAKE_MAKE_PROGRAM=C:/msys64/ucrt64/bin/ninja.exe" "-DCMAKE_PREFIX_PATH=C:/msys64/ucrt64" -DBUILD_TESTING=ON -DVOXEL_BUILD_GAME=OFF -DVOXEL_ENABLE_MESH_EDIT_DEMO=OFF
 cmake --build build/data-only --parallel 2
 ctest --test-dir build/data-only --output-on-failure --no-tests=error
 ```
 
-This mode skips graphics-package discovery and game targets. It builds voxel_world, voxel_diagnostics, voxel_surface and voxel_mesh plus all five test executables, with no voxel.exe or graphics dependencies.
+This mode skips graphics-package discovery and game targets. It builds voxel_world, voxel_diagnostics, voxel_surface and voxel_mesh plus all six test executables, with no voxel.exe or graphics dependencies.
 
 ### Addressing and storage contracts
 
@@ -373,9 +408,9 @@ RegionKey contains three region-coordinate integers. ensureRegion reuses an exis
 
 findRegion returns a non-owning const Region pointer or nullptr. Existing pointers survive insertion, but removing that entry or clearing/destroying the collection invalidates them. removeRegion discards the region data; recreating it produces Air rather than restoring a saved copy. World copy/assignment are disabled.
 
-Available/Air means known empty content. RegionMissing means data is absent; its default type field does not establish that the terrain is Air. getBlock intentionally offers the simpler missing-as-Air behavior, while callers that need availability use queryBlock. The CPU face extractor exposes provisional exterior faces beside missing neighbors and records their count; callers must rebuild affected chunks after neighbor data changes.
+Available/Air means known empty content. RegionMissing means data is absent; its default type field does not establish that the terrain is Air. getBlock intentionally offers the simpler missing-as-Air behavior, while callers that need availability use queryBlock. The CPU face extractor exposes provisional exterior faces beside missing neighbors and records their count. World mutations now notify synchronizeMeshes so affected cached geometry and availability metadata are rebuilt before drawing.
 
-The fixture initializer replaces the existing collection. It explicitly ensures the required regions before writing its cells; ordinary setBlock does not do that. If the region limit cannot fit the fixture, initialization returns false and leaves an empty world rather than a partial scene. The previous contents are not preserved by this test helper.
+clearWorld marks the current regions before clearing their storage. The fixture initializer uses this tracked operation to replace the existing collection. It explicitly ensures the required regions before writing its cells; ordinary setBlock does not do that. If the region limit cannot fit the fixture, initialization returns false and leaves an empty world rather than a partial scene. The previous contents are not preserved by this test helper.
 
 Chunks and regions flatten arrays with X varying first, then Z, then Y. A region is an in-memory grouping, not a save file. Type values and dimensions do not define a persistent format. The entry limit is not a measurement or bound of total process memory.
 
@@ -411,7 +446,7 @@ These settings are edited in source and take effect after rebuilding the corresp
 | Chunk dimensions | src/Chunk.hpp, ChunkSize | 16 blocks per edge | Capacity is ChunkSize cubed. Changing it changes region coverage and the fixture's required entry count; repeat border/capacity tests. The current local-container/test protections cap this at 16. |
 | Region dimensions | src/Region.hpp, RegionWidth / RegionHeight / RegionDepth | 2 / 2 / 2 chunks | Positive dimensions, currently at most 8 chunks in total. Changing them changes global-to-local grouping; rebuild and repeat boundary tests. |
 
-Restore temporary experiments before committing. Input flags, GPU handles and mesh-layout constants are implementation state rather than appearance or control settings.
+VOXEL_ENABLE_MESH_EDIT_DEMO is a CMake build option, OFF for normal builds and ON for build/mesh-demo. It controls development test keys, not a runtime gameplay setting. Restore temporary experiments before committing. Input flags, GPU handles, pending change keys and mesh-layout constants are implementation state rather than appearance or control settings.
 
 ## CAMERA CONTROLS
 
@@ -430,25 +465,29 @@ The camera starts with a free cursor. Click inside the active window to begin co
 
 ## CURRENT MILESTONE CHECKS
 
-Textured chunk-mesh checks completed with the default scene and configuration restored.
+I completed selective reconstruction and cross-region neighbor checks, restoring the default fixture afterward.
 
 | Test | Expected result |
 | --- | --- |
-| Build/test Debug, Release and data-only. | All five CTest cases pass with assertions active. |
-| Build an absent target versus a known-empty target. | RegionMissing/empty versus Ready/empty, without inventing region data. |
-| Build one isolated Grass cube. | 24 vertices and 36 indices; material index counts 24 side, 6 top and 6 dirt. |
-| Build one isolated Dirt cube. | All 36 indices use dirt; the other material ranges are empty. |
-| Validate every quad. | Valid chunk-local positions and UVs, outward CCW winding, valid index references and contiguous ranges. |
-| Build touching opaque blocks across a signed chunk boundary. | Both internal faces are omitted and each chunk owns only its geometry. |
-| Build a full 16-cubed chunk beside empty/missing neighbors. | 4,096 opaque blocks, 1,352 represented shell blocks and 1,536 exposed quads. |
-| Initialize the default scene. | Four GPU meshes, 312 vertices, 468 indices, 78 faces, 25 provisional faces and 27 represented blocks. |
-| Observe per-frame submissions, including when looking away. | 27 blocks, 12 draws and 156 triangles; frustum culling is not implemented. |
-| Inspect all sides, tops, undersides and block/chunk joins. | Original 64 × 64 texture orientation/density, no missing exterior faces, cracks or black quads. |
-| Repeat mouse, keyboard, capture, reset, focus, resize and minimize checks. | Existing time-based camera behavior and pause/resume rules preserved. |
-| Close normally and check exit status. | Exit 0 and a session summary with the new counters; cleanup occurs before context destruction. |
-| Rebuild Release without edits. | Ninja has no compilation work. |
+| Build/test Debug, Release, data-only and mesh-demo. | All six CTest cases pass with assertions active. |
+| Edit an interior cell or a face/edge/corner cell. | Mark the owner plus only touched face neighbors; repeated keys are deduplicated. |
+| Perform an unchanged write, ensure an existing region or reject a missing/over-limit mutation. | No new pending work. |
+| Cross positive/negative regional borders on X/Y/Z. | Updated owner and neighbor geometry agrees with a complete rebuild. |
+| Change a neighbor from missing to known Air, then opaque and absent again. | Exterior faces and provisional metadata follow current availability/coverage. |
+| Remove/recreate a region or reset/clear World. | Old meshes disappear or are rebuilt; no stale foreign-region geometry survives reset. |
+| Run normal Debug/Release without edits. | Same 27 blocks/12 draws/156 triangles and camera behavior; no development edit actions. |
+| Demo: F8, then F5. | Top block disappears; 26/12/148. Sync queued/rebuilt/uploaded/removed = 3/3/3/3. |
+| Demo: F8, then F6. | Boundary block disappears and neighboring faces return; 26/12/160. Sync = 4/3/3/3. |
+| Demo: F8, then F7. | Four-block region disappears; 23/9/140. Sync = 32/8/2/3. |
+| Demo: F6 while that region is absent. | No write or implicit allocation; counters remain 23/9/140. |
+| Demo: F7 again. | Region returns with four default cells; 27/12/156. Sync = 32/16/3/2. |
+| Hold a demo key, then release and press again. | One action per press, without held-key repetition. |
+| Stop editing after a synchronized batch. | No repeated Mesh updates output, CPU extraction or GPU uploads while idle. |
+| Reset after combined edits and inspect from all sides. | Original textures, complete joins and original counts; no duplicate/ghost geometry. |
+| Repeat focus, resize, minimize, camera and shutdown checks. | Existing behavior, cleanup before context destruction and normal exit 0. |
+| Rebuild Release without edits. | Ninja reports no work to do. |
 
-Check `$LASTEXITCODE` immediately after each command. The data tests verify CPU geometry; the image and game lifecycle checks separately verify its OpenGL integration.
+Use F8 before each independent demo case. Wait for the next title refresh after editing. Update counters are per synchronization, while blocks/draws/triangles describe the last sampled frame. Data tests cover CPU behavior; visual and lifecycle checks separately validate OpenGL integration. Check `$LASTEXITCODE` immediately after each process.
 
 ## CPU SURFACE EXTRACTION
 
@@ -460,7 +499,7 @@ Missing neighbors expose provisional exterior faces and increment missingNeighbo
 
 Chunk origin products and neighbor additions use long long before checking the int block-coordinate range. A whole target chunk that cannot fit returns CoordinateOutOfRange. A valid block face pointing outside the current int-addressable domain is emitted and counted in coordinateBoundaryFaces without an invalid query.
 
-The returned std::vector owns a snapshot. Changing a block or region does not update it automatically; affected chunks must be extracted again. There is no cache invalidation, greedy merging, rendering visibility culling or background meshing yet. The reference scans the full chunk and uses World queries for correctness; no performance optimum is claimed.
+The returned std::vector still owns a snapshot; the extractor does not mutate a previously returned result. The WorldChanges/renderer layer now invalidates affected cached meshes and reruns extraction after notified changes. Greedy merging, visibility culling and background meshing remain unimplemented. The extractor scans a complete target chunk using World queries; no performance optimum is claimed.
 
 ### Default fixture
 
@@ -484,13 +523,13 @@ Each quad uses four complete vertices and the local index pattern 0,1,2,2,3,0, s
 
 The CPU positions are chunk-local. A per-chunk model translation places them in the existing scene frame, preserving its centering. For ChunkSize = 16, global x = -1 has local x = 15 in chunk -1 and is translated by -16 before the fixture framing adjustment. Local mesh positions do not by themselves solve floating-point precision for a distant camera; floating-origin support remains future work.
 
-initializeRenderer receives World, scans the chunks of present regions and skips empty results. It creates one VAO, VBO and EBO for each nonempty chunk mesh. The VBO contains MeshVertex records; the EBO contains indices grouped by material. sizeof(MeshVertex) defines the stride, and offsetof(MeshVertex, u) defines the UV offset. The EBO is attached while the correct VAO is active.
+initializeRenderer receives World&, marks present chunks and synchronizes their initial geometry, skipping empty results. It creates one VAO, VBO and EBO for each nonempty chunk mesh. The VBO contains MeshVertex records; the EBO contains indices grouped by material. sizeof(MeshVertex) defines the stride, and offsetof(MeshVertex, u) defines the UV offset. The EBO is attached while the correct VAO is active.
 
 IndexRange stores firstIndex and indexCount in index units. drawFrame converts firstIndex to a byte offset with sizeof(std::uint32_t) for glDrawElements, while indexCount remains a number of indices. It uses GL_UNSIGNED_INT. View/projection are updated per frame, model and VAO per chunk, and texture plus draw call per nonempty material range.
 
-GpuChunkMesh holds passive records of resource handles. RendererState alone owns and releases those resources, and its copying remains disabled. A record is registered before GL allocation so partial failures can be cleaned. Initialization checks byte/count conversions, object creation, OpenGL errors and allocation failure. shutdownRenderer releases all mesh buffers/VAOs, textures and the shader program while the context is still current, clears the records and resets handles. Reinitialization requires a fresh or already-shut-down state.
+GpuChunkMesh holds passive records of resource handles. RendererState alone owns and releases those resources, and its copying remains disabled. A record is registered in the staging list before GL allocation so partial failures can be cleaned. Preparation checks byte/count conversions, object creation, OpenGL errors and allocation failure. shutdownRenderer releases all mesh buffers/VAOs, textures and the shader program while the context is still current, clears the records and resets handles. Reinitialization requires a fresh or already-shut-down state.
 
-drawFrame no longer receives World. There are no block queries, extraction or buffer uploads in that function; it reuses the initialization snapshot. Block edits or region-presence changes do not automatically refresh the buffers yet. Affected-mesh reconstruction and neighboring-chunk propagation are the next milestone.
+drawFrame still does not receive World and performs no block queries, extraction or buffer uploads. main synchronizes notified mutations before drawing, and drawFrame reuses the resulting cached buffers. Direct writes bypassing the World mutation interface do not trigger reconstruction.
 
 ### Default GPU geometry and submission scopes
 
@@ -512,6 +551,31 @@ Chunk meshes: 4; vertices: 312; indices: 468; faces: 78; provisional faces: 25; 
 opaqueBlocks counts all processed opaque cells. representedBlocks counts distinct cells with at least one face in the submitted mesh; the frame's blocks counter now sums this second quantity. Fully covered cells are absent from that counter. It is not an on-screen visibility count: no frustum culling is implemented.
 
 With the current 20-byte MeshVertex and four-byte indices, the new geometry contains 312 × 20 + 468 × 4 = 8,112 bytes. The previous 624-byte cube was reused for every block, so fewer submissions do not imply smaller geometry buffers in this scene. These figures exclude textures, driver allocations, metadata and temporary CPU storage; they are not total RAM/VRAM measurements. Back-face culling, texture arrays/atlases, greedy merging, lighting and asynchronous meshing remain unimplemented.
+
+## SELECTIVE MESH RECONSTRUCTION
+
+WorldChanges stores a std::set<ChunkKey>, where each key is a global chunk address. setBlock marks a changed owner and any face neighbor touched by local coordinate 0 or ChunkSize-1. A local corner marks four chunks, not a diagonal cube of eight. Changing opaque material still invalidates geometry/material data. Identical writes succeed without notification; missing writes, absent removals, duplicate region creation and capacity rejection add no work.
+
+ensureRegion/removeRegion mark the region volume and its six exterior face slabs. The default 2-cubed region produces 32 unique keys before overlap with other notifications. Some keys address absent regions or empty chunks and therefore produce no GPU upload. Missing-to-known-Air transitions can preserve the visible shape while changing provisional-face metadata.
+
+Marking happens before storage mutation. Set allocation failure may leave conservative extra pending work, but a completed mutation must not silently bypass notification. clearWorld marks current regions before clearing; initializeTestWorld uses it on reset and failure. Callers must mutate a World through its functions: direct edits of public maps/cells or regions.clear() bypass this teaching interface.
+
+markChunk uses wider arithmetic and queues only complete chunks within the existing Surface block-coordinate domain. The change set is graphics-independent and has one consumer at this stage. Multiple edits before synchronization share one key and rebuild from final data; editing and undoing before the flush may still cause a rebuild.
+
+synchronizeMeshes returns immediately for an empty set. Otherwise it reserves staging/final record capacity, builds CPU results for pending keys and uploads only nonempty replacements. Missing/empty results remove old geometry without creating empty buffers. Existing active GL objects remain intact while the batch is prepared.
+
+On preparation failure, temporary objects are released, active meshes remain, and pending keys are retained. The World edit itself is not rolled back. main reports the failure, leaves the loop, cleans resources while the context is valid and returns 1. On success, the renderer retires affected old records, transfers staged ownership and clears the set. Unaffected mesh handles are reused.
+
+| MeshUpdateStats field | Scope |
+| --- | --- |
+| queuedChunks | Pending keys considered, including absent chunks. |
+| rebuiltChunks | Present chunks rebuilt on the CPU, including empty results. |
+| uploadedMeshes | Nonempty replacement meshes confirmed by this synchronization. |
+| removedMeshes | Retired old GPU records, including replaced versions; not the net decrease in mesh count. |
+
+The non-queued fields report committed work and remain zero after a failed preparation. These values are separate from frame draw counters and cadence statistics. In the demo, they are logged only when queuedChunks is nonzero.
+
+The batch is synchronous and single-threaded. Old/new GPU resources temporarily coexist, increasing peak geometry storage. There is no per-frame rebuild budget, background job system, versioned multi-consumer change log or in-place buffer-capacity reuse yet. The active mesh vector is scanned/erased for affected keys; a larger world may need indexed lookup and measured scheduling changes. WorldRegionLimit does not independently bound pending history accumulated before synchronization.
 
 ## PERFORMANCE DIAGNOSTICS
 
@@ -584,6 +648,44 @@ Estimated active time is sample count multiplied by the rounded mean, not measur
 
 The Debug maximum shows at least one longer interval; the summaries do not reveal its cause, frequency or percentile distribution. Different sample counts, run lengths and unrecorded routes/warm-up prevent attributing the difference in maxima to the build configuration alone. The near-60 averages with requested VSync do not establish an increase in processing throughput. Hardware/driver metadata for these specific runs was not recorded. The measured cadence includes presentation waits, rather than isolating CPU or GPU work.
 
+### Selective-reconstruction checkpoint observations
+
+I recorded three separate summaries, all with the window maximized. Actual window/client and framebuffer dimensions were not recorded; these readings must not be labeled 960 × 540 or treated as directly matching the previous fixed-window runs. main.cpp still requests swap interval 1; actual driver behavior was not measured.
+
+Debug:
+
+```text
+Voxel Lab | 60.0 FPS | avg 16.67 ms | max 79.43 ms | blocks 27 | draws 12 | tris 156 | samples 1748
+```
+
+Release:
+
+```text
+Voxel Lab | 59.9 FPS | avg 16.69 ms | max 113.77 ms | blocks 27 | draws 12 | tris 156 | samples 2789
+```
+
+mesh-demo:
+
+```text
+Voxel Lab | 59.9 FPS | avg 16.68 ms | max 109.08 ms | blocks 27 | draws 12 | tris 156 | samples 3522
+```
+
+| Profile | FPS | Mean interval | Maximum interval | Samples | Estimated sampled active time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Debug | 60.0 | 16.67 ms | 79.43 ms | 1,748 | 29.14 s |
+| Release | 59.9 | 16.69 ms | 113.77 ms | 2,789 | 46.55 s |
+| mesh-demo | 59.9 | 16.68 ms | 109.08 ms | 3,522 | 58.75 s |
+
+Times are estimates from sample count × rounded mean, not measured wall-session duration. The inspected build/mesh-demo cache currently selects Debug and enables VOXEL_ENABLE_MESH_EDIT_DEMO. The numerical demo reading was supplied under its profile name; it did not explicitly state its build configuration or which edit actions occurred during sampling. The 27/12/156 fields identify only the last sampled frame, not the complete workload of the session. Route, warm-up, exact peak location and run-specific hardware/driver details remain unrecorded.
+
+#### Sample count and longer frame intervals
+
+There is no 3,000-sample threshold in the statistics implementation. It increments scalar totals and retains one running maximum; it does not append frame records to a growing list or begin a wait when that count is reached. With roughly 60 FPS, 3,000 samples correspond to about 50 seconds of sampled active time.
+
+Longer observation can increase the opportunity to capture rare slow intervals, but these captures already show 79.43 ms at a final count of 1,748 and 113.77 ms at 2,789. A final count does not locate the maximum: a run ending at 3,522 could have reached its peak much earlier. The summary therefore neither establishes a trigger at 3,000 nor identifies a cause such as reconstruction, rendering, presentation or other system work.
+
+VSync-related presentation waiting can be part of ordinary intervals too; the maximum is not a separate measurement of waiting time. These near-60 averages do not imply uniform frame pacing or isolate CPU/GPU execution. Different durations, window states, workloads and configurations prevent causal comparison of the maxima. Equal-duration repeated runs with the same recorded framebuffer size, scene, camera route and VSync setting would provide a better comparison. Locating a peak will require future per-frame index/timestamp and duration records; those are not recoverable from these summaries.
+
 ### Planned extensions
 
 Frame-time sample export, history, percentiles and repeatable benchmarks remain planned. Process/system memory, CPU usage, GPU timing and hardware sensors are not implemented. Storage capacity is not a RAM/VRAM reading.
@@ -606,9 +708,9 @@ The decoder header, license and pinned source record remain under external/stb/.
 
 ## NEXT DEVELOPMENT MILESTONES
 
-Track which chunk meshes need reconstruction after block edits or changes in neighboring region presence. Rebuild both sides of affected chunk/region borders, preserve provisional-boundary behavior and release replaced GPU resources correctly. Keep the current cached drawing path rather than rebuilding every chunk every frame.
+Select a block using a ray from the camera, with an explicit reach limit and tests for signed coordinates, axis-aligned directions, boundary/tie behavior and missing data. This selection will replace fixed demo positions as the target of later gameplay actions.
 
-Selection, breaking and placing blocks will build on that update path. Partial shapes, transparency, greedy merging, visibility culling and further optimizations require their own correctness rules and controlled measurements.
+Then implement breaking and placing through the notified World mutation interface, preserving selective reconstruction across chunk/region borders. Persistence, partial shapes, transparency, greedy merging, culling, lighting and background/budgeted rebuilding remain separate milestones with their own correctness and measurement requirements.
 
 ## WHAT I'VE LEARNED SO FAR
 
@@ -703,5 +805,13 @@ Selection, breaking and placing blocks will build on that update path. Partial s
 - Why represented blocks differ from all opaque cells and from actual screen visibility.
 - Why fewer calls/triangles can increase geometry storage and leave VSync-limited FPS unchanged.
 - How separately labeled Debug/Release summaries preserve useful context without proving causation.
+- How to deduplicate pending chunk work and derive face-neighbor invalidation from local coordinates.
+- Why region-presence transitions and tracked resets affect both old geometry and provisional boundaries.
+- How no-op and rejected mutations differ from successful data changes that need notification.
+- How staged GPU replacement preserves active resources and pending work on preparation failure.
+- Why synchronizing derived geometry is separate from rolling back World data or committing with Git.
+- How incremental caches can be checked against a complete reconstruction.
+- How a conditional CMake option isolates development-only test inputs from normal builds.
+- Why a running maximum and final sample count do not locate a frame-time spike or establish its cause.
 - How to test changes, investigate errors and record progress with Git.
 

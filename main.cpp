@@ -12,6 +12,9 @@
 #include "src/Renderer.hpp"
 #include "src/World.hpp"
 #include "src/Performance.hpp"
+#ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
+#include "src/MeshEditDemo.hpp"
+#endif
 
 int main() {
 
@@ -83,6 +86,12 @@ int main() {
     attachInput(window, input);
     std::cout << "Controls: click to capture; WASD move; Space up; Shift down; Escape releases; R resets" << '\n';
 
+#ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
+    MeshEditDemoState meshDemo;
+    std::cout << "Mesh demo: F5 top block; F6 boundary block; F7 region; F8 reset fixture" << '\n';
+#endif
+    bool applicationFailed = false;
+
     // Separate camera timing from measured presentation intervals
     PerformanceState performance;
     double previousTime = glfwGetTime();
@@ -118,6 +127,22 @@ int main() {
             performancePaused = false;
         }
 
+#ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
+        updateMeshEditDemo(window, meshDemo, world);
+#endif
+        MeshUpdateStats meshUpdates;
+        if (!synchronizeMeshes(renderer, world, meshUpdates)) {
+            std::cerr << "Failed to synchronize changed chunk meshes" << '\n';
+            applicationFailed = true;
+            break;
+        }
+#ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
+        if (meshUpdates.queuedChunks != 0) {
+            std::cout << "Mesh updates: queued " << meshUpdates.queuedChunks
+                << "; rebuilt " << meshUpdates.rebuiltChunks << "; uploaded " << meshUpdates.uploadedMeshes
+                << "; removed " << meshUpdates.removedMeshes << '\n';
+        }
+#endif
         const RenderCounters counters = drawFrame(renderer, camera, frameBufferWidth, frameBufferHeight);
         glfwSwapBuffers(window);
         const double frameEnd = glfwGetTime();
@@ -142,5 +167,5 @@ int main() {
     shutdownRenderer(renderer);
     glfwDestroyWindow(window);
     glfwTerminate();
-    return 0;
+    return applicationFailed ? 1 : 0;
 }
