@@ -178,17 +178,17 @@ void testRegionSeamsOnEveryAxis() {
 void testIncrementalSequences() {
     World world;CpuCache cache;assert(initializeTestWorld(world));
     updateCpuCache(cache,world);assertFullRebuild(cache,world);assert(cache.size()==4);
-    assert(setBlock(world,0,2,0,BlockType::Air));
+    assert(setBlock(world,0,TestSceneOrigin.y+2,0,BlockType::Air));
     assert(world.changes.chunks.size()==3); // Owner, -X and -Z; not a diagonal
     updateCpuCache(cache,world);assertFullRebuild(cache,world);
-    assert(setBlock(world,-1,0,-1,BlockType::Air));
-    assert(world.changes.chunks.size()==4); // Owner, +X, +Z and missing -Y
+    assert(setBlock(world,-1,TestSceneOrigin.y,-1,BlockType::Air));
+    assert(world.changes.chunks.size()==3); // Owner, +X and +Z; Y is inside the chunk
     updateCpuCache(cache,world);assertFullRebuild(cache,world);
     assert(removeRegion(world,{-1,0,-1}));
     updateCpuCache(cache,world);assertFullRebuild(cache,world);assert(cache.size()==3);
     assert(ensureRegion(world,{-1,0,-1}));
     updateCpuCache(cache,world);assertFullRebuild(cache,world);assert(cache.size()==3);
-    assert(setBlock(world,-1,0,-1,BlockType::Dirt));
+    assert(setBlock(world,-1,TestSceneOrigin.y,-1,BlockType::Dirt));
     updateCpuCache(cache,world);assertFullRebuild(cache,world);assert(cache.size()==4);
     assert(ensureRegion(world,{2,0,2}));
     assert(setBlock(world,2*RegionWidth*ChunkSize,1,2*RegionDepth*ChunkSize,BlockType::Grass));

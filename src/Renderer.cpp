@@ -5,6 +5,7 @@
 #include "Renderer.hpp"
 #include "Camera.hpp"
 #include "World.hpp"
+#include "SceneSpace.hpp"
 
 #include <iostream>
 #include "stb_image.h"
@@ -192,10 +193,83 @@ void releaseMesh(GpuChunkMesh& mesh) {
 
 void placeMesh(GpuChunkMesh& mesh, const ChunkKey& key) {
     mesh.chunk = {key[0], key[1], key[2]};
-    mesh.translation = {
-        static_cast<float>(static_cast<long long>(key[0]) * ChunkSize - TestSceneOrigin.x) - (TestSceneWidth - 1) * 0.5f,
-        static_cast<float>(static_cast<long long>(key[1]) * ChunkSize - TestSceneOrigin.y),
-        static_cast<float>(static_cast<long long>(key[2]) * ChunkSize - TestSceneOrigin.z) - (TestSceneDepth - 1) * 0.5f};
+    const auto position = worldToRenderPoint({
+        static_cast<double>(static_cast<long long>(key[0]) * ChunkSize),
+        static_cast<double>(static_cast<long long>(key[1]) * ChunkSize),
+        static_cast<double>(static_cast<long long>(key[2]) * ChunkSize)});
+    mesh.translation = {static_cast<float>(position[0]), static_cast<float>(position[1]), static_cast<float>(position[2])};
+}
+
+bool initializeLinePass(RendererState& renderer) {
+    const char* vertexSource = R"GLSL(#version 330 core
+layout(location = 0) in vec3 position;
+uniform mat4 transform;
+void main() { gl_Position = transform * vec4(position, 1.0); }
+)GLSL";
+    const char* fragmentSource = R"GLSL(#version 330 core
+uniform vec3 color;
+out vec4 FragColor;
+void main() { FragColor = vec4(color, 1.0); }
+)GLSL";
+    renderer.lineProgram = createShaderProgram(vertexSource, fragmentSource);
+    if (renderer.lineProgram == 0) return false;
+    renderer.lineTransformLocation = glGetUniformLocation(renderer.lineProgram, "transform");
+    renderer.lineColorLocation = glGetUniformLocation(renderer.lineProgram, "color");
+    if (renderer.lineTransformLocation == -1 || renderer.lineColorLocation == -1) return false;
+
+    // Twelve cube edges, then two unit crosshair segments; positions only
+    const float vertices[] = {
+        -.5f,-.5f,-.5f,  .5f,-.5f,-.5f,  .5f,-.5f,-.5f,  .5f,.5f,-.5f,
+        .5f,.5f,-.5f,  -.5f,.5f,-.5f,  -.5f,.5f,-.5f,  -.5f,-.5f,-.5f,
+        -.5f,-.5f,.5f,  .5f,-.5f,.5f,  .5f,-.5f,.5f,  .5f,.5f,.5f,
+        .5f,.5f,.5f,  -.5f,.5f,.5f,  -.5f,.5f,.5f,  -.5f,-.5f,.5f,
+        -.5f,-.5f,-.5f,  -.5f,-.5f,.5f,  .5f,-.5f,-.5f,  .5f,-.5f,.5f,
+        .5f,.5f,-.5f,  .5f,.5f,.5f,  -.5f,.5f,-.5f,  -.5f,.5f,.5f,
+        -1,0,0,  1,0,0,  0,-1,0,  0,1,0
+    };
+    glGenVertexArrays(1, &renderer.lineVao);
+    glGenBuffers(1, &renderer.lineVbo);
+    if (renderer.lineVao == 0 || renderer.lineVbo == 0) return false;
+    glBindVertexArray(renderer.lineVao);
+    glBindBuffer(GL_ARRAY_BUFFER, renderer.lineVbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), nullptr);
+    glEnableVertexAttribArray(0);
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    return checkGlErrors("selection line setup");
+}
+
+void drawSelectionLines(const RendererState& renderer, const RaycastResult& selection, const glm::mat4& viewProjection,
+                        int width, int height, RenderCounters& counters) {
+    glUseProgram(renderer.lineProgram);
+    glBindVertexArray(renderer.lineVao);
+    glLineWidth(1.0f);
+    glDepthMask(GL_FALSE);
+    if (selection.status == RaycastStatus::Hit && !selection.startedInBlock) {
+        const auto center = worldToRenderPoint({static_cast<double>(selection.block.x),
+            static_cast<double>(selection.block.y), static_cast<double>(selection.block.z)});
+        glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(center[0], center[1], center[2]));
+        const glm::mat4 transform = viewProjection * model;
+        glDepthFunc(GL_LEQUAL);
+        glUniformMatrix4fv(renderer.lineTransformLocation, 1, GL_FALSE, glm::value_ptr(transform));
+        glUniform3f(renderer.lineColorLocation, 1.0f, 0.85f, 0.2f);
+        glDrawArrays(GL_LINES, 0, 24);
+        recordLineDraw(counters, 24);
+    }
+    // Pixel-sized crosshair in clip space, independent of world depth and FOV
+    glDisable(GL_DEPTH_TEST);
+    const glm::mat4 crosshair = glm::scale(glm::mat4(1.0f),
+        glm::vec3(2.0f * renderer.crosshairHalfSizePixels / width, 2.0f * renderer.crosshairHalfSizePixels / height, 1.0f));
+    glUniformMatrix4fv(renderer.lineTransformLocation, 1, GL_FALSE, glm::value_ptr(crosshair));
+    glUniform3f(renderer.lineColorLocation, 1.0f, 1.0f, 1.0f);
+    glDrawArrays(GL_LINES, 24, 4);
+    recordLineDraw(counters, 4);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glBindVertexArray(0);
+    glUseProgram(0);
 }
 
 } // namespace
@@ -267,6 +341,10 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         glUseProgram(0);
 
         if (!checkGlErrors("shader and texture setup")) {
+            shutdownRenderer(renderer);
+            return false;
+        }
+        if (!initializeLinePass(renderer)) {
             shutdownRenderer(renderer);
             return false;
         }
@@ -364,7 +442,7 @@ bool synchronizeMeshes(RendererState& renderer, World& world, MeshUpdateStats& s
 }
 
 // Draw cached buffers; edits are synchronized before this function
-RenderCounters drawFrame(const RendererState& renderer, const CameraState& camera, int frameBufferWidth, int frameBufferHeight) {
+RenderCounters drawFrame(const RendererState& renderer, const CameraState& camera, const RaycastResult& selection, int frameBufferWidth, int frameBufferHeight) {
     RenderCounters counters;
     if (frameBufferWidth <= 0 || frameBufferHeight <= 0 || renderer.shaderProgram == 0) return counters;
     const glm::vec3 forward = cameraForward(camera);
@@ -377,6 +455,9 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     glUniformMatrix4fv(renderer.viewLocation, 1, GL_FALSE, glm::value_ptr(view));
     glUniformMatrix4fv(renderer.projectionLocation, 1, GL_FALSE, glm::value_ptr(projection));
     glActiveTexture(GL_TEXTURE0);
+    // Offset filled depth for stable unit-cube edges; restore before the line pass
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(renderer.outlineDepthFactor, renderer.outlineDepthUnits);
     for (const GpuChunkMesh& mesh : renderer.meshes) {
         const glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(mesh.translation[0], mesh.translation[1], mesh.translation[2]));
         glUniformMatrix4fv(renderer.modelLocation, 1, GL_FALSE, glm::value_ptr(model));
@@ -391,6 +472,8 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
             recordIndexedDraw(counters, range.indexCount);
         }
     }
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    drawSelectionLines(renderer, selection, projection * view, frameBufferWidth, frameBufferHeight, counters);
     return counters;
 }
 
@@ -401,6 +484,11 @@ void shutdownRenderer(RendererState& renderer) {
         releaseMesh(mesh);
     }
     renderer.meshes.clear();
+    glDeleteVertexArrays(1, &renderer.lineVao);
+    glDeleteBuffers(1, &renderer.lineVbo);
+    glDeleteProgram(renderer.lineProgram);
+    renderer.lineVao = renderer.lineVbo = renderer.lineProgram = 0;
+    renderer.lineTransformLocation = renderer.lineColorLocation = -1;
     glDeleteTextures(static_cast<GLsizei>(BlockMaterialCount), renderer.blockTextures);
     glDeleteProgram(renderer.shaderProgram);
     for (GLuint& texture : renderer.blockTextures) texture = 0;

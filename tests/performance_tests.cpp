@@ -26,7 +26,8 @@ bool sameStatistics(const FrameStatistics& first, const FrameStatistics& second)
         && first.maxFrameSeconds == second.maxFrameSeconds
         && first.lastFrame.blocksSubmitted == second.lastFrame.blocksSubmitted
         && first.lastFrame.drawCalls == second.lastFrame.drawCalls
-        && first.lastFrame.indicesSubmitted == second.lastFrame.indicesSubmitted;
+        && first.lastFrame.indicesSubmitted == second.lastFrame.indicesSubmitted
+        && first.lastFrame.lineVerticesSubmitted == second.lastFrame.lineVerticesSubmitted;
 }
 
 void testEmptyState() {
@@ -63,6 +64,19 @@ void testUnequalDurations() {
     assert(title.find("avg 20.00 ms") != std::string::npos);
     assert(title.find("max 30.00 ms") != std::string::npos);
     assert(title.find("draws 3 | tris 12") != std::string::npos);
+}
+
+void testLineDraws() {
+    RenderCounters counters;
+    recordIndexedDraw(counters, 36);
+    recordLineDraw(counters, 4);
+    recordLineDraw(counters, 24);
+    assert(counters.drawCalls == 3 && counters.lineVerticesSubmitted == 28);
+    assert(counters.indicesSubmitted == 36 && submittedTriangles(counters) == 12);
+    PerformanceState performance;
+    assert(recordFrameSample(performance, 0.020, counters));
+    assert(performance.window.lastFrame.lineVerticesSubmitted == 28);
+    assert(formatPerformanceTitle(performance.window).find("draws 3 | tris 12 | line verts 28") != std::string::npos);
 }
 
 void testReportAndPauseReset() {
@@ -106,6 +120,7 @@ void testInvalidSamples() {
 int main() {
     testEmptyState();
     testUnequalDurations();
+    testLineDraws();
     testReportAndPauseReset();
     testInvalidSamples();
     std::cout << "Performance tests passed; aggregation, counters, reset and invalid samples" << '\n';

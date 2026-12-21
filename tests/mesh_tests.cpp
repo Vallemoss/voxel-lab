@@ -127,7 +127,7 @@ void testFixture() {
             materialIndices[m]+=mesh.materials[m].indexCount;
         }
     }
-    assert(vertices==312 && indices==468 && draws==12 && blocks==27 && missing==25);
+    assert(vertices==312 && indices==468 && draws==12 && blocks==27 && missing==0);
     assert((materialIndices==std::array<std::size_t,3>{144,150,174}));
     std::cout<<"Mesh fixture: 312 vertices; 468 indices; 12 batches; 27 represented blocks"<<'\n';
 }

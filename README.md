@@ -6,15 +6,15 @@ A study project focused on learning C++, Computer Graphics, and Game Engines, ce
 
 World now owns a bounded collection of regions, indexed by global region coordinates in std::map<RegionKey, Region>. Queries cross chunk and region boundaries, including negative coordinates. Region creation and removal are explicit; reads and ordinary writes never create missing regions.
 
-The display fixture remains 5 × 3 × 5 cells with 27 occupied blocks and 48 Air positions. Its global origin is (-2,0,-2), so the platform crosses four regions around zero. These regions reserve 32 chunks and capacity for 131,072 cells. This reserves more storage than the previous single-region fixture; it is a routing/correctness milestone, not a memory optimization. The renderer preserves the same platform, column, framing and shared native 64 × 64 textures.
+The display fixture remains 5 × 3 × 5 cells with 27 occupied blocks and 48 Air positions. Its global origin is now (-2,8,-2), so the platform still crosses four regions around X/Z zero and has known Air below its base. SceneSpace preserves its rendered position. These regions reserve 32 chunks and capacity for 131,072 cells. This reserves more storage than the previous single-region fixture; it is a routing/correctness milestone, not a memory optimization. The renderer preserves the same platform, column, framing and shared native 64 × 64 textures.
 
 Each chunk contains 16 × 16 × 16 cells, and each region groups 2 × 2 × 2 chunks. WorldRegionLimit currently allows eight present regions. The map owns its dynamically allocated entries; World copying is disabled to avoid accidental duplication of the collection. Block and coordinate modules remain independent of graphics.
 
 queryBlock distinguishes Available content from RegionMissing. Known Air is therefore separate from absent region data. getBlock remains a convenience for callers intentionally treating missing regions as empty. setBlock requires the destination region to exist. countBlocks counts occupied cells across all present regions, including those outside the display fixture.
 
-Textured chunk meshes now update after block edits and region-presence changes. World records affected chunk keys without graphics dependencies, and the renderer synchronizes them before drawing. I completed the six data tests in Debug, Release, data-only and the optional development demo, plus the visual and lifecycle checks. The unchanged default scene still submits 27 represented blocks, 12 draw calls and 156 triangles per frame. Input remains time-based free flight with no collision or gravity.
+I can now select full opaque blocks with a read-only ray from the camera, up to six world units away. A centered crosshair and depth-tested outline show the result; F9 prints target details and the actual framebuffer size. I completed the seven data tests in Debug, Release, data-only and the optional development demo, including the visual corrections and inside-block outline rule. The default world still submits 27 represented blocks and 156 triangles in 12 indexed draws. Total draws are 13 with only the crosshair, or 14 when an exterior selection outline is drawn. Input remains time-based free flight with no collision or gravity.
 
-Initialization still builds four nonempty GPU chunk meshes from 78 exposed unit faces, including 25 provisional faces, for the default fixture. Later mutations through the World interface mark the owner and affected face neighbors, including across chunk/region borders. synchronizeMeshes stages replacement buffers, retires affected old records and acknowledges pending changes only after success. Unaffected meshes are reused; an empty change set performs no extraction or uploads. drawFrame itself remains a cached drawing path. Ray-based selection, gameplay editing, procedural generation, streaming, persistence and visibility culling remain planned. No controlled cross-version or Minecraft performance comparison has been made.
+Initialization builds four nonempty GPU chunk meshes from 78 exposed unit faces, now with zero provisional faces in the default fixture because the space below is known Air. Later mutations through the World interface mark the owner and affected face neighbors, including across chunk/region borders. synchronizeMeshes stages replacement buffers, retires affected old records and acknowledges pending changes only after success. Unaffected meshes are reused; an empty change set performs no extraction or uploads. drawFrame itself remains a cached drawing path. The ray and visuals use shared inverse scene translations, so global targets stay aligned with the centered rendering. Gameplay breaking/placing, procedural generation, streaming, persistence and visibility culling remain planned. No controlled cross-version or Minecraft performance comparison has been made.
 
 ## LICENSE AND AUTHORSHIP
 
@@ -101,7 +101,9 @@ Features will be checked off after implementing and testing them. Unchecked item
 - [x] Extract exposed unit-face descriptors for full opaque cubes on the CPU.
 - [x] Test face ownership, materials, directions, provisional boundaries and signed chunk/region seams.
 - [x] Build textured GPU chunk meshes from the verified surface descriptors.
-- [ ] Select, break and place blocks.
+- [x] Select full opaque blocks with a bounded camera ray and explicit missing-data rules.
+- [x] Display a centered crosshair and depth-tested block outline, including shared-edge and underside checks.
+- [ ] Break and place selected blocks through tracked World mutations.
 - [x] Update affected chunk meshes after edits, including chunk and region borders.
 - [x] Validate fixed block edits, region removal/recreation and resets through an optional development demo.
 - [ ] Add partial block shapes and volumetric objects.
@@ -206,6 +208,10 @@ voxel-lab/
     Block.hpp
     Coordinates.hpp
     Coordinates.cpp
+    SceneSpace.hpp
+    SceneSpace.cpp
+    Raycast.hpp
+    Raycast.cpp
     Chunk.hpp
     Chunk.cpp
     Region.hpp
@@ -235,6 +241,7 @@ voxel-lab/
     surface_tests.cpp
     mesh_tests.cpp
     world_changes_tests.cpp
+    raycast_tests.cpp
   assets/textures/blocks/
   external/glad/
   external/stb/
@@ -250,15 +257,17 @@ voxel-lab/
 | main.cpp | Window/context setup, frame timing, orchestration and shutdown order. |
 | Block | Shared prototype cell types; independent of storage and rendering. |
 | Coordinates | Integer grid positions and signed block/chunk/region address conversion. |
+| SceneSpace | Inverse position translations between global World data and the fixture rendering frame; standard-library only. |
+| Raycast | Bounded read-only centered-cell traversal, hit/availability/limit results, entry normals and English diagnostic formatting. |
 | Chunk | Fixed cell storage with checked local block access and occupied-cell counts. |
 | Region | Positioned chunk grouping; resolves global block coordinates within that region. |
 | World | Owned region collection, explicit allocation/removal, global queries, mutation notifications, tracked clear/reset and world-wide occupied-cell counts. |
 | WorldChanges | Deduplicated changed-chunk keys; block-face and region-face invalidation rules, independent of graphics. |
 | Camera | Pose, direction, normalized movement and rotation math; depends on GLM. |
 | Input | Keyboard/mouse controls, capture, focus and activity state; applies changes to the camera. |
-| Renderer | Shaders/textures, staged synchronization of changed chunk meshes, cached material-group draws, submission counters and GPU resource cleanup. |
+| Renderer | Textured chunk draws, staged mesh synchronization, a static line pass for crosshair/outline, depth-state control and complete GPU resource cleanup. |
 | MeshEditDemo | Optional development-only F5-F8 key transitions for fixed-scene block/region edits; excluded from normal builds. |
-| Performance | Frame-duration aggregation, report/session statistics and English diagnostic formatting; standard-library only. |
+| Performance | Frame-duration aggregation, report/session statistics and counters for indexed triangles plus line draws/vertices; standard-library only. |
 | Surface | CPU unit-face descriptors for a target chunk, using global World neighbors and explicit missing/out-of-range policies. |
 | Mesh | CPU chunk-local vertices, UVs, 32-bit indices, per-material index ranges and counts of blocks represented by faces; independent of graphics. |
 | tests/world_tests.cpp | Missing/known data, region collection limits/lifetime, signed border routing, extreme coordinates and fixture regressions. |
@@ -267,6 +276,7 @@ voxel-lab/
 | tests/surface_tests.cpp | Opaque occlusion, descriptor validity, seam ownership, missing-neighbor transitions, complete chunks and coordinate boundaries. |
 | tests/mesh_tests.cpp | Local geometry, UVs, outward winding, index bounds/ranges, material routing, negative-coordinate seams and represented-block counts. |
 | tests/world_changes_tests.cpp | Mutation footprints, no-op/failure rules, availability transitions, signed region seams and incremental-cache equivalence to a complete rebuild. |
+| tests/raycast_tests.cpp | Centered cells, reach, normals, exact ties, signed borders, unknown data, numerical/traversal limits, underside selection and an independent ray/box oracle. |
 
 Only runtime assets are included in this public tree. I keep editable art masters locally under art/textures/blocks/, which is ignored by Git and backed up separately. They are not required to build or run the program.
 
@@ -284,14 +294,14 @@ Configure the Ninja build with the UCRT64 compilers and installed package prefix
 cmake -S . -B build/debug -G Ninja "-DCMAKE_BUILD_TYPE=Debug" "-DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe" "-DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe" "-DCMAKE_MAKE_PROGRAM=C:/msys64/ucrt64/bin/ninja.exe" "-DCMAKE_PREFIX_PATH=C:/msys64/ucrt64" -DBUILD_TESTING=ON -DVOXEL_BUILD_GAME=ON -DVOXEL_ENABLE_MESH_EDIT_DEMO=OFF
 ```
 
-Build and run all six registered data tests:
+Build and run all seven registered data tests:
 
 ```powershell
 cmake --build build/debug --parallel 2
 ctest --test-dir build/debug --output-on-failure --no-tests=error
 ```
 
-Expected: world_data, chunk_data, performance_data, surface_data, mesh_data and world_changes_data pass; six tests are executed and CTest returns 0. Launch the game from the project root:
+Expected: world_data, chunk_data, performance_data, surface_data, mesh_data, world_changes_data and raycast_data pass; seven tests are executed and CTest returns 0. Launch the game from the project root:
 
 ```powershell
 .\build\debug\voxel.exe
@@ -310,7 +320,7 @@ ctest --test-dir build/release --output-on-failure --no-tests=error
 .\build\release\voxel.exe
 ```
 
-Release uses the toolchain's optimized configuration. world_tests, chunk_tests, performance_tests, surface_tests, mesh_tests and world_changes_tests add -UNDEBUG after the configuration flags to keep assert active, including in Release. The scene and control rules remain the same; build configuration alone is not a performance benchmark.
+Release uses the toolchain's optimized configuration. world_tests, chunk_tests, performance_tests, surface_tests, mesh_tests, world_changes_tests and raycast_tests add -UNDEBUG after the configuration flags to keep assert active, including in Release. The scene and control rules remain the same; build configuration alone is not a performance benchmark.
 
 ### Optional mesh-edit development demo
 
@@ -323,12 +333,12 @@ ctest --test-dir build/mesh-demo --output-on-failure --no-tests=error
 .\build\mesh-demo\voxel.exe
 ```
 
-The configuration enables MeshEditDemo.cpp and its compile definition only for the game target. All six data tests remain available. Keep the default scene dimensions for the fixed demo positions.
+The configuration enables MeshEditDemo.cpp and its compile definition only for the game target. All seven data tests remain available. Keep the default scene dimensions for the fixed demo positions.
 
 | Key | Development action |
 | --- | --- |
-| F5 | Toggle the top block at (0,2,0) between Grass and Air. |
-| F6 | Toggle the boundary block at (-1,0,-1); a missing region rejects the edit without allocation. |
+| F5 | Toggle the top block at (0,10,0) between Grass and Air, derived from the fixture origin. |
+| F6 | Toggle the boundary block at (-1,8,-1), derived from the fixture origin; a missing region rejects the edit without allocation. |
 | F7 | Remove region (-1,0,-1), or recreate it with its four default fixture blocks. This does not restore a saved edit history. |
 | F8 | Reinitialize the entire default fixture through the tracked World interface. |
 
@@ -338,12 +348,12 @@ One press triggers one action; holding a key does not repeat the edit every fram
 
 After editing source, build again and run the tests. Ninja rebuilds the affected translation units and dependent targets; an unchanged build reports no work to do. Include dependencies track header changes. Register a new .cpp in the appropriate CMake target when adding source files.
 
-World.cpp, WorldChanges.cpp, Coordinates.cpp, Chunk.cpp and Region.cpp belong to voxel_world. Each is compiled once per configuration for reuse by the game, world_tests and chunk_tests. Performance.cpp is compiled in voxel_diagnostics, shared by the game and performance_tests. Surface.cpp is compiled in voxel_surface, which publicly depends on voxel_world. Mesh.cpp is compiled in voxel_mesh, which publicly depends on voxel_surface and is consumed by the game and mesh_tests. surface_tests continues to test the extractor directly. The game links voxel_mesh and receives its surface/world dependency chain. GLAD is compiled as C11; stb_image is implemented in one C++ translation unit. Imported glfw/glm targets provide their usage requirements, including GLFW_DLL from the installed glfw target. The game defines GLFW_INCLUDE_NONE.
+World.cpp, WorldChanges.cpp, Coordinates.cpp, SceneSpace.cpp, Raycast.cpp, Chunk.cpp and Region.cpp belong to voxel_world. Each is compiled once per configuration for reuse by the game, world_tests and chunk_tests. Performance.cpp is compiled in voxel_diagnostics, shared by the game and performance_tests. Surface.cpp is compiled in voxel_surface, which publicly depends on voxel_world. Mesh.cpp is compiled in voxel_mesh, which publicly depends on voxel_surface and is consumed by the game and mesh_tests. surface_tests continues to test the extractor directly. The game links voxel_mesh and receives its surface/world dependency chain. GLAD is compiled as C11; stb_image is implemented in one C++ translation unit. Imported glfw/glm targets provide their usage requirements, including GLFW_DLL from the installed glfw target. The game defines GLFW_INCLUDE_NONE.
 
 | Option | Default used here | Purpose |
 | --- | --- | --- |
 | CMAKE_BUILD_TYPE | Debug or Release in separate directories | Select configuration-specific compiler options. |
-| BUILD_TESTING | ON | Build the world, chunk, performance, surface, mesh and world-change test executables and register their six CTest cases. |
+| BUILD_TESTING | ON | Build the world, chunk, performance, surface, mesh, world-change and raycast test executables and register their seven CTest cases. |
 | VOXEL_BUILD_GAME | ON | Build the OpenGL application and its dependencies. Set OFF for data-only work. |
 | VOXEL_ENABLE_MESH_EDIT_DEMO | OFF | Add MeshEditDemo.cpp and its compile definition to the game. Use ON only in the separate development-demo build. |
 
@@ -351,7 +361,7 @@ Build caches belong to their build directories. Use a new directory under build/
 
 ## DATA TESTS
 
-CTest runs six independent executables from the selected build directory. Add -V to see their output on success:
+CTest runs seven independent executables from the selected build directory. Add -V to see their output on success:
 
 ```powershell
 ctest --test-dir build/debug -V --no-tests=error
@@ -363,24 +373,27 @@ With the default dimensions, the output includes:
 World tests passed; scene cells: 75; scene blocks: 27; regions: 4
 Chunk data tests passed; cells per chunk: 4096; chunks per region: 8; cells per region: 32768
 Performance tests passed; aggregation, counters, reset and invalid samples
-Surface fixture: 27 blocks; 78 faces; 25 missing-neighbor faces
+Surface fixture: 27 blocks; 78 faces; 0 missing-neighbor faces
 Surface tests passed; descriptors, opaque neighbors, seams, provisional faces and coordinate bounds
 Mesh fixture: 312 vertices; 468 indices; 12 batches; 27 represented blocks
 Mesh tests passed; local geometry, UVs, outward winding, indices and materials
 World change tests passed; deduplication, face neighbors, region transitions, resets and incremental equivalence
+Raycast tests passed; centered cells, reach, normals, ties, signed borders, availability, limits and independent box oracle
 ```
 
 world_data checks empty collections, known Air versus RegionMissing, read/write operations without implicit allocation, duplicate region requests without data loss, border routing on every axis, distinct region keys, neighbor availability, the region limit, removal/recreation, int extremes and repeatable fixture initialization. Writes to present cells outside the displayed fixture now participate in the world-wide occupied-cell count.
 
 chunk_data checks positive/negative boundaries, INT_MIN/INT_MAX conversion, recomposition using a wider integer type, complete chunk and region cell access, invalid writes without storage changes, replacement/removal and adjacent regions.
 
-performance_data checks empty statistics, unequal frame durations, elapsed-time aggregation, maximum duration, last-frame counters, report readiness, report-window reset without session loss, English formatting and rejection of nonpositive/nonfinite samples. A 250 ms sample remains 250 ms rather than being capped by camera timing.
+performance_data checks empty statistics, unequal frame durations, elapsed-time aggregation, maximum duration, last-frame counters, indexed versus line submissions, report readiness, report-window reset without session loss, English formatting and rejection of nonpositive/nonfinite samples. A 250 ms sample remains 250 ms rather than being capped by camera timing.
 
 surface_data checks absent versus known-empty targets, descriptor uniqueness, global owner addresses, material and direction correctness, opaque Grass/Dirt occlusion, diagonal contact, positive/negative chunk and region seams on every axis, missing-neighbor transitions, full chunks and covered halos, coordinate extremes and the 78-face fixture. The tests verify the actual descriptors as well as totals.
 
 mesh_data checks absent versus known-empty chunks, four vertices and six indices per quad, valid local positions, original UV corner order, nondegenerate outward winding, contiguous material ranges, Grass/Dirt assignments, signed chunk-local placement, cross-chunk contact and the complete fixture totals. A full 16-cubed chunk has 4,096 opaque blocks but 1,352 represented blocks in its exposed shell.
 
 world_changes_data checks unique owner/face-neighbor footprints, no diagonal halo, region-volume/exterior-face notifications, unchanged or rejected operations, signed coordinate-domain edges, missing/Air/opaque transitions and positive/negative regional borders on all axes. It compares an incrementally updated CPU cache with a complete rebuild, including vertices, UVs, indices, materials and metadata after edits, region recreation, foreign-region removal, clears and fixture resets.
+
+raycast_data checks all axis directions and entry normals, inclusive reach, direction normalization, zero components, initial solid cells, exact boundary ownership/ties, signed chunk/region routing, unknown data, invalid numbers, int-domain edges and traversal budgets. It compares 500 reproducible rays with independent slab intersections against test boxes, verifies SceneSpace inverses and tests the fixture underside with known Air while retaining explicit missing-region cases.
 
 These tests do not open a window or depend on GLFW, GLAD, GLM, stb_image or runtime assets. Build before testing after source changes. CTest treats nonzero process status as failure; --no-tests=error also rejects an empty test run.
 
@@ -392,7 +405,7 @@ cmake --build build/data-only --parallel 2
 ctest --test-dir build/data-only --output-on-failure --no-tests=error
 ```
 
-This mode skips graphics-package discovery and game targets. It builds voxel_world, voxel_diagnostics, voxel_surface and voxel_mesh plus all six test executables, with no voxel.exe or graphics dependencies.
+This mode skips graphics-package discovery and game targets. It builds voxel_world, voxel_diagnostics, voxel_surface and voxel_mesh plus all seven test executables, with no voxel.exe or graphics dependencies.
 
 ### Addressing and storage contracts
 
@@ -439,9 +452,12 @@ These settings are edited in source and take effect after rebuilding the corresp
 | VSync request | main.cpp, glfwSwapInterval argument | 1 | 0 disables requested synchronization for a timing experiment; the driver may override it. Record this setting with measurements. Movement remains time-based. |
 | Diagnostic report interval | src/Performance.hpp, PerformanceReportIntervalSeconds | 0.5 seconds | Try 1.0 for a less frequent title update. Use a positive finite value. Every active frame interval is still sampled; this is not a frame-rate limiter. |
 | Background color | src/Renderer.cpp, glClearColor arguments | (0.10f, 0.20f, 0.35f, 1.0f) | Edit RGB components between 0 and 1 to change the background. Keep alpha 1 for an opaque clear color. |
+| BlockSelectionReach | src/Raycast.hpp | 6.0 world units | Change selection reach; keep it finite and nonnegative. Distance is measured to the entry surface, not the block center. |
+| crosshairHalfSizePixels | src/Renderer.hpp, RendererState | 6.0f framebuffer pixels | Change each half-segment of the centered crosshair. |
+| outlineDepthFactor / outlineDepthUnits | src/Renderer.hpp, RendererState | 1.0f / 1.0f | Polygon-offset parameters used on filled depth before unit-cube lines. Retest shared edges and real occlusion after changes. |
 | Face texture paths | src/Renderer.cpp, texturePaths | grass_side.png, grass_top.png, dirt.png | Assign other 64 × 64 PNGs to sides, top and bottom in that order. |
 | Test-scene dimensions | src/World.hpp, TestSceneWidth / TestSceneHeight / TestSceneDepth | 5 / 3 / 5 cells | Dimensions of the initialized fixture, not global World bounds. The renderer builds meshes across present regions. Each dimension is at least 3. Rebuild and review fixture/capacity expectations after changes. |
-| Test-scene origin | src/World.hpp, TestSceneOrigin | (-2, 0, -2) global block coordinates | Moves fixture data across the world. The renderer retains its local centered framing; changes can alter the required regions and fixture-specific test expectations. |
+| Test-scene origin | src/World.hpp, TestSceneOrigin | (-2, 8, -2) global block coordinates | Leaves known Air below the base while SceneSpace preserves rendering and picking alignment. Changes can affect region coverage, provisional faces and fixture tests. |
 | Present-region limit | src/World.hpp, WorldRegionLimit | 8 regions | Bounds explicit creation. The default fixture needs four regions; the full-chunk surface halo test uses seven. Keep the default eight for this suite. Reaching the limit rejects a new key while existing keys remain available. |
 | Chunk dimensions | src/Chunk.hpp, ChunkSize | 16 blocks per edge | Capacity is ChunkSize cubed. Changing it changes region coverage and the fixture's required entry count; repeat border/capacity tests. The current local-container/test protections cap this at 16. |
 | Region dimensions | src/Region.hpp, RegionWidth / RegionHeight / RegionDepth | 2 / 2 / 2 chunks | Positive dimensions, currently at most 8 chunks in total. Changing them changes global-to-local grouping; rebuild and repeat boundary tests. |
@@ -461,33 +477,35 @@ The camera starts with a free cursor. Click inside the active window to begin co
 | Space / Shift | Move up / down along the world's Y axis. Either Shift key works; holding both counts as one downward input. |
 | Escape | Release the cursor and stop movement control. |
 | R | Restore the initial position and orientation, including while the cursor is free. |
+| F9 | Print the current selection, entry face, distance, visited-cell count and actual framebuffer dimensions. |
 | Window close button | Exit normally. |
 
 ## CURRENT MILESTONE CHECKS
 
-I completed selective reconstruction and cross-region neighbor checks, restoring the default fixture afterward.
+I completed camera-ray selection checks, including shared-edge outlines, known-Air underside access and suppressing the outline when the initial ray cell is solid.
 
 | Test | Expected result |
 | --- | --- |
-| Build/test Debug, Release, data-only and mesh-demo. | All six CTest cases pass with assertions active. |
-| Edit an interior cell or a face/edge/corner cell. | Mark the owner plus only touched face neighbors; repeated keys are deduplicated. |
-| Perform an unchanged write, ensure an existing region or reject a missing/over-limit mutation. | No new pending work. |
-| Cross positive/negative regional borders on X/Y/Z. | Updated owner and neighbor geometry agrees with a complete rebuild. |
-| Change a neighbor from missing to known Air, then opaque and absent again. | Exterior faces and provisional metadata follow current availability/coverage. |
-| Remove/recreate a region or reset/clear World. | Old meshes disappear or are rebuilt; no stale foreign-region geometry survives reset. |
-| Run normal Debug/Release without edits. | Same 27 blocks/12 draws/156 triangles and camera behavior; no development edit actions. |
-| Demo: F8, then F5. | Top block disappears; 26/12/148. Sync queued/rebuilt/uploaded/removed = 3/3/3/3. |
-| Demo: F8, then F6. | Boundary block disappears and neighboring faces return; 26/12/160. Sync = 4/3/3/3. |
-| Demo: F8, then F7. | Four-block region disappears; 23/9/140. Sync = 32/8/2/3. |
-| Demo: F6 while that region is absent. | No write or implicit allocation; counters remain 23/9/140. |
-| Demo: F7 again. | Region returns with four default cells; 27/12/156. Sync = 32/16/3/2. |
-| Hold a demo key, then release and press again. | One action per press, without held-key repetition. |
-| Stop editing after a synchronized batch. | No repeated Mesh updates output, CPU extraction or GPU uploads while idle. |
-| Reset after combined edits and inspect from all sides. | Original textures, complete joins and original counts; no duplicate/ghost geometry. |
-| Repeat focus, resize, minimize, camera and shutdown checks. | Existing behavior, cleanup before context destruction and normal exit 0. |
-| Rebuild Release without edits. | Ninja reports no work to do. |
+| Build/test Debug, Release, data-only and mesh-demo. | All seven data cases pass with active assertions. |
+| Normalize finite directions and traverse centered cells. | Scaling a direction does not change physical reach; negative coordinates use floor-style ownership. |
+| Test axis-aligned rays, exact ties and range endpoints. | Correct first block/normal, explicit edge/corner policy and inclusive reach. |
+| Encounter missing data or exhaust a query budget. | RegionMissing/TraversalLimit remain distinct from NoHit; no region insertion. |
+| Run from the default/reset camera. | Same world with centered crosshair; target none because the scene is beyond reach; 27 blocks/13 draws/156 triangles, line verts 4. |
+| Approach and point at a block from outside. | Correct block and face highlighted within reach; 27/14/156, line verts 28. |
+| Point at the Dirt and adjacent Grass shared edges. | Complete visible borders, without enlarged edges buried in neighboring blocks. |
+| Select from below inside known Air. | Hit the base at global Y=8; underside entry normal (0,-1,0). |
+| Move into a solid cell. | Hit at distance zero with normal (0,0,0), but no outline; crosshair only, 13 draws/line verts 4. |
+| Leave that cell and select from outside again. | Outline returns; 14 draws/line verts 28 when a block is hit. |
+| View through foreground geometry. | The first traversed solid is selected; real occluders still hide outline edges. |
+| Press F9 before/after maximizing. | Current selection and actual framebuffer dimensions, without inferring resolution from window state. |
+| Use F5-F8 in the optional demo. | Edits/reset affect the visible fixture and current selection; no stale target or ghost geometry. |
+| Repeat F6 from a reset scene. | Boundary edit still updates neighbors; queued/rebuilt/uploaded/removed = 3/3/3/3 with the base inside its Y chunk. |
+| Remove/recreate a region. | Meshes and provisional metadata update; missing ray data remains unknown until present again. |
+| Move only the camera. | No World mutation, dirty notification or mesh upload from selection. |
+| Resize, minimize, switch focus, capture/release and reset. | Existing camera, pause and valid-projection behavior preserved; centered pixel-sized crosshair. |
+| Close normally; rebuild Release unchanged. | Exit 0 and valid cleanup; subsequent Ninja build has no work. |
 
-Use F8 before each independent demo case. Wait for the next title refresh after editing. Update counters are per synchronization, while blocks/draws/triangles describe the last sampled frame. Data tests cover CPU behavior; visual and lifecycle checks separately validate OpenGL integration. Check `$LASTEXITCODE` immediately after each process.
+Check `$LASTEXITCODE` after each process. World triangle draws and selection line draws have separate geometry scopes but share the total draw-call counter. Data tests validate CPU contracts; interactive checks cover the image and lifecycle.
 
 ## CPU SURFACE EXTRACTION
 
@@ -511,9 +529,9 @@ The returned std::vector still owns a snapshot; the extractor does not mutate a 
 | (0,0,0) | 11 | 32 |
 | Total | 27 | 78 |
 
-The 5 × 5 × 1 base contributes 70 unit faces. The two pillar blocks add 12 faces before their two contacts remove four: 70 + 12 - 4 = 78. Of these, 25 bottom faces point toward absent regions at region Y = -1 and are provisional. coordinateBoundaryFaces is zero for this fixture.
+The 5 × 5 × 1 base contributes 70 unit faces. The two pillar blocks add 12 faces before their two contacts remove four: 70 + 12 - 4 = 78. The base is now at global Y=8, so its lower neighbors are known Air in the existing regions. All 78 faces remain exposed, but missingNeighborFaces and coordinateBoundaryFaces are both zero for the default fixture. The earlier Y=0 fixture had 25 provisional bottom faces; that remains historical context, not the current count.
 
-The game now consumes these descriptors through voxel_mesh. Each exposed unit face becomes four vertices and six indices; the 78-face fixture therefore produces 312 vertices, 468 indices and 156 triangles. Material grouping across the four nonempty chunk meshes produces 12 draw calls. Face count and draw-call count remain separate quantities.
+The game now consumes these descriptors through voxel_mesh. Each exposed unit face becomes four vertices and six indices; the 78-face fixture therefore produces 312 vertices, 468 indices and 156 triangles. Material grouping across the four nonempty chunk meshes produces 12 indexed world draws. The crosshair and optional outline add one or two line draws. Face count, triangle count and total draw-call count remain separate quantities.
 
 ## TEXTURED CHUNK MESHES
 
@@ -536,16 +554,16 @@ drawFrame still does not receive World and performs no block queries, extraction
 | Measure | Previous full-cube submissions | Current chunk meshes |
 | --- | ---: | ---: |
 | Represented blocks in the fixture | 27 | 27 |
-| Draw calls per frame | 79 | 12 |
+| Indexed world draw calls per frame | 79 | 12 |
 | Submitted indices per frame | 972 | 468 |
 | Submitted triangles per frame | 324 | 156 |
 | Shared cube / nonempty chunk meshes | One shared cube | Four chunk meshes |
-| Geometry buffer content | 624 bytes | 8,112 bytes |
+| World-mesh buffer content | 624 bytes | 8,112 bytes |
 
-Each of the four nonempty fixture chunks contains three material groups, giving 12 calls. Totals by material are 144 side indices, 150 top indices and 174 dirt indices. The default startup diagnostic is:
+Each of the four nonempty fixture chunks contains three material groups, giving 12 indexed world calls before selection visuals. Totals by material are 144 side indices, 150 top indices and 174 dirt indices. The default startup diagnostic is:
 
 ```text
-Chunk meshes: 4; vertices: 312; indices: 468; faces: 78; provisional faces: 25; represented blocks: 27
+Chunk meshes: 4; vertices: 312; indices: 468; faces: 78; provisional faces: 0; represented blocks: 27
 ```
 
 opaqueBlocks counts all processed opaque cells. representedBlocks counts distinct cells with at least one face in the submitted mesh; the frame's blocks counter now sums this second quantity. Fully covered cells are absent from that counter. It is not an on-screen visibility count: no frustum culling is implemented.
@@ -577,9 +595,36 @@ The non-queued fields report committed work and remain zero after a failed prepa
 
 The batch is synchronous and single-threaded. Old/new GPU resources temporarily coexist, increasing peak geometry storage. There is no per-frame rebuild budget, background job system, versioned multi-consumer change log or in-place buffer-capacity reuse yet. The active mesh vector is scanned/erased for affected keys; a larger world may need indexed lookup and measured scheduling changes. WorldRegionLimit does not independently bound pending history accumulated before synchronization.
 
+## CAMERA-RAY BLOCK SELECTION
+
+castBlockRay queries World without changing block data, creating regions or rebuilding meshes. It traverses the centered unit-cell grid in ray order using incremental boundary distances. The origin is converted from camera/render coordinates to global World coordinates; the finite nonzero direction is normalized, so distance and reach use world units. Grass and Dirt are the supported full-cube targets.
+
+BlockSelectionReach is 6.0. The endpoint is inclusive, and distance is to the entry surface. Cells are centered at integer coordinates: ordinary ownership uses floor(coordinate+0.5), with the forward-side initial cell chosen at an exact moving-axis boundary. A zero direction component does not advance on that axis. Exactly equal computed crossing distances advance together; cells touched only at an edge/point are skipped, and a tied entry normal uses X, then Y, then Z priority. Near ties are not merged with an arbitrary epsilon.
+
+RaycastResult reports status, global block, type, entry normal, distance, visitedCells and startedInBlock. Hit/NoHit, RegionMissing, CoordinateOutOfRange, InvalidRay and TraversalLimit are distinct. Selection stops at the first unknown region; missing is not treated as known Air. The default budget is 128 queried cells, with a hard parameter limit of 4096. Invalid input is rejected, direction normalization is scaled to avoid numerical overflow, and coordinate additions are checked before narrowing to int.
+
+A solid initial cell returns Hit at distance 0, normal (0,0,0) and startedInBlock=true, including boundary cases covered by the ownership convention. The CPU result is retained, but drawSelectionLines suppresses the outline for this state. The camera currently has no collision, so this is a deliberate visual rule for free flight. A zero normal does not define a valid future placement face.
+
+SceneSpace shares inverse translations between World positions and the centered fixture frame. The data origin moved to (-2,8,-2) to provide known Air below the platform without adding regions or changing its rendered placement. A point below the known region boundary, around render Y=-8.5, can still produce RegionMissing; a target beyond six units can still produce NoHit. This finite fixture is not streaming or an infinite empty world.
+
+The query runs after notified edits and mesh synchronization, before drawing. The title appends the current result at its existing report cadence. F9 prints it immediately on a press transition, including framebuffer width/height. Merely looking at blocks does not enqueue changes. The result is ready for later break/place actions; the ordinary game still does not edit the selected target.
+
+### Crosshair, outline and depth
+
+A separate flat-color program and static VAO/VBO contain 24 position vertices for twelve unit-cube edges, followed by four vertices for two crosshair segments. glDrawArrays uses GL_LINES; its first/count values are vertex units, not EBO byte offsets. The 28 positions occupy 336 bytes of vertex-buffer content, excluding driver allocations and other resource storage.
+
+The outline uses the exact unit cube translated to the selected global block through SceneSpace. Filled world triangles use polygon-offset depth, which is disabled before the line pass. This preserves shared borders without enlarging edges into the floor or adjacent cubes. The outline retains a depth test without depth writes; genuinely occluded edges remain hidden. The crosshair is white, drawn in clip space without depth testing and scaled using actual framebuffer pixels. Depth write/test/LESS state is restored afterward; all new resources are covered by partial-initialization and shutdown cleanup.
+
+| Default-scene visual state | Total calls | Triangle indices / triangles | Line vertices |
+| --- | ---: | ---: | ---: |
+| Crosshair only: no hit, unknown data or initial solid cell. | 13 | 468 / 156 | 4 |
+| Exterior Hit with outline and crosshair. | 14 | 468 / 156 | 28 |
+
+draws includes both indexed triangle calls and line calls. tris counts only triangle indices divided by three. line verts counts only vertices submitted as lines. Therefore 13 draws does not universally imply NoHit: the inside-block rule can retain Hit while drawing only the crosshair. Demo edits can change the world submission counts; add one crosshair draw and an outline draw only when its exterior-hit condition is satisfied.
+
 ## PERFORMANCE DIAGNOSTICS
 
-The window title updates after approximately 0.5 seconds of accepted intervals and shows FPS, average/maximum milliseconds per interval, and the last sampled frame's blocks/draws/triangles. blocks now counts distinct cells represented by faces in submitted chunk meshes; draws counts actual indexed calls, and triangles is the submitted index count divided by three. These figures do not establish pixel visibility or GPU execution time. A report uses its actual accumulated duration even if it exceeds the configured interval. The console prints session statistics once at shutdown.
+The window title updates after approximately 0.5 seconds of accepted intervals and shows FPS, average/maximum milliseconds per interval, and the last sampled frame's blocks/draws/triangles. blocks now counts distinct cells represented by faces in submitted chunk meshes; draws counts actual indexed triangle and array line calls; triangles is the triangle-index count divided by three, and line verts records the submitted line vertices when nonzero. These figures do not establish pixel visibility or GPU execution time. A report uses its actual accumulated duration even if it exceeds the configured interval. The console prints session statistics once at shutdown.
 
 FPS is sampleCount / elapsedSeconds. Mean frame duration is 1000 × elapsedSeconds / sampleCount. The maximum is retained separately; an average of instantaneous FPS values is not used.
 
@@ -686,6 +731,40 @@ Longer observation can increase the opportunity to capture rare slow intervals, 
 
 VSync-related presentation waiting can be part of ordinary intervals too; the maximum is not a separate measurement of waiting time. These near-60 averages do not imply uniform frame pacing or isolate CPU/GPU execution. Different durations, window states, workloads and configurations prevent causal comparison of the maxima. Equal-duration repeated runs with the same recorded framebuffer size, scene, camera route and VSync setting would provide a better comparison. Locating a peak will require future per-frame index/timestamp and duration records; those are not recoverable from these summaries.
 
+### Camera-ray selection observations before the visual corrections
+
+I recorded these three maximized-window runs before correcting shared outline edges, moving the data fixture to Y=8 and suppressing the outline for an initial solid cell. They describe the earlier uncommitted source snapshot and must not be attributed to the final corrected source. No replacement benchmark summary has been recorded for that final state yet.
+
+Debug:
+
+```text
+Voxel Lab | 60.1 FPS | avg 16.64 ms | max 98.12 ms | blocks 27 | draws 13 | tris 156 | line verts 4 | samples 5172
+```
+
+Release:
+
+```text
+Voxel Lab | 60.1 FPS | avg 16.65 ms | max 85.29 ms | blocks 27 | draws 13 | tris 156 | line verts 4 | samples 2079
+```
+
+mesh-demo:
+
+```text
+Voxel Lab | 60.0 FPS | avg 16.67 ms | max 76.23 ms | blocks 27 | draws 13 | tris 156 | line verts 4 | samples 2013
+```
+
+| Profile | FPS | Mean interval | Maximum interval | Samples | Estimated sampled active time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Debug | 60.1 | 16.64 ms | 98.12 ms | 5,172 | 86.06 s |
+| Release | 60.1 | 16.65 ms | 85.29 ms | 2,079 | 34.62 s |
+| mesh-demo | 60.0 | 16.67 ms | 76.23 ms | 2,013 | 33.56 s |
+
+Estimated times use the rounded mean, not measured wall-session duration. Exact maximized framebuffer dimensions, warm-up, route, peak location, run-specific hardware/driver and demo edit activity were not recorded. The demo profile was supplied by name; the inspected cache selected Debug, which is configuration context rather than independent historical run verification. main.cpp requests swap interval 1.
+
+All three last sampled frames submitted only the crosshair: 13 draws and four line vertices. This does not describe every earlier frame. The Debug maximum came from a longer observation than the other two; the different maxima do not identify the cause of a delay or establish a throughput comparison. The shorter Release/demo captures also contain long intervals before 3,000 samples. The visual regressions were reproduced and corrected separately from these timing summaries.
+
+After the fixes, I repeated the data and visual acceptance checks, including the inside-block rule. Those checks establish functional behavior; they do not create new performance measurements or recover missing metadata from the earlier runs.
+
 ### Planned extensions
 
 Frame-time sample export, history, percentiles and repeatable benchmarks remain planned. Process/system memory, CPU usage, GPU timing and hardware sensors are not implemented. Storage capacity is not a RAM/VRAM reading.
@@ -708,9 +787,9 @@ The decoder header, license and pinned source record remain under external/stb/.
 
 ## NEXT DEVELOPMENT MILESTONES
 
-Select a block using a ray from the camera, with an explicit reach limit and tests for signed coordinates, axis-aligned directions, boundary/tie behavior and missing data. This selection will replace fixed demo positions as the target of later gameplay actions.
+Use the current camera-ray result for breaking and placing blocks through the notified World mutation interface. Validate target status, reach, a usable entry normal, checked neighbor coordinates, availability and occupancy. Preserve mouse-capture behavior so the first capture click does not also edit the world; synchronize and refresh selection after an edit before drawing.
 
-Then implement breaking and placing through the notified World mutation interface, preserving selective reconstruction across chunk/region borders. Persistence, partial shapes, transparency, greedy merging, culling, lighting and background/budgeted rebuilding remain separate milestones with their own correctness and measurement requirements.
+Persistence, partial shapes, transparency, greedy merging, culling, lighting and background/budgeted rebuilding remain separate milestones. Non-cube shapes will need intersection tests within the traversed cell, rather than accepting every occupied cell as a full cube.
 
 ## WHAT I'VE LEARNED SO FAR
 
@@ -813,5 +892,13 @@ Then implement breaking and placing through the notified World mutation interfac
 - How incremental caches can be checked against a complete reconstruction.
 - How a conditional CMake option isolates development-only test inputs from normal builds.
 - Why a running maximum and final sample count do not locate a frame-time spike or establish its cause.
+- How a normalized camera ray measures reach in world units and traverses centered cells in entry order.
+- How zero components, exact ties, negative coordinates, numerical limits and unknown data affect ray results.
+- How an independent ray/box oracle can validate a grid traversal algorithm.
+- Why inverse scene translations must be shared between drawing, picking and selection visuals.
+- How GL_LINES vertex counts differ from triangle indices while both contribute draw calls.
+- How exact outline geometry, polygon-offset filled depth and restored depth state handle shared borders.
+- Why Hit from an initial solid cell can be retained without drawing its outline.
+- How targeted visual regression checks complement passing CPU tests and historical benchmarks.
 - How to test changes, investigate errors and record progress with Git.
 

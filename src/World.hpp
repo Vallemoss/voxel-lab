@@ -17,7 +17,8 @@
 constexpr int TestSceneWidth = 5;
 constexpr int TestSceneHeight = 3;
 constexpr int TestSceneDepth = 5;
-constexpr GridPosition TestSceneOrigin = {-2, 0, -2};
+// Leave known Air below the fixture while SceneSpace preserves its rendered position
+constexpr GridPosition TestSceneOrigin = {-2, 8, -2};
 static_assert(TestSceneWidth >= 3 && TestSceneHeight >= 3 && TestSceneDepth >= 3, "The test scene needs at least three cells on each axis");
 static_assert(static_cast<long long>(TestSceneOrigin.x) + TestSceneWidth - 1 <= std::numeric_limits<int>::max()
     && static_cast<long long>(TestSceneOrigin.y) + TestSceneHeight - 1 <= std::numeric_limits<int>::max()

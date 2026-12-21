@@ -254,9 +254,9 @@ void testScene() {
         for (const ExposedFace& face : surface.faces) assert(unique.insert(keyOf(face)).second);
         faces += surface.faces.size(); solids += surface.solidBlocks; missing += surface.missingNeighborFaces;
     }
-    assert(faces == 78 && solids == 27 && missing == 25);
+    assert(faces == 78 && solids == 27 && missing == 0);
     assert(countRegions(world) == 4 && countBlocks(world) == 27);
-    std::cout << "Surface fixture: 27 blocks; 78 faces; 25 missing-neighbor faces" << '\n';
+    std::cout << "Surface fixture: 27 blocks; 78 faces; 0 missing-neighbor faces" << '\n';
 }
 
 } // namespace

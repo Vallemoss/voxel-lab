@@ -16,6 +16,7 @@ struct RenderCounters {
     std::size_t blocksSubmitted = 0;
     std::size_t drawCalls = 0;
     std::size_t indicesSubmitted = 0;
+    std::size_t lineVerticesSubmitted = 0;
 };
 
 struct FrameStatistics {
@@ -32,6 +33,7 @@ struct PerformanceState {
 
 // GL_TRIANGLES submissions; call next to the actual indexed draw
 void recordIndexedDraw(RenderCounters& counters, std::size_t indexCount);
+void recordLineDraw(RenderCounters& counters, std::size_t vertexCount);
 std::size_t submittedTriangles(const RenderCounters& counters);
 
 bool recordFrameSample(PerformanceState& performance, double frameSeconds, const RenderCounters& counters);

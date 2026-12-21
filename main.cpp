@@ -12,6 +12,8 @@
 #include "src/Renderer.hpp"
 #include "src/World.hpp"
 #include "src/Performance.hpp"
+#include "src/Raycast.hpp"
+#include "src/SceneSpace.hpp"
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
 #include "src/MeshEditDemo.hpp"
 #endif
@@ -91,6 +93,8 @@ int main() {
     std::cout << "Mesh demo: F5 top block; F6 boundary block; F7 region; F8 reset fixture" << '\n';
 #endif
     bool applicationFailed = false;
+    bool selectionPrintWasDown = false;
+    std::cout << "Selection: center aim; reach " << BlockSelectionReach << "; F9 prints the current result" << '\n';
 
     // Separate camera timing from measured presentation intervals
     PerformanceState performance;
@@ -143,7 +147,15 @@ int main() {
                 << "; removed " << meshUpdates.removedMeshes << '\n';
         }
 #endif
-        const RenderCounters counters = drawFrame(renderer, camera, frameBufferWidth, frameBufferHeight);
+        // The camera uses render coordinates; the read-only query uses global block coordinates
+        const auto origin = renderToWorldPoint({camera.position.x, camera.position.y, camera.position.z});
+        const glm::vec3 forward = cameraForward(camera);
+        const RaycastResult selection = castBlockRay(world, origin, {forward.x, forward.y, forward.z}, BlockSelectionReach);
+        const bool printSelection = glfwGetKey(window, GLFW_KEY_F9) == GLFW_PRESS;
+        if (printSelection && !selectionPrintWasDown) std::cout << "Selection: " << formatRaycastResult(selection)
+            << " | framebuffer " << frameBufferWidth << 'x' << frameBufferHeight << '\n';
+        selectionPrintWasDown = printSelection;
+        const RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         glfwSwapBuffers(window);
         const double frameEnd = glfwGetTime();
 
@@ -151,7 +163,7 @@ int main() {
         if (hasFrameBaseline) {
             recordFrameSample(performance, frameEnd - previousFrameEnd, counters);
             if (performanceReportReady(performance)) {
-                const std::string title = formatPerformanceTitle(performance.window);
+                const std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection);
                 glfwSetWindowTitle(window, title.c_str());
                 resetPerformanceWindow(performance);
             }

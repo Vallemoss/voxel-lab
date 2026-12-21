@@ -27,6 +27,11 @@ void recordIndexedDraw(RenderCounters& counters, std::size_t indexCount) {
     counters.indicesSubmitted += indexCount;
 }
 
+void recordLineDraw(RenderCounters& counters, std::size_t vertexCount) {
+    ++counters.drawCalls;
+    counters.lineVerticesSubmitted += vertexCount;
+}
+
 std::size_t submittedTriangles(const RenderCounters& counters) {
     return counters.indicesSubmitted / 3;
 }
@@ -76,5 +81,8 @@ std::string formatPerformanceTitle(const FrameStatistics& statistics) {
         << statistics.lastFrame.blocksSubmitted << " | draws "
         << statistics.lastFrame.drawCalls << " | tris "
         << submittedTriangles(statistics.lastFrame);
+    if (statistics.lastFrame.lineVerticesSubmitted != 0) {
+        title << " | line verts " << statistics.lastFrame.lineVerticesSubmitted;
+    }
     return title.str();
 }

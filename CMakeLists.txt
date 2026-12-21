@@ -22,6 +22,8 @@ option(VOXEL_ENABLE_MESH_EDIT_DEMO "Enable fixed-scene development edit keys" OF
 # Shared world data: no graphics dependency
 add_library(voxel_world STATIC
     src/World.cpp
+    src/Raycast.cpp
+    src/SceneSpace.cpp
     src/WorldChanges.cpp
     src/Coordinates.cpp
     src/Chunk.cpp
@@ -106,4 +108,8 @@ if(BUILD_TESTING)
     target_compile_options(world_changes_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_link_libraries(world_changes_tests PRIVATE voxel_mesh)
     add_test(NAME world_changes_data COMMAND world_changes_tests)
+    add_executable(raycast_tests tests/raycast_tests.cpp)
+    target_compile_options(raycast_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(raycast_tests PRIVATE voxel_world)
+    add_test(NAME raycast_data COMMAND raycast_tests)
 endif()

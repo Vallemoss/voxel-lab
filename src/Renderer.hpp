@@ -8,6 +8,7 @@
 #include <glad/gl.h>
 #include "Mesh.hpp"
 #include "Performance.hpp"
+#include "Raycast.hpp"
 
 struct CameraState;
 
@@ -34,6 +35,14 @@ struct MeshUpdateStats {
 
 struct RendererState {
     GLuint shaderProgram = 0;
+    GLuint lineProgram = 0;
+    GLuint lineVao = 0;
+    GLuint lineVbo = 0;
+    GLint lineTransformLocation = -1;
+    GLint lineColorLocation = -1;
+    float outlineDepthFactor = 1.0f;
+    float outlineDepthUnits = 1.0f;
+    float crosshairHalfSizePixels = 6.0f;
     GLuint blockTextures[BlockMaterialCount] = {};
     GLint modelLocation = -1;
     GLint viewLocation = -1;
@@ -52,7 +61,7 @@ struct RendererState {
 bool initializeRenderer(RendererState& renderer, World& world);
 // Stage replacements before committing; failure preserves old meshes and pending changes
 bool synchronizeMeshes(RendererState& renderer, World& world, MeshUpdateStats& stats);
-RenderCounters drawFrame(const RendererState& renderer, const CameraState& camera, int frameBufferWidth, int frameBufferHeight);
+RenderCounters drawFrame(const RendererState& renderer, const CameraState& camera, const RaycastResult& selection, int frameBufferWidth, int frameBufferHeight);
 // Release partial or complete state while its context is still current
 void shutdownRenderer(RendererState& renderer);
 
