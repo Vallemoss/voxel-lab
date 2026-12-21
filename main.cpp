@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include <iostream>
+#include <string>
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 
@@ -10,6 +11,7 @@
 #include "src/Input.hpp"
 #include "src/Renderer.hpp"
 #include "src/World.hpp"
+#include "src/Performance.hpp"
 
 int main() {
 
@@ -58,6 +60,7 @@ int main() {
     World world;
     initializeTestWorld(world);
     std::cout << "World grid: " << WorldWidth << "x" << WorldHeight << "x" << WorldDepth << "; cells: " << WorldCellCount << "; blocks: " << countBlocks(world) << '\n';
+    std::cout << "Origin region storage: " << world.region.chunks.size() << " allocated chunks; " << RegionCellCount << " cell capacity" << '\n';
     RendererState renderer;
     if (!initializeRenderer(renderer)) {
         glfwDestroyWindow(window);
@@ -71,8 +74,14 @@ int main() {
     attachInput(window, input);
     std::cout << "Controls: click to capture; WASD move; Space up; Shift down; Escape releases; R resets" << '\n';
 
-    // Frame loop
+    // Separate camera timing from measured presentation intervals
+    PerformanceState performance;
     double previousTime = glfwGetTime();
+    double previousFrameEnd = 0.0;
+    bool hasFrameBaseline = false;
+    bool performancePaused = false;
+    glfwSetWindowTitle(window, "Voxel Lab | warming up");
+
     while (glfwWindowShouldClose(window) == GLFW_FALSE) {
         glfwPollEvents();
         if (glfwWindowShouldClose(window) == GLFW_TRUE) {
@@ -85,13 +94,39 @@ int main() {
         int frameBufferHeight = 0;
         glfwGetFramebufferSize(window, &frameBufferWidth, &frameBufferHeight);
         if (!updateInput(window, input, camera, elapsedSeconds, frameBufferWidth, frameBufferHeight)) {
+            if (!performancePaused) {
+                resetPerformanceWindow(performance);
+                glfwSetWindowTitle(window, "Voxel Lab | paused");
+                performancePaused = true;
+            }
+            hasFrameBaseline = false;
             glfwWaitEventsTimeout(0.1);
             previousTime = glfwGetTime();
             continue;
         }
-        drawFrame(renderer, camera, world, frameBufferWidth, frameBufferHeight);
+        if (performancePaused) {
+            glfwSetWindowTitle(window, "Voxel Lab | warming up");
+            performancePaused = false;
+        }
+
+        const RenderCounters counters = drawFrame(renderer, camera, world, frameBufferWidth, frameBufferHeight);
         glfwSwapBuffers(window);
+        const double frameEnd = glfwGetTime();
+
+        // Swap-return cadence includes event/input/render work and presentation waits
+        if (hasFrameBaseline) {
+            recordFrameSample(performance, frameEnd - previousFrameEnd, counters);
+            if (performanceReportReady(performance)) {
+                const std::string title = formatPerformanceTitle(performance.window);
+                glfwSetWindowTitle(window, title.c_str());
+                resetPerformanceWindow(performance);
+            }
+        }
+        previousFrameEnd = frameEnd;
+        hasFrameBaseline = true;
     }
+
+    std::cout << "Performance summary (active sampled intervals): " << formatPerformanceTitle(performance.session) << " | samples " << performance.session.sampleCount << '\n';
 
     // Shutdown: release GPU resources before destroying the context
     detachInput(window, input);

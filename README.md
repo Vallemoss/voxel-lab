@@ -10,11 +10,11 @@ A chunk stores 16 × 16 × 16 cells. A region groups 2 × 2 × 2 chunks, giving 
 
 BlockType is shared through Block.hpp. Coordinate helpers separate global block addresses, global chunk addresses, region addresses and their local positions. Integer division/remainder correction handles negative coordinates without floating-point conversion or abs. Chunk and region data remain independent of graphics and use the C++ standard library.
 
-CMake builds voxel_world from World.cpp, Coordinates.cpp, Chunk.cpp and Region.cpp. CTest runs world_data and chunk_data with assertions active in Debug and Release. I completed the checkpoint checks, including border access, signed extremes, invalid-write preservation, data-only builds and the existing visual/control regressions.
+CMake builds voxel_world from World.cpp, Coordinates.cpp, Chunk.cpp and Region.cpp. The independent voxel_diagnostics library aggregates frame intervals and formats diagnostics. CTest runs world_data, chunk_data and performance_data with assertions active in Debug and Release. I completed the diagnostics acceptance checks and repeated the existing scene, camera, pause and data-only regressions.
 
 Camera and Input retain time-based free-flight controls, mouse capture and focus handling. The camera starts/resets at (6,5,8); Space ascends and either Shift descends. There is no player collision or gravity yet. Startup diagnostics still report GLFW/OpenGL, scene dimensions and counts, textures and controls; normal closure returns 0.
 
-The renderer still submits complete cubes, including internal faces. There is no region streaming, procedural terrain or automatic lookup across multiple world regions yet. Lightweight performance instrumentation, multi-region world access and exposed-surface meshing are planned next. No performance comparison has been made.
+The renderer still submits complete cubes, including internal faces. There is no region streaming, procedural terrain or automatic lookup across multiple world regions yet. Lightweight diagnostics now report FPS, average/maximum frame duration and submitted geometry in the window title, plus an active-session summary on exit. Multi-region world access and exposed-surface meshing are next. No cross-version or Minecraft performance comparison has been made.
 
 ## LICENSE AND AUTHORSHIP
 
@@ -124,10 +124,12 @@ Features will be checked off after implementing and testing them. Unchecked item
 - [ ] Add basic material lighting.
 - [ ] Add directional sunlight and shadows.
 - [ ] Explore atmosphere and water effects with adjustable quality settings.
-- [ ] Record FPS and frame times with a lightweight diagnostic display and exportable measurements.
-- [ ] Count submitted draw calls, triangles and active world data.
+- [x] Record FPS and average/maximum frame times in a throttled window title and console summary.
+- [ ] Export frame-time samples and run summaries for repeatable comparisons.
+- [x] Count submitted blocks, draw calls and triangles per frame, and report reserved world-data capacity.
 - [ ] Measure process memory and CPU usage with explicitly labeled scopes.
-- [ ] Add a toggleable debug panel with history graphs.
+- [ ] Add a compact, toggleable in-game statistics overlay anchored in the bottom-right corner.
+- [ ] Add frame-time history graphs and percentile reports.
 - [ ] Add asynchronous GPU timing and optional hardware-monitoring integration.
 - [ ] Build repeatable frame-time and memory benchmarks.
 - [ ] Measure the cost of generating and rebuilding chunks.
@@ -211,9 +213,12 @@ voxel-lab/
     Input.cpp
     Renderer.hpp
     Renderer.cpp
+    Performance.hpp
+    Performance.cpp
   tests/
     world_tests.cpp
     chunk_tests.cpp
+    performance_tests.cpp
   assets/textures/blocks/
   external/glad/
   external/stb/
@@ -234,9 +239,11 @@ voxel-lab/
 | World | Finite logical bounds, region-backed access, scene initialization and scene counts. |
 | Camera | Pose, direction, normalized movement and rotation math; depends on GLM. |
 | Input | Keyboard/mouse controls, capture, focus and activity state; applies changes to the camera. |
-| Renderer | Shaders, textures, shared geometry, transforms, world drawing and GPU resource cleanup. |
+| Renderer | Shaders, textures, shared geometry, transforms, world drawing, per-frame submission counters and GPU resource cleanup. |
+| Performance | Frame-duration aggregation, report/session statistics and English diagnostic formatting; standard-library only. |
 | tests/world_tests.cpp | Existing finite-scene regressions and logical bounds versus storage capacity. |
 | tests/chunk_tests.cpp | Chunk/region storage, signed conversions, boundary and invalid-write checks. |
+| tests/performance_tests.cpp | Deterministic timing, counter, report reset, formatting and invalid-sample checks. |
 
 Only runtime assets are included in this public tree. I keep editable art masters locally under art/textures/blocks/, which is ignored by Git and backed up separately. They are not required to build or run the program.
 
@@ -254,14 +261,14 @@ Configure the Ninja build with the UCRT64 compilers and installed package prefix
 cmake -S . -B build/debug -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DCMAKE_PREFIX_PATH=C:/msys64/ucrt64 -DBUILD_TESTING=ON -DVOXEL_BUILD_GAME=ON
 ```
 
-Build and run both registered data tests:
+Build and run all three registered data tests:
 
 ```powershell
 cmake --build build/debug --parallel 2
 ctest --test-dir build/debug --output-on-failure --no-tests=error
 ```
 
-Expected: world_data and chunk_data pass, two tests are executed and CTest returns 0. Launch the game from the project root:
+Expected: world_data, chunk_data and performance_data pass; three tests are executed and CTest returns 0. Launch the game from the project root:
 
 ```powershell
 .\build\debug\voxel.exe
@@ -280,25 +287,25 @@ ctest --test-dir build/release --output-on-failure --no-tests=error
 .\build\release\voxel.exe
 ```
 
-Release uses the toolchain's optimized configuration. Both world_tests and chunk_tests add -UNDEBUG after the configuration flags to keep assert active, including in Release. The scene and control rules remain the same; build configuration alone is not a performance benchmark.
+Release uses the toolchain's optimized configuration. world_tests, chunk_tests and performance_tests add -UNDEBUG after the configuration flags to keep assert active, including in Release. The scene and control rules remain the same; build configuration alone is not a performance benchmark.
 
 ### Incremental builds and target options
 
 After editing source, build again and run the tests. Ninja rebuilds the affected translation units and dependent targets; an unchanged build reports no work to do. Include dependencies track header changes. Register a new .cpp in the appropriate CMake target when adding source files.
 
-World.cpp, Coordinates.cpp, Chunk.cpp and Region.cpp belong to voxel_world. Each is compiled once per configuration for reuse by the game and both test executables. GLAD is compiled as C11; stb_image is implemented in one C++ translation unit. Imported glfw/glm targets provide their usage requirements, including GLFW_DLL from the installed glfw target. The game defines GLFW_INCLUDE_NONE.
+World.cpp, Coordinates.cpp, Chunk.cpp and Region.cpp belong to voxel_world. Each is compiled once per configuration for reuse by the game, world_tests and chunk_tests. Performance.cpp is compiled in voxel_diagnostics, shared by the game and performance_tests. GLAD is compiled as C11; stb_image is implemented in one C++ translation unit. Imported glfw/glm targets provide their usage requirements, including GLFW_DLL from the installed glfw target. The game defines GLFW_INCLUDE_NONE.
 
 | Option | Default used here | Purpose |
 | --- | --- | --- |
 | CMAKE_BUILD_TYPE | Debug or Release in separate directories | Select configuration-specific compiler options. |
-| BUILD_TESTING | ON | Build world_tests/chunk_tests and register world_data/chunk_data with CTest. |
+| BUILD_TESTING | ON | Build the world, chunk and performance test executables; register world_data, chunk_data and performance_data. |
 | VOXEL_BUILD_GAME | ON | Build the OpenGL application and its dependencies. Set OFF for data-only work. |
 
 Build caches belong to their build directories. Use a new directory under build/ when selecting a different compiler or generator. The UCRT64 PATH entry supplies the GLFW DLL and compiler runtime libraries for this setup. PNG edits take effect after restarting the application.
 
-## WORLD DATA TESTS
+## DATA TESTS
 
-CTest runs two independent executables from the selected build directory. Add -V to see their output on success:
+CTest runs three independent executables from the selected build directory. Add -V to see their output on success:
 
 ```powershell
 ctest --test-dir build/debug -V --no-tests=error
@@ -309,15 +316,18 @@ With the default dimensions, the output includes:
 ```text
 World tests passed; cells: 75; blocks: 27
 Chunk data tests passed; cells per chunk: 4096; chunks per region: 8; cells per region: 32768
+Performance tests passed; aggregation, counters, reset and invalid samples
 ```
 
 world_data preserves finite-scene access, bounds, replacement/removal, counts and repeatable initialization. It also checks that a cell in unused region capacity does not enlarge the logical scene, and that initialization clears it again.
 
-chunk_data checks positive/negative boundaries, INT_MIN/INT_MAX conversion, recomposition using a wider integer type, complete chunk and region cell access, invalid writes without storage changes, replacement/removal and adjacent regions. These tests do not open a window or depend on GLFW, GLAD, GLM, stb_image or runtime assets.
+chunk_data checks positive/negative boundaries, INT_MIN/INT_MAX conversion, recomposition using a wider integer type, complete chunk and region cell access, invalid writes without storage changes, replacement/removal and adjacent regions.
 
-Build before testing after source changes. CTest treats nonzero process status as failure; --no-tests=error also rejects an empty test run. Disabling the negative-remainder correction is a controlled regression: chunk_data must fail, and both tests must pass after restoration and rebuilding.
+performance_data checks empty statistics, unequal frame durations, elapsed-time aggregation, maximum duration, last-frame counters, report readiness, report-window reset without session loss, English formatting and rejection of nonpositive/nonfinite samples. A 250 ms sample remains 250 ms rather than being capped by camera timing.
 
-For a configuration that needs only world data and tests:
+These tests do not open a window or depend on GLFW, GLAD, GLM, stb_image or runtime assets. Build before testing after source changes. CTest treats nonzero process status as failure; --no-tests=error also rejects an empty test run.
+
+For a configuration that needs only data and diagnostics:
 
 ```powershell
 cmake -S . -B build/data-only -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DVOXEL_BUILD_GAME=OFF -DBUILD_TESTING=ON
@@ -325,7 +335,7 @@ cmake --build build/data-only --parallel 2
 ctest --test-dir build/data-only --output-on-failure --no-tests=error
 ```
 
-This mode skips graphics-package discovery and game targets. It produces the world library, world_tests.exe and chunk_tests.exe, with no voxel.exe or graphics dependencies.
+This mode skips graphics-package discovery and game targets. It builds voxel_world and voxel_diagnostics plus world_tests.exe, chunk_tests.exe and performance_tests.exe, with no voxel.exe or graphics dependencies.
 
 ### Addressing and storage contracts
 
@@ -361,7 +371,8 @@ These settings are edited in source and take effect after rebuilding the corresp
 | nearPlane / farPlane | src/Renderer.hpp, RendererState | 0.1f / 100.0f world units | Increase farPlane to see farther. Keep 0 < nearPlane < farPlane; very small near values reduce depth precision. |
 | Startup/reset position | src/Camera.cpp, resetCameraPose | (6.0f, 5.0f, 8.0f) | Startup and R call this function. Keep CameraState::position in Camera.hpp aligned when editing; reset aims at the origin, so choose a nonzero position. |
 | Window dimensions | main.cpp, glfwCreateWindow arguments | 960 × 540 | Try 1280 × 720. These are initial window dimensions; framebuffer size is queried every frame. |
-| VSync request | main.cpp, glfwSwapInterval argument | 1 | 0 disables requested synchronization for a timing experiment; the driver may override it. Movement remains time-based. |
+| VSync request | main.cpp, glfwSwapInterval argument | 1 | 0 disables requested synchronization for a timing experiment; the driver may override it. Record this setting with measurements. Movement remains time-based. |
+| Diagnostic report interval | src/Performance.hpp, PerformanceReportIntervalSeconds | 0.5 seconds | Try 1.0 for a less frequent title update. Use a positive finite value. Every active frame interval is still sampled; this is not a frame-rate limiter. |
 | Background color | src/Renderer.cpp, glClearColor arguments | (0.10f, 0.20f, 0.35f, 1.0f) | Edit RGB components between 0 and 1 to change the background. Keep alpha 1 for an opaque clear color. |
 | Face texture paths | src/Renderer.cpp, texturePaths | grass_side.png, grass_top.png, dirt.png | Assign other 64 × 64 PNGs to sides, top and bottom in that order. |
 | Test-grid dimensions | src/World.hpp, WorldWidth / WorldHeight / WorldDepth | 5 / 3 / 5 cells | Each dimension is at least 3 and must fit in the origin region. A 3 / 4 / 4 grid has 48 cells and 14 blocks. Rebuild dependent units and data tests. |
@@ -387,43 +398,64 @@ The camera starts with a free cursor. Click inside the active window to begin co
 
 ## CURRENT MILESTONE CHECKS
 
-Chunk/region checkpoint checks completed, restoring temporary edits before the final builds. The scene remains 75 logical cells and 27 occupied blocks; region capacity is a separate quantity.
+Diagnostics checkpoint checks completed, with temporary delay code removed before the final builds. The logical scene remains 75 cells and 27 occupied blocks.
 
 | Test | Expected result |
 | --- | --- |
-| Extract BlockType before changing storage. | The existing finite-world test continues to pass. |
-| Build/test the new modules before migrating World. | world_data and chunk_data pass independently. |
-| Convert signed boundaries and int extremes. | Local coordinates stay nonnegative and below their group sizes; recomposition recovers the original address. |
-| Write/read every chunk and region cell. | Cells retain their expected contents across all three axes. |
-| Attempt writes outside each finite container. | Writes return false and preserve all stored cells; outside reads return Air. |
-| Place blocks on adjacent region borders. | Each region owns the correct side of the boundary and does not overwrite its neighbor. |
-| Migrate World to its origin region. | Existing 75-cell/27-block initialization, bounds, replacement and removal checks pass. |
-| Write into unused region capacity during a data test. | Logical scene count stays 27; region count temporarily reaches 28; initialization restores it. |
-| Build and test Debug and Release. | world_data and chunk_data pass with active assertions; exit 0. |
-| Build and test with VOXEL_BUILD_GAME=OFF. | Both tests pass without game/graphics dependencies. |
-| Temporarily disable negative-remainder correction. | chunk_data fails; after restoration and rebuilding both tests pass. |
-| Rebuild without edits. | Ninja has no compilation work. |
-| Run Debug/Release from the root and repeat camera/focus/resize checks. | Existing scene, textures, controls and shutdown remain correct; normal exit 0. |
+| Configure/build Debug and run CTest. | world_data, chunk_data and performance_data pass; exit 0. |
+| Aggregate synthetic intervals of 10 and 30 ms. | 50 FPS, 20 ms average and 30 ms maximum. |
+| Record a synthetic 250 ms interval. | 250 ms average and 4 FPS; no camera-style clamp. |
+| Reset the report window. | Window cleared, session totals preserved and next report waits for new data. |
+| Submit zero, negative, NaN and infinite durations. | Rejected without changing the stored statistics. |
+| Open the game and wait for the first report. | warming up changes to the FPS/time/submission title. |
+| Observe the unchanged scene over multiple reports. | 27 blocks, 79 draw calls and 324 submitted triangles per frame; counters do not accumulate across frames. |
+| Look away from the scene. | Submission counts remain unchanged because visibility culling is not implemented. |
+| Lose focus/minimize, wait and return. | paused, then a new baseline/warmup; inactive gaps are excluded from accepted intervals. |
+| Repeat camera, resize, capture and reset checks. | Previous behavior remains correct. Active system stalls can appear in frame-time statistics. |
+| Temporarily sleep for 250 ms before swap. | Measured frame duration reflects the delay; remove the test delay and rebuild afterward. |
+| Close normally. | Active-session summary printed once; exit 0. |
+| Build/test Release and data-only. | Three tests pass with active assertions; no graphics dependency for the data tests. |
+| Repeat an unchanged build. | Ninja has no compilation work. |
 
-Check `$LASTEXITCODE` immediately after each command. Frame-rate, resource-use and Minecraft comparisons remain unmeasured.
+Check `$LASTEXITCODE` immediately after each command. The earlier world/chunk boundary, material and ownership tests remain regressions.
 
 ### Implementation notes
 
-Block.hpp has no dependency on World. Chunk owns its cells; Region owns its chunks; World owns one origin region. Region positions are assigned before populating their cells. Small address results are returned by value, while queries and writes receive storage objects by reference.
+voxel_world retains the four world-data implementation units. voxel_diagnostics owns Performance.cpp and has no graphics dependency. The game links both libraries; each data-test executable links its relevant library.
 
-The logical scene bounds remain separate from the reserved storage capacity. Large arrays and full-storage copies in tests are intentionally bounded in this prototype. Expanding the world will require explicit allocation, ownership and limits rather than simply enlarging stack objects.
+drawFrame returns fresh RenderCounters by value. Blocks are counted once after rejecting Air; the internal indexed-draw helper issues glDrawElements and records the same index count. Dirt uses one group and Grass uses three: 26 × 3 + 1 = 79 draws. The 27 complete cubes submit 972 indices, or 324 triangles. These are submitted counts, including internal, occluded and offscreen geometry, rather than visibility statistics.
 
-voxel_world contains four implementation units and is shared by voxel, world_tests and chunk_tests. The data tests have separate mains and no graphics linkage. Renderer still reads const World& through getBlock, skips Air and draws complete shared cubes. Internal faces are not removed yet.
+World still owns one origin region. Its logical bounds differ from reserved capacity. Input/camera lifetime and GPU shutdown order are unchanged.
 
-## PERFORMANCE MEASUREMENT PLAN
+## PERFORMANCE DIAGNOSTICS
 
-Instrumentation is planned and is not implemented in this checkpoint. I will start with a small optional diagnostic module before changing world scale and mesh generation: FPS, frame duration in milliseconds, draw calls, submitted triangles and active world-data counts. Initial output can use the window title and a measurement file, with a limited display refresh rate.
+The window title updates after approximately 0.5 seconds of accepted intervals and shows FPS, average/maximum milliseconds per interval, and the last sampled frame's blocks/draws/triangles. A report uses its actual accumulated duration even if it exceeds the configured interval. The console prints session statistics once at shutdown.
 
-I will distinguish wall-clock frame duration, CPU-side code timing and GPU execution time. Waiting for presentation/VSync affects frame duration; it is not the same as CPU utilization. GPU timing will be added separately with asynchronous queries, avoiding forced completion of GPU work for every sample.
+FPS is sampleCount / elapsedSeconds. Mean frame duration is 1000 × elapsedSeconds / sampleCount. The maximum is retained separately; an average of instantaneous FPS values is not used.
 
-Memory measurements will name their scope: process resident/private memory, system RAM, estimated resource allocations or driver-reported GPU memory are different quantities. A later debug panel may graph these measurements. Full-device temperatures, clocks, power and utilization can remain in external monitoring tools until their integrations provide a clear testing benefit.
+The timer samples consecutive glfwSwapBuffers return points. It includes intervening events, input, rendering commands, diagnostic work and presentation waits. This measures application cadence, not exclusive CPU/GPU execution time, utilization percentage or physical display timestamps. VSync can constrain that cadence. Camera delta clamping does not affect samples.
 
-For comparisons, I will record a Release build, commit, scene, camera route, resolution, VSync/frame-cap setting and measurement interval. A stable average FPS alone cannot describe frame-time spikes. The current 27-block scene is a correctness baseline, not evidence of large-world performance.
+The first presentation after startup or resume establishes a baseline without producing an interval sample. On inactivity, the report window and previous timestamp are reset; accepted session totals remain. The title shows warming up or paused as appropriate. Counts in the title and session summary describe the last sampled frame, not total submissions across the interval.
+
+### Initial VSync-enabled observation
+
+During a run of the 27-block scene with VSync requested, I recorded this summary:
+
+```text
+Performance summary (active sampled intervals): Voxel Lab | 60.0 FPS | avg 16.69 ms | max 127.37 ms | blocks 27 | draws 79 | tris 324 | samples 3062
+```
+
+The maximum of 127.37 ms shows at least one longer interval despite the near-60 average; this result does not establish uniform frame pacing. The maximum alone does not identify its cause or frequency.
+
+The quoted line is retained as recorded. Its rounded 16.69 ms mean implies about 59.9 FPS with the current N/T formula, so I will verify the 60.0 FPS field against a fresh unchanged capture. Build configuration, actual framebuffer resolution, driver, warm-up procedure and camera route were not recorded with this sample. It is an initial diagnostic observation rather than a reproducible cross-version or cross-game benchmark.
+
+### Planned extensions
+
+Frame-time sample export, history, percentiles and repeatable benchmarks remain planned. Process/system memory, CPU usage, GPU timing and hardware sensors are not implemented. Storage capacity is not a RAM/VRAM reading.
+
+The first graphical panel is planned as a compact overlay anchored in the bottom-right corner, with a dark background, light aligned text and a small edge margin. The current display is still the window title. The independent statistics module can feed that overlay later.
+
+For future comparisons, I will record a Release build, commit, scene, camera route, resolution, VSync/frame-cap setting and measurement interval. GPU timing will require separate asynchronous queries; memory figures will identify their process/system and resident/private/resource scopes.
 
 ## TEXTURE ASSETS AND DECODER
 
@@ -439,7 +471,7 @@ The decoder header, license and pinned source record remain under external/stb/.
 
 ## NEXT DEVELOPMENT MILESTONES
 
-First, add lightweight performance measurements so later changes have a recorded baseline. Then introduce world ownership and lookup across neighboring regions/chunks while retaining a finite, testable scene.
+Use the current diagnostics while introducing world ownership and lookup across neighboring regions/chunks, retaining a finite, testable scene. Record consistent measurement settings before comparing versions.
 
 After boundary queries are established, build exposed-surface meshes for opaque full cubes and validate face counts across chunk borders before comparing rendering and timing. Partial shapes need their own coverage rules. Streaming, texture arrays, batching and further optimization will follow measured needs.
 
@@ -509,5 +541,11 @@ After boundary queries are established, build exposed-surface meshes for opaque 
 - How logical scene bounds differ from reserved capacity and occupied-cell counts.
 - How a stable access interface lets the renderer survive a storage change.
 - How to validate region borders and make a coordinate regression observable through CTest.
+- How frame interval counts and elapsed time produce aggregate FPS and mean frame duration.
+- Why maximum frame time and average FPS describe different aspects of a run.
+- Why performance samples must remain separate from camera delta clamping.
+- How to count actual indexed submissions and distinguish submitted from visible geometry.
+- How report windows, active-session totals and pause/resume baselines differ.
+- How deterministic timing tests avoid depending on machine speed.
 - How to test changes, investigate errors and record progress with Git.
 

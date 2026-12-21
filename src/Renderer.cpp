@@ -135,6 +135,12 @@ GLuint loadBlockTexture(const char* path) {
     return texture;
 }
 
+// Count the same indexed submissions sent to OpenGL
+void submitIndexedTriangles(RenderCounters& counters, GLsizei indexCount, const void* indexOffset) {
+    glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, indexOffset);
+    recordIndexedDraw(counters, static_cast<std::size_t>(indexCount));
+}
+
 } // namespace
 
 // Renderer initialization
@@ -284,9 +290,10 @@ void main() {
 }
 
 // World rendering: reuse one cube mesh for every occupied cell
-void drawFrame(const RendererState& renderer, const CameraState& camera, const World& world, int frameBufferWidth, int frameBufferHeight) {
+RenderCounters drawFrame(const RendererState& renderer, const CameraState& camera, const World& world, int frameBufferWidth, int frameBufferHeight) {
+    RenderCounters counters;
     if (frameBufferWidth <= 0 || frameBufferHeight <= 0) {
-        return;
+        return counters;
     }
 
     // Frame-wide view and projection
@@ -313,6 +320,7 @@ void drawFrame(const RendererState& renderer, const CameraState& camera, const W
                 if (type == BlockType::Air) {
                     continue;
                 }
+                ++counters.blocksSubmitted;
                 const glm::vec3 position(static_cast<float>(x) - centerX, static_cast<float>(y), static_cast<float>(z) - centerZ);
                 const glm::mat4 model = glm::translate(glm::mat4(1.0f), position);
                 glUniformMatrix4fv(renderer.modelLocation, 1, GL_FALSE, glm::value_ptr(model));
@@ -320,20 +328,21 @@ void drawFrame(const RendererState& renderer, const CameraState& camera, const W
                 // Dirt uses one material for all faces
                 if (type == BlockType::Dirt) {
                     glBindTexture(GL_TEXTURE_2D, renderer.blockTextures[2]);
-                    glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, nullptr);
+                    submitIndexedTriangles(counters, 36, nullptr);
                     continue;
                 }
 
                 // Grass material groups: sides, top, bottom; offsets are bytes
                 glBindTexture(GL_TEXTURE_2D, renderer.blockTextures[0]);
-                glDrawElements(GL_TRIANGLES, 24, GL_UNSIGNED_INT, nullptr);
+                submitIndexedTriangles(counters, 24, nullptr);
                 glBindTexture(GL_TEXTURE_2D, renderer.blockTextures[1]);
-                glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, reinterpret_cast<const void*>(24 * sizeof(unsigned int)));
+                submitIndexedTriangles(counters, 6, reinterpret_cast<const void*>(24 * sizeof(unsigned int)));
                 glBindTexture(GL_TEXTURE_2D, renderer.blockTextures[2]);
-                glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, reinterpret_cast<const void*>(30 * sizeof(unsigned int)));
+                submitIndexedTriangles(counters, 6, reinterpret_cast<const void*>(30 * sizeof(unsigned int)));
             }
         }
     }
+    return counters;
 }
 
 // GPU cleanup: the owning context must still be current

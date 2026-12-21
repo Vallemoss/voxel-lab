@@ -28,6 +28,11 @@ add_library(voxel_world STATIC
 target_include_directories(voxel_world PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_world PRIVATE -Wall -Wextra -Wpedantic)
 
+# Diagnostics data and formatting: independent of graphics
+add_library(voxel_diagnostics STATIC src/Performance.cpp)
+target_include_directories(voxel_diagnostics PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_options(voxel_diagnostics PRIVATE -Wall -Wextra -Wpedantic)
+
 if(VOXEL_BUILD_GAME)
     # Installed dependencies: use the UCRT64 packages
     find_package(glfw3 3.3 CONFIG REQUIRED)
@@ -50,7 +55,7 @@ if(VOXEL_BUILD_GAME)
     )
     target_compile_definitions(voxel PRIVATE GLFW_INCLUDE_NONE)
     target_compile_options(voxel PRIVATE -Wall -Wextra -Wpedantic)
-    target_link_libraries(voxel PRIVATE voxel_world voxel_glad voxel_stb glfw glm::glm)
+    target_link_libraries(voxel PRIVATE voxel_world voxel_diagnostics voxel_glad voxel_stb glfw glm::glm)
 endif()
 
 # Data tests: keep assert active even when Release defines NDEBUG
@@ -64,4 +69,9 @@ if(BUILD_TESTING)
     target_compile_options(chunk_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_link_libraries(chunk_tests PRIVATE voxel_world)
     add_test(NAME chunk_data COMMAND chunk_tests)
+
+    add_executable(performance_tests tests/performance_tests.cpp)
+    target_compile_options(performance_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(performance_tests PRIVATE voxel_diagnostics)
+    add_test(NAME performance_data COMMAND performance_tests)
 endif()

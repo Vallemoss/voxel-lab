@@ -6,6 +6,7 @@
 #define VOXEL_LAB_RENDERER_HPP
 
 #include <glad/gl.h>
+#include "Performance.hpp"
 
 struct CameraState;
 struct World;
@@ -33,7 +34,7 @@ struct RendererState {
 
 // Requires a current context, loaded GLAD and a fresh state
 bool initializeRenderer(RendererState& renderer);
-void drawFrame(const RendererState& renderer, const CameraState& camera, const World& world, int frameBufferWidth, int frameBufferHeight);
+RenderCounters drawFrame(const RendererState& renderer, const CameraState& camera, const World& world, int frameBufferWidth, int frameBufferHeight);
 // Release partial or complete state before destroying its context
 void shutdownRenderer(RendererState& renderer);
 
