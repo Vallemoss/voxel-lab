@@ -34,6 +34,12 @@ target_include_directories(voxel_surface PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src
 target_compile_options(voxel_surface PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_surface PUBLIC voxel_world)
 
+# CPU textured geometry consumes surface descriptors
+add_library(voxel_mesh STATIC src/Mesh.cpp)
+target_include_directories(voxel_mesh PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_options(voxel_mesh PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(voxel_mesh PUBLIC voxel_surface)
+
 # Diagnostics data and formatting: independent of graphics
 add_library(voxel_diagnostics STATIC src/Performance.cpp)
 target_include_directories(voxel_diagnostics PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -61,7 +67,7 @@ if(VOXEL_BUILD_GAME)
     )
     target_compile_definitions(voxel PRIVATE GLFW_INCLUDE_NONE)
     target_compile_options(voxel PRIVATE -Wall -Wextra -Wpedantic)
-    target_link_libraries(voxel PRIVATE voxel_world voxel_diagnostics voxel_glad voxel_stb glfw glm::glm)
+    target_link_libraries(voxel PRIVATE voxel_world voxel_mesh voxel_diagnostics voxel_glad voxel_stb glfw glm::glm)
 endif()
 
 # Data tests: keep assert active even when Release defines NDEBUG
@@ -85,4 +91,9 @@ if(BUILD_TESTING)
     target_compile_options(surface_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_link_libraries(surface_tests PRIVATE voxel_surface)
     add_test(NAME surface_data COMMAND surface_tests)
+
+    add_executable(mesh_tests tests/mesh_tests.cpp)
+    target_compile_options(mesh_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(mesh_tests PRIVATE voxel_mesh)
+    add_test(NAME mesh_data COMMAND mesh_tests)
 endif()

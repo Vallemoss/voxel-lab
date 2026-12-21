@@ -71,7 +71,7 @@ int main() {
     std::cout << "World storage: " << regionCount << " regions; " << regionCount * RegionChunkCount
         << " allocated chunks; " << regionCount * RegionCellCount << " cell capacity" << '\n';
     RendererState renderer;
-    if (!initializeRenderer(renderer)) {
+    if (!initializeRenderer(renderer, world)) {
         glfwDestroyWindow(window);
         glfwTerminate();
         return 1;
@@ -118,7 +118,7 @@ int main() {
             performancePaused = false;
         }
 
-        const RenderCounters counters = drawFrame(renderer, camera, world, frameBufferWidth, frameBufferHeight);
+        const RenderCounters counters = drawFrame(renderer, camera, frameBufferWidth, frameBufferHeight);
         glfwSwapBuffers(window);
         const double frameEnd = glfwGetTime();
 
