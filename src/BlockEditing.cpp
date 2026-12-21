@@ -1,0 +1,151 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#include "BlockEditing.hpp"
+#include "World.hpp"
+#include <limits>
+#include <new>
+#include <sstream>
+
+namespace {
+
+bool unitFace(const GridPosition& normal) {
+    return ((normal.x == -1 || normal.x == 1) && normal.y == 0 && normal.z == 0)
+        || ((normal.y == -1 || normal.y == 1) && normal.x == 0 && normal.z == 0)
+        || ((normal.z == -1 || normal.z == 1) && normal.x == 0 && normal.y == 0);
+}
+
+bool editableMaterial(BlockType type) {
+    return type == BlockType::Grass || type == BlockType::Dirt;
+}
+
+bool containsCamera(const GridPosition& block, const RayVector& camera) {
+    const int center[3] = {block.x, block.y, block.z};
+    for (int axis = 0; axis < 3; ++axis) {
+        if (camera[axis] < static_cast<double>(center[axis]) - 0.5
+            || camera[axis] > static_cast<double>(center[axis]) + 0.5) return false;
+    }
+    return true; // Include the boundary, not only the open interior
+}
+
+EditStatus selectionStatus(RaycastStatus status) {
+    switch (status) {
+        case RaycastStatus::Hit: return EditStatus::Applied;
+        case RaycastStatus::NoHit: return EditStatus::NoTarget;
+        case RaycastStatus::RegionMissing: return EditStatus::RegionMissing;
+        case RaycastStatus::CoordinateOutOfRange: return EditStatus::CoordinateOutOfRange;
+        case RaycastStatus::TraversalLimit: return EditStatus::TraversalLimit;
+        default: return EditStatus::InvalidRay;
+    }
+}
+
+const char* statusName(EditStatus status) {
+    switch (status) {
+        case EditStatus::NoAction: return "no action";
+        case EditStatus::Applied: return "applied";
+        case EditStatus::NoTarget: return "no target in reach";
+        case EditStatus::RegionMissing: return "region data is missing";
+        case EditStatus::InvalidRay: return "invalid ray or query parameters";
+        case EditStatus::TraversalLimit: return "ray cell budget exhausted";
+        case EditStatus::CoordinateOutOfRange: return "coordinate out of range";
+        case EditStatus::InitialCellSolid: return "ray starts in a solid cell";
+        case EditStatus::InvalidFace: return "no usable entry face";
+        case EditStatus::Occupied: return "placement cell is occupied";
+        case EditStatus::CameraOverlap: return "placement would contain or touch the camera";
+        case EditStatus::InvalidMaterial: return "material is not placeable";
+        case EditStatus::InvalidAction: return "unknown action";
+        case EditStatus::AllocationFailed: return "CPU allocation failed before the write";
+        default: return "World rejected the write";
+    }
+}
+
+const char* materialName(BlockType type) {
+    if (type == BlockType::Grass) return "Grass";
+    if (type == BlockType::Dirt) return "Dirt";
+    return "Air";
+}
+
+} // namespace
+
+bool adjacentBlockPosition(const GridPosition& block, const GridPosition& normal, GridPosition& result) {
+    if (!unitFace(normal)) return false;
+    const long long x = static_cast<long long>(block.x) + normal.x;
+    const long long y = static_cast<long long>(block.y) + normal.y;
+    const long long z = static_cast<long long>(block.z) + normal.z;
+    const long long low = std::numeric_limits<int>::min(), high = std::numeric_limits<int>::max();
+    if (x < low || x > high || y < low || y > high || z < low || z > high) return false;
+    result = {static_cast<int>(x), static_cast<int>(y), static_cast<int>(z)};
+    return true;
+}
+
+EditResult applyBlockEdit(World& world, EditAction action, const RayVector& origin, const RayVector& direction,
+                         BlockType material, double reach, std::size_t maxCells) {
+    EditResult result;
+    result.action = action;
+    if (action == EditAction::None) return result;
+    if (action != EditAction::Break && action != EditAction::Place) {
+        result.status = EditStatus::InvalidAction;
+        return result;
+    }
+    if (action == EditAction::Place && !editableMaterial(material)) {
+        result.status = EditStatus::InvalidMaterial;
+        return result;
+    }
+    result.selection = castBlockRay(world, origin, direction, reach, maxCells);
+    result.status = selectionStatus(result.selection.status);
+    if (result.status != EditStatus::Applied) return result;
+    if (result.selection.startedInBlock) {
+        result.status = EditStatus::InitialCellSolid;
+        return result;
+    }
+    if (!unitFace(result.selection.normal)) {
+        result.status = EditStatus::InvalidFace;
+        return result;
+    }
+
+    result.position = result.selection.block;
+    result.before = result.selection.type;
+    result.after = BlockType::Air;
+    if (action == EditAction::Place) {
+        if (!adjacentBlockPosition(result.selection.block, result.selection.normal, result.position)) {
+            result.status = EditStatus::CoordinateOutOfRange;
+            return result;
+        }
+        const BlockQuery cell = queryBlock(world, result.position.x, result.position.y, result.position.z);
+        if (cell.status == BlockQueryStatus::RegionMissing) {
+            result.status = EditStatus::RegionMissing;
+            return result;
+        }
+        if (cell.type != BlockType::Air) {
+            result.status = EditStatus::Occupied;
+            return result;
+        }
+        if (containsCamera(result.position, origin)) {
+            result.status = EditStatus::CameraOverlap;
+            return result;
+        }
+        result.before = cell.type;
+        result.after = material;
+    }
+    try {
+        if (!setBlock(world, result.position.x, result.position.y, result.position.z, result.after)) {
+            result.status = EditStatus::WriteRejected;
+        }
+    } catch (const std::bad_alloc&) {
+        // World marks before writing; a failed allocation can leave conservative pending keys
+        result.status = EditStatus::AllocationFailed;
+    }
+    return result;
+}
+
+std::string formatEditResult(const EditResult& result) {
+    const char* action = result.action == EditAction::Break ? "break" : (result.action == EditAction::Place ? "place" : "none");
+    std::ostringstream text;
+    text << "Edit " << action << ": " << statusName(result.status);
+    if (result.status == EditStatus::Applied) {
+        text << " at " << result.position.x << ',' << result.position.y << ',' << result.position.z
+            << " (" << materialName(result.before) << " -> " << materialName(result.after) << ')';
+    }
+    return text.str();
+}

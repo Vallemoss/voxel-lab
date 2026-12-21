@@ -5,6 +5,8 @@
 #ifndef VOXEL_LAB_INPUT_HPP
 #define VOXEL_LAB_INPUT_HPP
 
+#include "BlockEditing.hpp"
+
 struct GLFWwindow;
 struct CameraState;
 
@@ -14,6 +16,9 @@ struct InputState {
     bool mouseCaptured = false;
     bool firstMouseSample = true;
     bool leftMouseWasDown = false;
+    bool rightMouseWasDown = false;
+    EditAction editAction = EditAction::None; // Reset and produced by each updateInput call
+    BlockType placementType = BlockType::Grass;
     bool resetKeyWasDown = false;
     bool focusLost = false;
     bool wasActive = false;

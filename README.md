@@ -12,9 +12,9 @@ Each chunk contains 16 × 16 × 16 cells, and each region groups 2 × 2 × 2 chu
 
 queryBlock distinguishes Available content from RegionMissing. Known Air is therefore separate from absent region data. getBlock remains a convenience for callers intentionally treating missing regions as empty. setBlock requires the destination region to exist. countBlocks counts occupied cells across all present regions, including those outside the display fixture.
 
-I can now select full opaque blocks with a read-only ray from the camera, up to six world units away. A centered crosshair and depth-tested outline show the result; F9 prints target details and the actual framebuffer size. I completed the seven data tests in Debug, Release, data-only and the optional development demo, including the visual corrections and inside-block outline rule. The default world still submits 27 represented blocks and 156 triangles in 12 indexed draws. Total draws are 13 with only the crosshair, or 14 when an exterior selection outline is drawn. Input remains time-based free flight with no collision or gravity.
+You can now break and place full opaque blocks using a fresh camera ray, up to six world units away. Left click breaks, right click places, and 1/2 select Grass/Dirt. The first capture click does not edit; holding a button does not repeat the action. A centered crosshair and depth-tested outline track the current target, and F9 prints selection details and the actual framebuffer size. I completed the eight data tests and the checkpoint acceptance checks in Debug, Release, data-only and the optional development demo. The unchanged default world still submits 27 represented blocks and 156 triangles in 12 indexed draws; the crosshair and exterior outline add one or two draws. Edited scenes have different submission counts. Input remains time-based free flight with no collision or gravity.
 
-Initialization builds four nonempty GPU chunk meshes from 78 exposed unit faces, now with zero provisional faces in the default fixture because the space below is known Air. Later mutations through the World interface mark the owner and affected face neighbors, including across chunk/region borders. synchronizeMeshes stages replacement buffers, retires affected old records and acknowledges pending changes only after success. Unaffected meshes are reused; an empty change set performs no extraction or uploads. drawFrame itself remains a cached drawing path. The ray and visuals use shared inverse scene translations, so global targets stay aligned with the centered rendering. Gameplay breaking/placing, procedural generation, streaming, persistence and visibility culling remain planned. No controlled cross-version or Minecraft performance comparison has been made.
+Initialization builds four nonempty GPU chunk meshes from 78 exposed unit faces, now with zero provisional faces in the default fixture because the space below is known Air. Later mutations through the World interface mark the owner and affected face neighbors, including across chunk/region borders. synchronizeMeshes stages replacement buffers, retires affected old records and acknowledges pending changes only after success. Unaffected meshes are reused; an empty change set performs no extraction or uploads. drawFrame itself remains a cached drawing path. The ray and visuals use shared inverse scene translations, so global targets stay aligned with the centered rendering. Edits now pass through BlockEditing and the notified World mutation interface, followed by mesh synchronization and a fresh visual selection. Procedural generation, streaming, persistence and visibility culling remain planned. No controlled cross-version or Minecraft performance comparison has been made.
 
 ## LICENSE AND AUTHORSHIP
 
@@ -103,7 +103,7 @@ Features will be checked off after implementing and testing them. Unchecked item
 - [x] Build textured GPU chunk meshes from the verified surface descriptors.
 - [x] Select full opaque blocks with a bounded camera ray and explicit missing-data rules.
 - [x] Display a centered crosshair and depth-tested block outline, including shared-edge and underside checks.
-- [ ] Break and place selected blocks through tracked World mutations.
+- [x] Break and place selected blocks through tracked World mutations.
 - [x] Update affected chunk meshes after edits, including chunk and region borders.
 - [x] Validate fixed block edits, region removal/recreation and resets through an optional development demo.
 - [ ] Add partial block shapes and volumetric objects.
@@ -212,6 +212,8 @@ voxel-lab/
     SceneSpace.cpp
     Raycast.hpp
     Raycast.cpp
+    BlockEditing.hpp
+    BlockEditing.cpp
     Chunk.hpp
     Chunk.cpp
     Region.hpp
@@ -242,6 +244,7 @@ voxel-lab/
     mesh_tests.cpp
     world_changes_tests.cpp
     raycast_tests.cpp
+    editing_tests.cpp
   assets/textures/blocks/
   external/glad/
   external/stb/
@@ -259,12 +262,13 @@ voxel-lab/
 | Coordinates | Integer grid positions and signed block/chunk/region address conversion. |
 | SceneSpace | Inverse position translations between global World data and the fixture rendering frame; standard-library only. |
 | Raycast | Bounded read-only centered-cell traversal, hit/availability/limit results, entry normals and English diagnostic formatting. |
+| BlockEditing | Fresh ray queries, checked placement neighbors, mutation validation and typed edit results; standard-library/world data only. |
 | Chunk | Fixed cell storage with checked local block access and occupied-cell counts. |
 | Region | Positioned chunk grouping; resolves global block coordinates within that region. |
 | World | Owned region collection, explicit allocation/removal, global queries, mutation notifications, tracked clear/reset and world-wide occupied-cell counts. |
 | WorldChanges | Deduplicated changed-chunk keys; block-face and region-face invalidation rules, independent of graphics. |
 | Camera | Pose, direction, normalized movement and rotation math; depends on GLM. |
-| Input | Keyboard/mouse controls, capture, focus and activity state; applies changes to the camera. |
+| Input | Camera controls, capture/focus/activity state, single-press edit intent and persistent Grass/Dirt selection; it does not write World data. |
 | Renderer | Textured chunk draws, staged mesh synchronization, a static line pass for crosshair/outline, depth-state control and complete GPU resource cleanup. |
 | MeshEditDemo | Optional development-only F5-F8 key transitions for fixed-scene block/region edits; excluded from normal builds. |
 | Performance | Frame-duration aggregation, report/session statistics and counters for indexed triangles plus line draws/vertices; standard-library only. |
@@ -277,6 +281,7 @@ voxel-lab/
 | tests/mesh_tests.cpp | Local geometry, UVs, outward winding, index bounds/ranges, material routing, negative-coordinate seams and represented-block counts. |
 | tests/world_changes_tests.cpp | Mutation footprints, no-op/failure rules, availability transitions, signed region seams and incremental-cache equivalence to a complete rebuild. |
 | tests/raycast_tests.cpp | Centered cells, reach, normals, exact ties, signed borders, unknown data, numerical/traversal limits, underside selection and an independent ray/box oracle. |
+| tests/editing_tests.cpp | Break/place results, current-world targets, rejected edits without mutation, candidate availability/occupancy, camera-point overlap, reach and signed chunk/region borders. |
 
 Only runtime assets are included in this public tree. I keep editable art masters locally under art/textures/blocks/, which is ignored by Git and backed up separately. They are not required to build or run the program.
 
@@ -294,14 +299,14 @@ Configure the Ninja build with the UCRT64 compilers and installed package prefix
 cmake -S . -B build/debug -G Ninja "-DCMAKE_BUILD_TYPE=Debug" "-DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe" "-DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe" "-DCMAKE_MAKE_PROGRAM=C:/msys64/ucrt64/bin/ninja.exe" "-DCMAKE_PREFIX_PATH=C:/msys64/ucrt64" -DBUILD_TESTING=ON -DVOXEL_BUILD_GAME=ON -DVOXEL_ENABLE_MESH_EDIT_DEMO=OFF
 ```
 
-Build and run all seven registered data tests:
+Build and run all eight registered data tests:
 
 ```powershell
 cmake --build build/debug --parallel 2
 ctest --test-dir build/debug --output-on-failure --no-tests=error
 ```
 
-Expected: world_data, chunk_data, performance_data, surface_data, mesh_data, world_changes_data and raycast_data pass; seven tests are executed and CTest returns 0. Launch the game from the project root:
+Expected: world_data, chunk_data, performance_data, surface_data, mesh_data, world_changes_data, raycast_data and editing_data pass; eight tests are executed and CTest returns 0. Launch the game from the project root:
 
 ```powershell
 .\build\debug\voxel.exe
@@ -320,7 +325,7 @@ ctest --test-dir build/release --output-on-failure --no-tests=error
 .\build\release\voxel.exe
 ```
 
-Release uses the toolchain's optimized configuration. world_tests, chunk_tests, performance_tests, surface_tests, mesh_tests, world_changes_tests and raycast_tests add -UNDEBUG after the configuration flags to keep assert active, including in Release. The scene and control rules remain the same; build configuration alone is not a performance benchmark.
+Release uses the toolchain's optimized configuration. world_tests, chunk_tests, performance_tests, surface_tests, mesh_tests, world_changes_tests, raycast_tests and editing_tests add -UNDEBUG after the configuration flags to keep assert active, including in Release. The scene and control rules remain the same; build configuration alone is not a performance benchmark.
 
 ### Optional mesh-edit development demo
 
@@ -333,7 +338,7 @@ ctest --test-dir build/mesh-demo --output-on-failure --no-tests=error
 .\build\mesh-demo\voxel.exe
 ```
 
-The configuration enables MeshEditDemo.cpp and its compile definition only for the game target. All seven data tests remain available. Keep the default scene dimensions for the fixed demo positions.
+The configuration enables MeshEditDemo.cpp and its compile definition only for the game target. All eight data tests remain available. Keep the default scene dimensions for the fixed demo positions.
 
 | Key | Development action |
 | --- | --- |
@@ -342,18 +347,18 @@ The configuration enables MeshEditDemo.cpp and its compile definition only for t
 | F7 | Remove region (-1,0,-1), or recreate it with its four default fixture blocks. This does not restore a saved edit history. |
 | F8 | Reinitialize the entire default fixture through the tracked World interface. |
 
-One press triggers one action; holding a key does not repeat the edit every frame. The ordinary camera controls remain available. Mesh updates diagnostics are printed only for pending batches; the frame title still updates at its existing cadence.
+One press triggers one action; holding a key does not repeat the edit every frame. The ordinary camera and ray-based edit controls remain available; the demo action is applied before the mouse edit if both occur in one frame. Mesh updates diagnostics are printed only for pending batches; the frame title still updates at its existing cadence.
 
 ### Incremental builds and target options
 
 After editing source, build again and run the tests. Ninja rebuilds the affected translation units and dependent targets; an unchanged build reports no work to do. Include dependencies track header changes. Register a new .cpp in the appropriate CMake target when adding source files.
 
-World.cpp, WorldChanges.cpp, Coordinates.cpp, SceneSpace.cpp, Raycast.cpp, Chunk.cpp and Region.cpp belong to voxel_world. Each is compiled once per configuration for reuse by the game, world_tests and chunk_tests. Performance.cpp is compiled in voxel_diagnostics, shared by the game and performance_tests. Surface.cpp is compiled in voxel_surface, which publicly depends on voxel_world. Mesh.cpp is compiled in voxel_mesh, which publicly depends on voxel_surface and is consumed by the game and mesh_tests. surface_tests continues to test the extractor directly. The game links voxel_mesh and receives its surface/world dependency chain. GLAD is compiled as C11; stb_image is implemented in one C++ translation unit. Imported glfw/glm targets provide their usage requirements, including GLFW_DLL from the installed glfw target. The game defines GLFW_INCLUDE_NONE.
+World.cpp, WorldChanges.cpp, Coordinates.cpp, SceneSpace.cpp, Raycast.cpp, BlockEditing.cpp, Chunk.cpp and Region.cpp belong to voxel_world. Each is compiled once per configuration for reuse by the game, world_tests and chunk_tests. Performance.cpp is compiled in voxel_diagnostics, shared by the game and performance_tests. Surface.cpp is compiled in voxel_surface, which publicly depends on voxel_world. Mesh.cpp is compiled in voxel_mesh, which publicly depends on voxel_surface and is consumed by the game and mesh_tests. surface_tests continues to test the extractor directly. The game links voxel_mesh and receives its surface/world dependency chain. GLAD is compiled as C11; stb_image is implemented in one C++ translation unit. Imported glfw/glm targets provide their usage requirements, including GLFW_DLL from the installed glfw target. The game defines GLFW_INCLUDE_NONE.
 
 | Option | Default used here | Purpose |
 | --- | --- | --- |
 | CMAKE_BUILD_TYPE | Debug or Release in separate directories | Select configuration-specific compiler options. |
-| BUILD_TESTING | ON | Build the world, chunk, performance, surface, mesh, world-change and raycast test executables and register their seven CTest cases. |
+| BUILD_TESTING | ON | Build the world, chunk, performance, surface, mesh, world-change, raycast and editing test executables and register their eight CTest cases. |
 | VOXEL_BUILD_GAME | ON | Build the OpenGL application and its dependencies. Set OFF for data-only work. |
 | VOXEL_ENABLE_MESH_EDIT_DEMO | OFF | Add MeshEditDemo.cpp and its compile definition to the game. Use ON only in the separate development-demo build. |
 
@@ -361,7 +366,7 @@ Build caches belong to their build directories. Use a new directory under build/
 
 ## DATA TESTS
 
-CTest runs seven independent executables from the selected build directory. Add -V to see their output on success:
+CTest runs eight independent executables from the selected build directory. Add -V to see their output on success:
 
 ```powershell
 ctest --test-dir build/debug -V --no-tests=error
@@ -379,6 +384,7 @@ Mesh fixture: 312 vertices; 468 indices; 12 batches; 27 represented blocks
 Mesh tests passed; local geometry, UVs, outward winding, indices and materials
 World change tests passed; deduplication, face neighbors, region transitions, resets and incremental equivalence
 Raycast tests passed; centered cells, reach, normals, ties, signed borders, availability, limits and independent box oracle
+Editing data tests passed
 ```
 
 world_data checks empty collections, known Air versus RegionMissing, read/write operations without implicit allocation, duplicate region requests without data loss, border routing on every axis, distinct region keys, neighbor availability, the region limit, removal/recreation, int extremes and repeatable fixture initialization. Writes to present cells outside the displayed fixture now participate in the world-wide occupied-cell count.
@@ -395,6 +401,8 @@ world_changes_data checks unique owner/face-neighbor footprints, no diagonal hal
 
 raycast_data checks all axis directions and entry normals, inclusive reach, direction normalization, zero components, initial solid cells, exact boundary ownership/ties, signed chunk/region routing, unknown data, invalid numbers, int-domain edges and traversal budgets. It compares 500 reproducible rays with independent slab intersections against test boxes, verifies SceneSpace inverses and tests the fixture underside with known Air while retaining explicit missing-region cases.
 
+editing_data checks successful removal and Grass/Dirt placement, fresh targets after an independent edit, no-action/invalid-query cases, inclusive reach, initial-solid rejection and closed-box camera-point overlap. It verifies that normal refusals preserve occupied cells, region counts and existing pending work. Exact diagonal ties test occupied and missing placement neighbors; checked integer additions cover all six normals and overflow. Place/break sequences cover positive and negative chunk/region borders on all axes.
+
 These tests do not open a window or depend on GLFW, GLAD, GLM, stb_image or runtime assets. Build before testing after source changes. CTest treats nonzero process status as failure; --no-tests=error also rejects an empty test run.
 
 For a configuration that needs only world data, diagnostics, CPU surfaces and CPU meshes:
@@ -405,7 +413,7 @@ cmake --build build/data-only --parallel 2
 ctest --test-dir build/data-only --output-on-failure --no-tests=error
 ```
 
-This mode skips graphics-package discovery and game targets. It builds voxel_world, voxel_diagnostics, voxel_surface and voxel_mesh plus all seven test executables, with no voxel.exe or graphics dependencies.
+This mode skips graphics-package discovery and game targets. It builds voxel_world, voxel_diagnostics, voxel_surface and voxel_mesh plus all eight test executables, with no voxel.exe or graphics dependencies.
 
 ### Addressing and storage contracts
 
@@ -452,7 +460,8 @@ These settings are edited in source and take effect after rebuilding the corresp
 | VSync request | main.cpp, glfwSwapInterval argument | 1 | 0 disables requested synchronization for a timing experiment; the driver may override it. Record this setting with measurements. Movement remains time-based. |
 | Diagnostic report interval | src/Performance.hpp, PerformanceReportIntervalSeconds | 0.5 seconds | Try 1.0 for a less frequent title update. Use a positive finite value. Every active frame interval is still sampled; this is not a frame-rate limiter. |
 | Background color | src/Renderer.cpp, glClearColor arguments | (0.10f, 0.20f, 0.35f, 1.0f) | Edit RGB components between 0 and 1 to change the background. Keep alpha 1 for an opaque clear color. |
-| BlockSelectionReach | src/Raycast.hpp | 6.0 world units | Change selection reach; keep it finite and nonnegative. Distance is measured to the entry surface, not the block center. |
+| BlockSelectionReach | src/Raycast.hpp | 6.0 world units | Change selection and edit reach; keep it finite and nonnegative. Distance is measured to the entry surface, not the block center. |
+| placementType | src/Input.hpp, InputState | BlockType::Grass | Choose the initial placement material; runtime keys 1/2 select Grass/Dirt. It does not create inventory or add new material support. |
 | crosshairHalfSizePixels | src/Renderer.hpp, RendererState | 6.0f framebuffer pixels | Change each half-segment of the centered crosshair. |
 | outlineDepthFactor / outlineDepthUnits | src/Renderer.hpp, RendererState | 1.0f / 1.0f | Polygon-offset parameters used on filled depth before unit-cube lines. Retest shared edges and real occlusion after changes. |
 | Face texture paths | src/Renderer.cpp, texturePaths | grass_side.png, grass_top.png, dirt.png | Assign other 64 × 64 PNGs to sides, top and bottom in that order. |
@@ -464,48 +473,52 @@ These settings are edited in source and take effect after rebuilding the corresp
 
 VOXEL_ENABLE_MESH_EDIT_DEMO is a CMake build option, OFF for normal builds and ON for build/mesh-demo. It controls development test keys, not a runtime gameplay setting. Restore temporary experiments before committing. Input flags, GPU handles, pending change keys and mesh-layout constants are implementation state rather than appearance or control settings.
 
-## CAMERA CONTROLS
+## CAMERA AND BLOCK CONTROLS
 
-The camera starts with a free cursor. Click inside the active window to begin controlling it. After switching back from another application, click again to capture the mouse.
+The camera starts with a free cursor. A left click captures it without editing. A click used only to reactivate the window may be absorbed; release and click again when necessary. After returning from another application, recapture the cursor before editing.
 
 | Input | Action |
 | --- | --- |
-| Left click | Capture the mouse. |
+| Left click with free cursor | Capture the mouse without breaking a block. |
+| Left click with capture already active | Request one break using the current camera ray. |
+| Right click with capture active | Request one placement beside the hit face. |
+| 1 / 2 | Select Grass / Dirt for placement; Grass is the initial choice. |
 | Captured mouse movement | Change yaw and pitch. |
 | W / S | Move forward / backward along the viewing direction, including its vertical component. |
 | A / D | Move left / right relative to the camera. |
 | Space / Shift | Move up / down along the world's Y axis. Either Shift key works; holding both counts as one downward input. |
-| Escape | Release the cursor and stop movement control. |
-| R | Restore the initial position and orientation, including while the cursor is free. |
+| Escape | Release the cursor and stop movement/edit control. |
+| R | Restore the initial camera pose, including with a free cursor; it does not reset edited blocks. |
 | F9 | Print the current selection, entry face, distance, visited-cell count and actual framebuffer dimensions. |
 | Window close button | Exit normally. |
 
+Each detected press requests at most one edit; holding a button does not repeat. Both buttons down in the same sample suppress editing, and releasing one does not create a new press of the other. A new R reset press suppresses editing in that frame. Focus loss, minimization and a zero-area framebuffer clear the intent; activation/resume absorbs both current button states. Input polling may miss a complete press/release between samples. The material label in the title follows the existing diagnostic refresh interval.
+
 ## CURRENT MILESTONE CHECKS
 
-I completed camera-ray selection checks, including shared-edge outlines, known-Air underside access and suppressing the outline when the initial ray cell is solid.
+I completed checkpoint 3.21, including automated and interactive break/place checks and the existing selection, mesh, camera and lifecycle regressions.
 
 | Test | Expected result |
 | --- | --- |
-| Build/test Debug, Release, data-only and mesh-demo. | All seven data cases pass with active assertions. |
-| Normalize finite directions and traverse centered cells. | Scaling a direction does not change physical reach; negative coordinates use floor-style ownership. |
-| Test axis-aligned rays, exact ties and range endpoints. | Correct first block/normal, explicit edge/corner policy and inclusive reach. |
-| Encounter missing data or exhaust a query budget. | RegionMissing/TraversalLimit remain distinct from NoHit; no region insertion. |
-| Run from the default/reset camera. | Same world with centered crosshair; target none because the scene is beyond reach; 27 blocks/13 draws/156 triangles, line verts 4. |
-| Approach and point at a block from outside. | Correct block and face highlighted within reach; 27/14/156, line verts 28. |
-| Point at the Dirt and adjacent Grass shared edges. | Complete visible borders, without enlarged edges buried in neighboring blocks. |
-| Select from below inside known Air. | Hit the base at global Y=8; underside entry normal (0,-1,0). |
-| Move into a solid cell. | Hit at distance zero with normal (0,0,0), but no outline; crosshair only, 13 draws/line verts 4. |
-| Leave that cell and select from outside again. | Outline returns; 14 draws/line verts 28 when a block is hit. |
-| View through foreground geometry. | The first traversed solid is selected; real occluders still hide outline edges. |
-| Press F9 before/after maximizing. | Current selection and actual framebuffer dimensions, without inferring resolution from window state. |
-| Use F5-F8 in the optional demo. | Edits/reset affect the visible fixture and current selection; no stale target or ghost geometry. |
-| Repeat F6 from a reset scene. | Boundary edit still updates neighbors; queued/rebuilt/uploaded/removed = 3/3/3/3 with the base inside its Y chunk. |
-| Remove/recreate a region. | Meshes and provisional metadata update; missing ray data remains unknown until present again. |
-| Move only the camera. | No World mutation, dirty notification or mesh upload from selection. |
-| Resize, minimize, switch focus, capture/release and reset. | Existing camera, pause and valid-projection behavior preserved; centered pixel-sized crosshair. |
-| Close normally; rebuild Release unchanged. | Exit 0 and valid cleanup; subsequent Ninja build has no work. |
+| Build/test Debug, Release, data-only and mesh-demo. | All eight data cases pass with assertions active. |
+| Open an unchanged scene. | 27 represented blocks and 156 triangles; 13 draws/four line vertices with only the crosshair, or 14/28 with an exterior outline. |
+| Capture from a free cursor. | Cursor captured without editing; activation input can be absorbed. |
+| Break once and hold the button. | Exactly one detected-press edit; no repeated removal while held. |
+| Remove only the initial Grass pillar top. | 26 represented blocks and 148 triangles; selection refreshes after synchronization. |
+| Reposition safely above the Dirt, select Grass and replace the top. | Initial position and material restored: 27 blocks and 156 triangles. |
+| Choose 1/2 and place on free faces. | Grass/Dirt material selection and correct face textures; one placement per new press. |
+| Place then remove a block between camera and target. | New/remaining target selected in the same frame; no stale outline or ghost mesh. |
+| Place into a cell containing or touching the camera point. | CameraOverlap; no block or pending-work change. |
+| Start the ray in a solid block. | No edit and no outline; the read-only CPU Hit semantics remain intact. |
+| Query no target, missing data, occupied candidates or invalid coordinates. | Explicit rejection without implicit region creation or ordinary data/queue mutation; difficult corner/domain cases are covered by editing_data. |
+| Edit at signed chunk/region borders and from below in known Air. | Correct neighbor updates and entry normals; no stale internal faces. |
+| Escape, reset, change focus, minimize and resume. | Capture/transition guards prevent accidental edits; existing movement and pause behavior preserved. |
+| Press both mouse buttons in one sample. | No action for that sample; releasing one while holding the other does not generate a new press. |
+| Use F5-F8 in the optional demo. | Existing tracked demo/reset behavior preserved alongside mouse edits. |
+| Move/look without edits. | No new dirty notifications or mesh uploads from selection alone. |
+| Close normally and reopen. | Exit 0; default fixture restored because edits are not saved yet. |
 
-Check `$LASTEXITCODE` after each process. World triangle draws and selection line draws have separate geometry scopes but share the total draw-call counter. Data tests validate CPU contracts; interactive checks cover the image and lifecycle.
+Check `$LASTEXITCODE` after each process. Counts after arbitrary construction can differ from the initial fixture: exposed faces, material ranges and fully hidden blocks affect the submitted geometry. The camera-overlap check protects a point, not a player body; free flight still passes through solids.
 
 ## CPU SURFACE EXTRACTION
 
@@ -603,11 +616,11 @@ BlockSelectionReach is 6.0. The endpoint is inclusive, and distance is to the en
 
 RaycastResult reports status, global block, type, entry normal, distance, visitedCells and startedInBlock. Hit/NoHit, RegionMissing, CoordinateOutOfRange, InvalidRay and TraversalLimit are distinct. Selection stops at the first unknown region; missing is not treated as known Air. The default budget is 128 queried cells, with a hard parameter limit of 4096. Invalid input is rejected, direction normalization is scaled to avoid numerical overflow, and coordinate additions are checked before narrowing to int.
 
-A solid initial cell returns Hit at distance 0, normal (0,0,0) and startedInBlock=true, including boundary cases covered by the ownership convention. The CPU result is retained, but drawSelectionLines suppresses the outline for this state. The camera currently has no collision, so this is a deliberate visual rule for free flight. A zero normal does not define a valid future placement face.
+A solid initial cell returns Hit at distance 0, normal (0,0,0) and startedInBlock=true, including boundary cases covered by the ownership convention. The CPU result is retained, but drawSelectionLines suppresses the outline for this state. The camera currently has no collision, so this is a deliberate visual rule for free flight. A zero normal does not define a valid placement face; BlockEditing rejects initial-solid hits.
 
 SceneSpace shares inverse translations between World positions and the centered fixture frame. The data origin moved to (-2,8,-2) to provide known Air below the platform without adding regions or changing its rendered placement. A point below the known region boundary, around render Y=-8.5, can still produce RegionMissing; a target beyond six units can still produce NoHit. This finite fixture is not streaming or an infinite empty world.
 
-The query runs after notified edits and mesh synchronization, before drawing. The title appends the current result at its existing report cadence. F9 prints it immediately on a press transition, including framebuffer width/height. Merely looking at blocks does not enqueue changes. The result is ready for later break/place actions; the ordinary game still does not edit the selected target.
+The query runs after notified edits and mesh synchronization, before drawing. The title appends the current result at its existing report cadence. F9 prints it immediately on a press transition, including framebuffer width/height. Merely looking at blocks does not enqueue changes. BlockEditing separately casts a fresh ray when an edit is requested. The visual query runs after that mutation and synchronization, so it highlights the state that will actually be drawn.
 
 ### Crosshair, outline and depth
 
@@ -622,13 +635,27 @@ The outline uses the exact unit cube translated to the selected global block thr
 
 draws includes both indexed triangle calls and line calls. tris counts only triangle indices divided by three. line verts counts only vertices submitted as lines. Therefore 13 draws does not universally imply NoHit: the inside-block rule can retain Hit while drawing only the crosshair. Demo edits can change the world submission counts; add one crosshair draw and an outline draw only when its exterior-hit condition is satisfied.
 
+## RAY-BASED BLOCK EDITING
+
+Input produces EditAction::None, Break or Place and retains the selected placement material; it does not mutate World. Each active update clears the previous intent before reading button transitions. main applies the requested edit after camera input and the optional development demo, before synchronizeMeshes, then casts the visual ray again before drawing. Frames without an edit do not perform the additional editing ray.
+
+applyBlockEdit receives World&, the action, global ray origin/direction, material, reach and traversal budget. It returns EditResult with a typed status, the fresh ray result and position/before/after fields for confirmed Applied changes. It never trusts a prior-frame hit. renderToWorldPoint converts the camera origin; the direction is unchanged by the scene translation.
+
+Break replaces the exterior hit cell with Air. Place computes hit.block + hit.normal using a checked wider integer addition, accepting only one of six unit face normals. The candidate must be in the int domain, belong to a present region, contain known Air and not contain or touch the camera point within its closed unit box. Grass and Dirt are the supported placement materials. A candidate is queried independently because a tied diagonal entry can identify a face neighbor the traversal did not visit. Initial-solid hits are rejected for both actions.
+
+No target, unknown data, occupancy, camera overlap, invalid input/domain and query limits produce explicit results and leave blocks and pending notifications unchanged. All writes use setBlock, so the existing owner/face-neighbor notifications and staged GPU reconstruction apply across chunk/region borders. The editor neither creates regions implicitly nor clears the renderer's pending work.
+
+If allocation fails while World marks chunks before writing, the block is not written but conservative pending keys may remain. AllocationFailed causes controlled shutdown through the existing cleanup path. GPU synchronization failure also ends the application; it does not roll World back. Edit messages are diagnostics, not an undo log.
+
+The console reports applied edits and rejection reasons; the title appends place Grass/Dirt at its normal refresh cadence. There is no inventory, mining duration, hold-repeat, full player collision, save/load or undo yet. Closing and reopening reinitializes the fixture.
+
 ## PERFORMANCE DIAGNOSTICS
 
 The window title updates after approximately 0.5 seconds of accepted intervals and shows FPS, average/maximum milliseconds per interval, and the last sampled frame's blocks/draws/triangles. blocks now counts distinct cells represented by faces in submitted chunk meshes; draws counts actual indexed triangle and array line calls; triangles is the triangle-index count divided by three, and line verts records the submitted line vertices when nonzero. These figures do not establish pixel visibility or GPU execution time. A report uses its actual accumulated duration even if it exceeds the configured interval. The console prints session statistics once at shutdown.
 
 FPS is sampleCount / elapsedSeconds. Mean frame duration is 1000 × elapsedSeconds / sampleCount. The maximum is retained separately; an average of instantaneous FPS values is not used.
 
-The timer samples consecutive glfwSwapBuffers return points. It includes intervening events, input, rendering commands, diagnostic work and presentation waits. This measures application cadence, not exclusive CPU/GPU execution time, utilization percentage or physical display timestamps. VSync can constrain that cadence. Camera delta clamping does not affect samples.
+The timer samples consecutive glfwSwapBuffers return points. It includes intervening events, input, edits and synchronous mesh rebuilding when requested, rendering commands, diagnostic work and presentation waits. This measures application cadence, not exclusive CPU/GPU execution time, utilization percentage or physical display timestamps. VSync can constrain that cadence. Camera delta clamping does not affect samples.
 
 The first presentation after startup or resume establishes a baseline without producing an interval sample. On inactivity, the report window and previous timestamp are reset; accepted session totals remain. The title shows warming up or paused as appropriate. Counts in the title and session summary describe the last sampled frame, not total submissions across the interval.
 
@@ -765,6 +792,40 @@ All three last sampled frames submitted only the crosshair: 13 draws and four li
 
 After the fixes, I repeated the data and visual acceptance checks, including the inside-block rule. Those checks establish functional behavior; they do not create new performance measurements or recover missing metadata from the earlier runs.
 
+### Ray-based editing checkpoint observations
+
+I recorded the following checkpoint 3.21 summaries after completing the break/place tests. Debug and Release used maximized windows; I did not record their actual framebuffer dimensions. The mesh-demo window state and framebuffer size were not recorded. The source requests swap interval 1; actual driver presentation behavior was not measured.
+
+Debug:
+
+```text
+Voxel Lab | 60.0 FPS | avg 16.67 ms | max 78.87 ms | blocks 59 | draws 13 | tris 408 | line verts 4 | samples 3686
+```
+
+Release:
+
+```text
+Voxel Lab | 60.0 FPS | avg 16.68 ms | max 86.91 ms | blocks 42 | draws 13 | tris 340 | line verts 4 | samples 3159
+```
+
+mesh-demo:
+
+```text
+Voxel Lab | 60.0 FPS | avg 16.67 ms | max 57.45 ms | blocks 53 | draws 13 | tris 336 | line verts 4 | samples 3171
+```
+
+| Profile | FPS | Mean interval | Maximum interval | Samples | Last represented blocks / triangles | Estimated sampled active time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Debug | 60.0 | 16.67 ms | 78.87 ms | 3,686 | 59 / 408 | 61.45 s |
+| Release | 60.0 | 16.68 ms | 86.91 ms | 3,159 | 42 / 340 | 52.69 s |
+| mesh-demo | 60.0 | 16.67 ms | 57.45 ms | 3,171 | 53 / 336 | 52.86 s |
+
+The time estimates use sample count multiplied by the rounded mean; they are not measured wall-session durations. The mesh-demo cache currently selects Debug and enables its development controls, which records configuration context rather than proving the historical run's build type. Warm-up, camera route, edit sequence, scene evolution and the location of the maximum were not recorded.
+
+The final represented-block/triangle counts are 59/408, 42/340 and 53/336. These differ from the 27/156 initial fixture and from one another, so the runs do not share a controlled geometry workload. The summary keeps the last sampled frame's submission counters, not the number of edits, all occupied cells or a session-wide geometry average. Thirteen draws and four line vertices indicate only the crosshair was submitted in that last frame, not that no outline appeared earlier.
+
+All three rounded averages are near 60 FPS, while the maxima show longer individual active intervals. These summaries do not establish uniform frame pacing, measure GPU throughput, isolate mesh-rebuild cost or rank Debug against Release. A final sample count above 3,000 does not locate or explain a peak. I will use a fresh unchanged fixture for comparable baseline captures and record edited scenarios separately with a specified edit sequence.
+
 ### Planned extensions
 
 Frame-time sample export, history, percentiles and repeatable benchmarks remain planned. Process/system memory, CPU usage, GPU timing and hardware sensors are not implemented. Storage capacity is not a RAM/VRAM reading.
@@ -787,9 +848,9 @@ The decoder header, license and pinned source record remain under external/stb/.
 
 ## NEXT DEVELOPMENT MILESTONES
 
-Use the current camera-ray result for breaking and placing blocks through the notified World mutation interface. Validate target status, reach, a usable entry normal, checked neighbor coordinates, availability and occupancy. Preserve mouse-capture behavior so the first capture click does not also edit the world; synchronize and refresh selection after an edit before drawing.
+Define a player body volume and CPU collision queries before adding gravity. Extend placement safety from the camera point to the player's occupied volume, then develop movement resolution through separate tested milestones. The current free-flight camera and point-overlap guard do not implement body collision.
 
-Persistence, partial shapes, transparency, greedy merging, culling, lighting and background/budgeted rebuilding remain separate milestones. Non-cube shapes will need intersection tests within the traversed cell, rather than accepting every occupied cell as a full cube.
+Inventory, mining duration, placement previews, persistence, partial shapes, transparency, greedy merging, culling, lighting and background/budgeted rebuilding remain separate work. Non-cube shapes will need intersection tests within the traversed cell, rather than accepting every occupied cell as a full cube. The compact statistics panel remains planned for the bottom-right corner.
 
 ## WHAT I'VE LEARNED SO FAR
 
@@ -900,5 +961,10 @@ Persistence, partial shapes, transparency, greedy merging, culling, lighting and
 - How exact outline geometry, polygon-offset filled depth and restored depth state handle shared borders.
 - Why Hit from an initial solid cell can be retained without drawing its outline.
 - How targeted visual regression checks complement passing CPU tests and historical benchmarks.
+- How to separate input intent, gameplay validation, World mutation and derived GPU data.
+- Why a detected press differs from a held button and why cursor capture must not edit the world.
+- How checked entry-normal addition, availability, occupancy and camera-point overlap constrain placement.
+- Why edits need a fresh query and the visual target must be queried again after mutation and synchronization.
+- How rejected commands preserve existing data/notifications and how typed results differ from allocation exceptions.
+- Why edited scenes and last-frame counters require separate benchmark workload records.
 - How to test changes, investigate errors and record progress with Git.
-

@@ -13,6 +13,7 @@
 #include "src/World.hpp"
 #include "src/Performance.hpp"
 #include "src/Raycast.hpp"
+#include "src/BlockEditing.hpp"
 #include "src/SceneSpace.hpp"
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
 #include "src/MeshEditDemo.hpp"
@@ -86,7 +87,7 @@ int main() {
     resetCameraPose(camera);
     InputState input;
     attachInput(window, input);
-    std::cout << "Controls: click to capture; WASD move; Space up; Shift down; Escape releases; R resets" << '\n';
+    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; WASD move; Space up; Shift down; Escape releases; R resets" << '\n';
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
     MeshEditDemoState meshDemo;
@@ -134,6 +135,20 @@ int main() {
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
         updateMeshEditDemo(window, meshDemo, world);
 #endif
+
+        // Apply a fresh data query; the visual target is recalculated after synchronization
+        if (input.editAction != EditAction::None) {
+            const auto editOrigin = renderToWorldPoint({camera.position.x, camera.position.y, camera.position.z});
+            const glm::vec3 editDirection = cameraForward(camera);
+            const EditResult edit = applyBlockEdit(world, input.editAction, editOrigin,
+                {editDirection.x, editDirection.y, editDirection.z}, input.placementType);
+            std::cout << formatEditResult(edit) << '\n';
+            if (edit.status == EditStatus::AllocationFailed) {
+                applicationFailed = true;
+                break;
+            }
+        }
+
         MeshUpdateStats meshUpdates;
         if (!synchronizeMeshes(renderer, world, meshUpdates)) {
             std::cerr << "Failed to synchronize changed chunk meshes" << '\n';
@@ -163,7 +178,7 @@ int main() {
         if (hasFrameBaseline) {
             recordFrameSample(performance, frameEnd - previousFrameEnd, counters);
             if (performanceReportReady(performance)) {
-                const std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection);
+                const std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection) + " | place " + (input.placementType == BlockType::Grass ? "Grass" : "Dirt");
                 glfwSetWindowTitle(window, title.c_str());
                 resetPerformanceWindow(performance);
             }

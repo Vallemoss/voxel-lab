@@ -51,17 +51,32 @@ void applyMouseLook(InputState& input, CameraState& camera, double x, double y) 
 // Capture, reset and movement controls
 void applyControls(GLFWwindow* window, InputState& input, CameraState& camera, float deltaTime) {
     const bool leftMouseDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+    const bool rightMouseDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
+    const bool leftPressed = leftMouseDown && !input.leftMouseWasDown;
+    const bool rightPressed = rightMouseDown && !input.rightMouseWasDown;
+    const bool captureWasActive = input.mouseCaptured;
     const bool escapeDown = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
     const bool resetDown = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
 
+    const bool resetPressed = resetDown && !input.resetKeyWasDown;
+
     if (escapeDown) {
         setMouseCapture(window, input, false);
-    } else if (leftMouseDown && !input.leftMouseWasDown) {
+    } else if (leftPressed) {
         setMouseCapture(window, input, true);
     }
     input.leftMouseWasDown = leftMouseDown;
+    input.rightMouseWasDown = rightMouseDown;
+    if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS) input.placementType = BlockType::Grass;
+    if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS) input.placementType = BlockType::Dirt;
 
-    if (resetDown && !input.resetKeyWasDown) {
+    // Capture/escape/reset transitions and two-button chords never request a world edit
+    if (captureWasActive && input.mouseCaptured && !resetPressed && !(leftMouseDown && rightMouseDown)) {
+        if (leftPressed) input.editAction = EditAction::Break;
+        else if (rightPressed) input.editAction = EditAction::Place;
+    }
+
+    if (resetPressed) {
         resetCameraPose(camera);
         input.firstMouseSample = true;
     }
@@ -100,12 +115,14 @@ void attachInput(GLFWwindow* window, InputState& input) {
 // Release capture and detach window callbacks
 void detachInput(GLFWwindow* window, InputState& input) {
     setMouseCapture(window, input, false);
+    input.editAction = EditAction::None;
     glfwSetWindowFocusCallback(window, nullptr);
     glfwSetWindowUserPointer(window, nullptr);
 }
 
 // Activity and frame input
 bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, double elapsedSeconds, int framebufferWidth, int framebufferHeight) {
+    input.editAction = EditAction::None;
     if (input.focusLost) {
         setMouseCapture(window, input, false);
         input.focusLost = false;
@@ -124,6 +141,7 @@ bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, dou
         elapsedSeconds = 0.0;
         input.firstMouseSample = true;
         input.leftMouseWasDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+        input.rightMouseWasDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
         input.resetKeyWasDown = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
     }
     input.wasActive = true;
