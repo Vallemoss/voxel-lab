@@ -18,6 +18,7 @@
 #include "src/PlayerMovement.hpp"
 #include "src/PlayerPhysics.hpp"
 #include "src/PlayerTestScene.hpp"
+#include "src/PlayerView.hpp"
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
 #include "src/MeshEditDemo.hpp"
 #endif
@@ -39,6 +40,13 @@ bool resetPlayerPose(const World& world, PlayerBody& player, CameraState& camera
     if (tryPlacePlayerAtEye(world, player, eye).status != CollisionStatus::Clear) return false;
     camera = proposed;
     return syncCameraPosition(camera, player);
+}
+
+bool syncCameraView(CameraState& camera, const PlayerView& view) {
+    if (view.status != PlayerViewStatus::Ready) return false;
+    const auto eye = worldToRenderPoint(view.eye);
+    camera.position = {static_cast<float>(eye[0]),static_cast<float>(eye[1]),static_cast<float>(eye[2])};
+    return true;
 }
 
 const char* obstacleLabel(CollisionStatus status) {
@@ -100,9 +108,8 @@ int main() {
         glfwTerminate();
         return 1;
     }
-    std::cout << "Test scene: " << TestSceneWidth << "x" << TestSceneHeight << "x" << TestSceneDepth
-        << "; origin: " << TestSceneOrigin.x << "," << TestSceneOrigin.y << "," << TestSceneOrigin.z
-        << "; cells: " << TestSceneCellCount << "; blocks: " << countBlocks(world) << '\n';
+    std::cout << "Player arena: " << 2 * PlayerSceneHalfSize << 'x' << 2 * PlayerSceneHalfSize
+        << "; floor center Y: " << PlayerSceneFloorY << "; blocks: " << countBlocks(world) << '\n';
     const std::size_t regionCount = countRegions(world);
     std::cout << "World storage: " << regionCount << " regions; " << regionCount * RegionChunkCount
         << " allocated chunks; " << regionCount * RegionCellCount << " cell capacity" << '\n';
@@ -125,7 +132,7 @@ int main() {
     PlayerPhysicsState physics;
     InputState input;
     attachInput(window, input);
-    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset" << '\n';
+    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset; F10 toggles visual interpolation" << '\n';
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
     MeshEditDemoState meshDemo;
@@ -154,6 +161,7 @@ int main() {
         int frameBufferWidth = 0;
         int frameBufferHeight = 0;
         glfwGetFramebufferSize(window, &frameBufferWidth, &frameBufferHeight);
+        const bool interpolationWasEnabled = input.interpolationEnabled;
         if (!updateInput(window, input, camera, elapsedSeconds, frameBufferWidth, frameBufferHeight)) {
             if (!performancePaused) {
                 resetPerformanceWindow(performance);
@@ -175,6 +183,12 @@ int main() {
         updateMeshEditDemo(window, meshDemo, world);
 #endif
 
+        if (interpolationWasEnabled != input.interpolationEnabled) {
+            invalidatePlayerHistory(physics);
+            std::cout << "Visual interpolation: " << (input.interpolationEnabled ? "on" : "off") << '\n';
+        }
+        if (!world.changes.chunks.empty()) invalidatePlayerHistory(physics);
+
         // Fixed-step body physics follows development edits; reset never teleports into a solid
         if (input.resetRequested) {
             if (resetPlayerPose(world, player, camera)) physics = {};
@@ -192,17 +206,24 @@ int main() {
                 simulation = advancePlayerPhysics(world, player, physics, {}, false, 0.0);
             }
         }
-        if (simulation.status != PlayerPhysicsStatus::Completed || !syncCameraPosition(camera, player)) {
+        if (simulation.status != PlayerPhysicsStatus::Completed) {
             std::cerr << "Failed to update player physics safely" << '\n';
             applicationFailed = true;
             break;
         }
         const auto& motion = simulation.motion;
+        // Freeze one visual origin for this frame; edits protect both physical and displayed volumes
+        const PlayerView view = samplePlayerView(world,player,physics,input.interpolationEnabled);
+        if (!syncCameraView(camera,view)) {
+            std::cerr << "Failed to construct a safe player view" << '\n';
+            applicationFailed = true;
+            break;
+        }
 
         // Apply a fresh data query; the visual target is recalculated after synchronization
         if (input.editAction != EditAction::None) {
             const glm::vec3 editDirection = cameraForward(camera);
-            const EditResult edit = applyPlayerBlockEdit(world, player, input.editAction,
+            const EditResult edit = applyPlayerViewEdit(world, player, physics, input.interpolationEnabled, input.editAction,
                 {editDirection.x, editDirection.y, editDirection.z}, input.placementType);
             std::cout << formatEditResult(edit) << '\n';
             if (edit.status == EditStatus::AllocationFailed) {
@@ -225,8 +246,7 @@ int main() {
         }
 #endif
         // The camera uses render coordinates; the read-only query uses global block coordinates
-        CollisionVector origin;
-        if (!playerEyePosition(player, origin)) { applicationFailed = true;break; }
+        const CollisionVector origin = view.eye;
         const glm::vec3 forward = cameraForward(camera);
         const RaycastResult selection = castBlockRay(world, origin, {forward.x, forward.y, forward.z}, BlockSelectionReach);
         const bool printSelection = glfwGetKey(window, GLFW_KEY_F9) == GLFW_PRESS;
@@ -241,6 +261,9 @@ int main() {
                 << " | grounded: " << physics.grounded << " | vy: " << physics.verticalVelocity
                 << " | support: " << (physics.support == GroundSupport::Solid ? "solid" : physics.support == GroundSupport::Unknown ? "unknown" : "none")
                 << " | physics ticks: " << simulation.ticks << " | discarded seconds: " << simulation.discardedSeconds << '\n';
+            std::cout << "View feet: " << view.body.feet[0] << ',' << view.body.feet[1] << ',' << view.body.feet[2]
+                << " | alpha: " << view.alpha << " | mode: " << playerViewModeName(view.mode)
+                << " | view queries: " << view.queriedCells << '\n';
         }
         selectionPrintWasDown = printSelection;
         const RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
@@ -251,7 +274,7 @@ int main() {
         if (hasFrameBaseline) {
             recordFrameSample(performance, frameEnd - previousFrameEnd, counters);
             if (performanceReportReady(performance)) {
-                const std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection) + " | place " + (input.placementType == BlockType::Grass ? "Grass" : "Dirt");
+                const std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection) + " | place " + (input.placementType == BlockType::Grass ? "Grass" : "Dirt") + " | interp " + (input.interpolationEnabled ? "on" : "off");
                 glfwSetWindowTitle(window, title.c_str());
                 resetPerformanceWindow(performance);
             }

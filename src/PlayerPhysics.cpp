@@ -46,9 +46,14 @@ bool updateSupport(const World& world, PlayerBody& body, PlayerPhysicsState& sta
 
 } // namespace
 
+void invalidatePlayerHistory(PlayerPhysicsState& state) {
+    state.history.valid = false;
+}
+
 void pausePlayerPhysics(PlayerPhysicsState& state) {
     state.accumulator = 0.0;
     state.jumpPending = false;
+    invalidatePlayerHistory(state);
 }
 
 PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player, PlayerPhysicsState& state,
@@ -78,6 +83,7 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
     const std::size_t ticks = std::min(PlayerPhysicsMaxTicks,
         static_cast<std::size_t>(std::floor((next.accumulator + 1e-12) / PlayerPhysicsTick)));
     for (std::size_t tick = 0; tick < ticks; ++tick) {
+        const PlayerBody previous = candidate;
         if (!updateSupport(world, candidate, next, result.motion, maxCells)) {
             result.status = PlayerPhysicsStatus::SupportFailed;
             result.motion.applied = {};
@@ -109,6 +115,9 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
             result.motion.applied = {};
             return result;
         }
+        next.history.previous = previous;
+        next.history.current = candidate;
+        next.history.valid = true;
         ++result.ticks;
     }
     next.accumulator = std::max(0.0, next.accumulator - ticks * PlayerPhysicsTick);

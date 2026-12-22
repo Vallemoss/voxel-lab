@@ -20,12 +20,18 @@ static_assert(PlayerWalkSpeed > 0.0 && PlayerGravity > 0.0 && PlayerJumpSpeed > 
     && PlayerPhysicsTick > 0.0 && PlayerPhysicsMaxTicks > 0);
 
 enum class GroundSupport { None, Solid, Unknown };
+struct PlayerTickHistory {
+    PlayerBody previous;
+    PlayerBody current;
+    bool valid = false;
+};
 struct PlayerPhysicsState {
     double verticalVelocity = 0.0;
     double accumulator = 0.0;
     bool grounded = false;
     bool jumpPending = false; // A press can wait for the next tick, not for landing
     GroundSupport support = GroundSupport::None;
+    PlayerTickHistory history; // Two adjacent confirmed ticks, not two rendered frames
 };
 
 enum class PlayerPhysicsStatus { Completed, InvalidInput, MovementFailed, SupportFailed };
@@ -43,5 +49,7 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
     std::size_t maxCells = CollisionDefaultCellLimit);
 // Pause/resume drops partial time and queued presses, preserving vertical momentum
 void pausePlayerPhysics(PlayerPhysicsState& state);
+// A reset, resume, mode switch or external world change must not reuse an old visual path
+void invalidatePlayerHistory(PlayerPhysicsState& state);
 
 #endif

@@ -8,11 +8,13 @@
 #include "Raycast.hpp"
 #include "PlayerBody.hpp"
 
+struct PlayerPhysicsState;
+
 enum class EditAction { None, Break, Place };
 enum class EditStatus {
     NoAction, Applied, NoTarget, RegionMissing, InvalidRay, TraversalLimit,
     CoordinateOutOfRange, InitialCellSolid, InvalidFace, Occupied,
-    CameraOverlap, PlayerOverlap, InvalidPlayerBody, InvalidMaterial, InvalidAction, WriteRejected, AllocationFailed
+    CameraOverlap, PlayerOverlap, ViewOverlap, InvalidPlayerView, InvalidPlayerBody, InvalidMaterial, InvalidAction, WriteRejected, AllocationFailed
 };
 
 struct EditResult {
@@ -34,6 +36,10 @@ EditResult applyBlockEdit(World& world, EditAction action, const RayVector& orig
 EditResult applyPlayerBlockEdit(World& world, const PlayerBody& player, EditAction action, const RayVector& direction,
                                BlockType material = BlockType::Grass, double reach = BlockSelectionReach,
                                std::size_t maxCells = 128);
+// Runtime visual-eye ray, with independent protection for physical and displayed body volumes
+EditResult applyPlayerViewEdit(World& world, const PlayerBody& player, const PlayerPhysicsState& physics,
+    bool interpolate, EditAction action, const RayVector& direction, BlockType material = BlockType::Grass,
+    double reach = BlockSelectionReach, std::size_t maxCells = 128);
 std::string formatEditResult(const EditResult& result);
 
 #endif

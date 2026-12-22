@@ -27,6 +27,7 @@ add_library(voxel_world STATIC
     src/PlayerBody.cpp
     src/PlayerMovement.cpp
     src/PlayerPhysics.cpp
+    src/PlayerView.cpp
     src/PlayerTestScene.cpp
     src/Raycast.cpp
     src/SceneSpace.cpp
@@ -148,4 +149,9 @@ if(BUILD_TESTING)
     target_link_libraries(player_scene_tests PRIVATE voxel_mesh)
     add_test(NAME player_scene_data COMMAND player_scene_tests)
     set_tests_properties(player_scene_data PROPERTIES TIMEOUT 30)
+    add_executable(view_tests tests/view_tests.cpp)
+    target_compile_options(view_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(view_tests PRIVATE voxel_world)
+    add_test(NAME view_data COMMAND view_tests)
+    set_tests_properties(view_data PROPERTIES TIMEOUT 30)
 endif()
