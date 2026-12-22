@@ -4,7 +4,7 @@ A study project focused on learning C++, Computer Graphics, and Game Engines, ce
 
 ## Current state
 
-Building the game and its renderer in C++20 with OpenGL 3.3 Core, GLFW, GLAD and GLM.
+I am building the game and its renderer in C++20 with OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
 - Native 64 × 64 block textures and cached meshes built from exposed faces.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
