@@ -13,3 +13,6 @@ build/
 
 # Private editable art sources and review files.
 /art/
+
+# Generated local benchmark captures.
+/benchmark-results/

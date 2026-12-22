@@ -157,6 +157,9 @@ bool uploadMesh(GpuChunkMesh& target, const ChunkMeshData& mesh) {
         std::cerr << "Chunk mesh exceeds OpenGL buffer/count limits" << '\n';
         return false;
     }
+    if (!validBounds(mesh.localBounds)) {
+        std::cerr << "Chunk mesh has invalid geometry bounds" << '\n';return false;
+    }
     glGenVertexArrays(1, &target.vao);
     glGenBuffers(1, &target.vbo);
     glGenBuffers(1, &target.ebo);
@@ -176,6 +179,7 @@ bool uploadMesh(GpuChunkMesh& target, const ChunkMeshData& mesh) {
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     if (!checkGlErrors("chunk mesh upload")) return false;
+    target.localBounds = mesh.localBounds;
     target.materials = mesh.materials;
     target.representedBlocks = mesh.representedBlocks;
     target.vertexCount = mesh.vertices.size();

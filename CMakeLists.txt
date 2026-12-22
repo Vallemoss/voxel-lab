@@ -39,6 +39,11 @@ add_library(voxel_world STATIC
 target_include_directories(voxel_world PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_world PRIVATE -Wall -Wextra -Wpedantic)
 
+# Inclusive geometry bounds, independent of graphics and physical collision rules
+add_library(voxel_bounds STATIC src/Bounds.cpp)
+target_include_directories(voxel_bounds PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_options(voxel_bounds PRIVATE -Wall -Wextra -Wpedantic)
+
 # CPU surface extraction consumes world data, with no graphics dependency
 add_library(voxel_surface STATIC src/Surface.cpp)
 target_include_directories(voxel_surface PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -49,12 +54,18 @@ target_link_libraries(voxel_surface PUBLIC voxel_world)
 add_library(voxel_mesh STATIC src/Mesh.cpp)
 target_include_directories(voxel_mesh PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_mesh PRIVATE -Wall -Wextra -Wpedantic)
-target_link_libraries(voxel_mesh PUBLIC voxel_surface)
+target_link_libraries(voxel_mesh PUBLIC voxel_surface voxel_bounds)
 
 # Diagnostics data and formatting: independent of graphics
 add_library(voxel_diagnostics STATIC src/Performance.cpp)
 target_include_directories(voxel_diagnostics PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_diagnostics PRIVATE -Wall -Wextra -Wpedantic)
+
+# Capture protocol and report export, with no graphics dependency
+add_library(voxel_benchmark STATIC src/Benchmark.cpp)
+target_include_directories(voxel_benchmark PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_options(voxel_benchmark PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(voxel_benchmark PUBLIC voxel_diagnostics)
 
 if(VOXEL_BUILD_GAME)
     # Installed dependencies: use the UCRT64 packages
@@ -69,20 +80,46 @@ if(VOXEL_BUILD_GAME)
     add_library(voxel_stb STATIC external/stb/stb_image.cpp)
     target_include_directories(voxel_stb PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/external/stb")
 
+    # Build context is explicitly a configuration-time snapshot
+    set(VOXEL_SOURCE_REVISION "unavailable")
+    set(VOXEL_SOURCE_TREE "unavailable")
+    find_package(Git QUIET)
+    if(GIT_FOUND)
+        execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}" rev-parse --show-toplevel
+            RESULT_VARIABLE VOXEL_ROOT_STATUS OUTPUT_VARIABLE VOXEL_GIT_ROOT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        if(VOXEL_ROOT_STATUS EQUAL 0 AND VOXEL_GIT_ROOT STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+            execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}" rev-parse HEAD
+                RESULT_VARIABLE VOXEL_REV_STATUS OUTPUT_VARIABLE VOXEL_REV OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+            execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}" status --porcelain=v1
+                RESULT_VARIABLE VOXEL_TREE_STATUS OUTPUT_VARIABLE VOXEL_TREE OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+            if(VOXEL_REV_STATUS EQUAL 0 AND VOXEL_TREE_STATUS EQUAL 0)
+                set(VOXEL_SOURCE_REVISION "${VOXEL_REV}")
+                if(VOXEL_TREE STREQUAL "")
+                    set(VOXEL_SOURCE_TREE "clean")
+                else()
+                    set(VOXEL_SOURCE_TREE "dirty")
+                endif()
+            endif()
+        endif()
+    endif()
+    configure_file(src/BuildInfo.hpp.in generated/BuildInfo.hpp @ONLY)
+
     # Game executable
     add_executable(voxel
         main.cpp
         src/Camera.cpp
         src/Input.cpp
         src/Renderer.cpp
+        src/RenderBenchmark.cpp
     )
     if(VOXEL_ENABLE_MESH_EDIT_DEMO)
         target_sources(voxel PRIVATE src/MeshEditDemo.cpp)
         target_compile_definitions(voxel PRIVATE VOXEL_ENABLE_MESH_EDIT_DEMO)
     endif()
+    target_include_directories(voxel PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
     target_compile_definitions(voxel PRIVATE GLFW_INCLUDE_NONE)
     target_compile_options(voxel PRIVATE -Wall -Wextra -Wpedantic)
-    target_link_libraries(voxel PRIVATE voxel_world voxel_mesh voxel_diagnostics voxel_glad voxel_stb glfw glm::glm)
+    target_link_libraries(voxel PRIVATE voxel_world voxel_mesh voxel_diagnostics voxel_benchmark voxel_glad voxel_stb glfw glm::glm)
 endif()
 
 # Data tests: keep assert active even when Release defines NDEBUG
@@ -154,4 +191,15 @@ if(BUILD_TESTING)
     target_link_libraries(view_tests PRIVATE voxel_world)
     add_test(NAME view_data COMMAND view_tests)
     set_tests_properties(view_data PROPERTIES TIMEOUT 30)
+    add_executable(bounds_tests tests/bounds_tests.cpp)
+    target_compile_options(bounds_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(bounds_tests PRIVATE voxel_mesh)
+    add_test(NAME bounds_data COMMAND bounds_tests)
+    set_tests_properties(bounds_data PROPERTIES TIMEOUT 30)
+
+    add_executable(benchmark_tests tests/benchmark_tests.cpp)
+    target_compile_options(benchmark_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(benchmark_tests PRIVATE voxel_benchmark)
+    add_test(NAME benchmark_data COMMAND benchmark_tests)
+    set_tests_properties(benchmark_data PROPERTIES TIMEOUT 30)
 endif()

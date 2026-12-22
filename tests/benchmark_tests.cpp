@@ -1,0 +1,112 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#include "Benchmark.hpp"
+#include <cassert>
+#include <cmath>
+#include <fstream>
+#include <iostream>
+#include <limits>
+#include <sstream>
+
+#ifdef NDEBUG
+#error "Benchmark tests require active assertions"
+#endif
+
+namespace {
+bool near(double a,double b) {return std::abs(a-b)<1e-12;}
+BenchmarkCommand parse(std::initializer_list<const char*> args) {
+    std::vector<const char*> values(args);return parseBenchmarkArguments(static_cast<int>(values.size()),values.data());
+}
+RenderCounters counts(){return {1055,13,13620,4};}
+std::string read(const std::filesystem::path& file) {
+    std::ifstream in(file);assert(in);return {std::istreambuf_iterator<char>(in),{}};
+}
+void arguments() {
+    assert(parse({"voxel.exe"}).valid&&!parse({"voxel.exe"}).enabled);
+    assert(parse({"voxel.exe","--help"}).help);
+    const auto one=parse({"voxel.exe","--benchmark","overview"});assert(one.valid&&one.enabled&&one.swapInterval==1);
+    const auto two=parse({"voxel.exe","--no-vsync","--benchmark","away"});
+    assert(two.valid&&two.scene==BenchmarkCase::Away&&two.swapInterval==0);
+    for(const auto& bad:std::vector<std::vector<const char*>>{
+        {"voxel.exe","--benchmark"},{"voxel.exe","--benchmark","other"},{"voxel.exe","--no-vsync"},
+        {"voxel.exe","--help","--no-vsync"},{"voxel.exe","--benchmark","away","--benchmark","overview"},
+        {"voxel.exe","--benchmark","away","--no-vsync","--no-vsync"},{"voxel.exe","--unknown"}})
+        assert(!parseBenchmarkArguments(static_cast<int>(bad.size()),bad.data()).valid);
+    assert(!parseBenchmarkArguments(0,nullptr).valid);
+}
+void phasesAndStatistics() {
+    BenchmarkSession session;assert(beginBenchmark(session,{0.2,0.6,10}));
+    const auto capacity=session.samples.capacity();
+    assert(recordBenchmarkInterval(session,0.1,counts())&&session.phase==BenchmarkPhase::WarmingUp);
+    assert(recordBenchmarkInterval(session,0.11,counts())&&session.phase==BenchmarkPhase::Capturing);
+    assert(session.samples.empty()&&near(session.warmedSeconds,0.21));
+    for(double seconds:{0.1,0.2,0.3})assert(recordBenchmarkInterval(session,seconds,counts()));
+    assert(session.phase==BenchmarkPhase::Completed&&session.samples.size()==3&&session.samples.capacity()==capacity);
+    assert(near(session.performance.session.elapsedSeconds,0.6)&&near(framesPerSecond(session.performance.session),5));
+    assert(near(averageFrameMilliseconds(session.performance.session),200)&&near(session.performance.session.maxFrameSeconds,0.3));
+    assert(!recordBenchmarkInterval(session,1,counts())&&session.samples.size()==3);
+    abortBenchmark(session,BenchmarkAbort::FocusLost);assert(session.phase==BenchmarkPhase::Completed);
+    const auto original=session.samples.size();
+    assert(!beginBenchmark(session,{-1,1,10})&&session.samples.size()==original);
+    assert(!beginBenchmark(session,{0,0,10})&&!beginBenchmark(session,{0,1,0}));
+    assert(!beginBenchmark(session,{0,1,std::numeric_limits<std::size_t>::max()}));
+}
+void aborts() {
+    BenchmarkSession session;
+    assert(beginBenchmark(session,{0,1,1}));recordBenchmarkInterval(session,0.1,counts());
+    assert(session.phase==BenchmarkPhase::Aborted&&session.reason==BenchmarkAbort::SampleLimit&&session.samples.size()==1);
+    assert(beginBenchmark(session,{0,1,10}));recordBenchmarkInterval(session,0.1,counts());
+    auto changed=counts();++changed.lineVerticesSubmitted;
+    assert(!recordBenchmarkInterval(session,0.1,changed)&&session.reason==BenchmarkAbort::CountersChanged&&session.samples.size()==1);
+    for(double value:{0.0,-0.1,std::numeric_limits<double>::infinity(),std::numeric_limits<double>::quiet_NaN()}) {
+        assert(beginBenchmark(session,{0,1,10}));assert(!recordBenchmarkInterval(session,value,counts()));
+        assert(session.reason==BenchmarkAbort::InvalidInterval&&session.samples.empty());
+    }
+    for(auto reason:{BenchmarkAbort::FocusLost,BenchmarkAbort::FramebufferChanged,BenchmarkAbort::WindowClosed}) {
+        assert(beginBenchmark(session,{0,1,10}));abortBenchmark(session,reason);
+        assert(session.phase==BenchmarkPhase::Aborted&&session.reason==reason);
+    }
+}
+void exportFiles() {
+    BenchmarkSession session;assert(beginBenchmark(session,{0,0.3,10}));
+    recordBenchmarkInterval(session,0.1,counts());recordBenchmarkInterval(session,0.2,counts());
+    assert(session.phase==BenchmarkPhase::Completed);
+    const auto root=std::filesystem::current_path()/"benchmark-test-output";
+    std::filesystem::path first,second;std::string error;
+    assert(saveBenchmark(root,BenchmarkCase::Overview,session,{{"note","one\ntwo"}},first,error));
+    const auto original=read(first/"frames.csv");
+    assert(saveBenchmark(root,BenchmarkCase::Overview,session,{},second,error)&&first!=second);
+    assert(read(first/"frames.csv")==original);
+    assert(original.starts_with("sample,frame_seconds,blocks,draws,triangles,line_vertices\n"));
+    std::istringstream lines(original);std::string line;std::getline(lines,line);
+    for(std::size_t i=0;i<2;++i) {
+        assert(static_cast<bool>(std::getline(lines,line)));std::istringstream fields(line);std::string field;
+        std::getline(fields,field,',');assert(std::stoull(field)==i);
+        std::getline(fields,field,',');assert(near(std::stod(field),i==0?0.1:0.2));
+        assert(line.ends_with(",1055,13,4540,4"));
+    }
+    assert(!std::getline(lines,line));
+    const auto summary=read(first/"summary.txt");
+    assert(summary.find("status=completed\n")!=std::string::npos&&summary.find("note=one two\n")!=std::string::npos);
+    assert(summary.find("samples=2\n")!=std::string::npos&&!std::filesystem::exists(first/"frames.csv.tmp"));
+    std::filesystem::path unchanged=first;
+    assert(!saveBenchmark(root,BenchmarkCase::Overview,session,{{"status","forged"}},unchanged,error)&&unchanged==first);
+    assert(!saveBenchmark(root,BenchmarkCase::Overview,session,{{"bad\nkey","x"}},unchanged,error));
+    BenchmarkSession aborted;assert(beginBenchmark(aborted,{0,1,10}));abortBenchmark(aborted,BenchmarkAbort::FocusLost);
+    std::filesystem::path partial;
+    assert(saveBenchmark(root,BenchmarkCase::Away,aborted,{},partial,error));
+    assert(read(partial/"summary.txt").find("status=aborted\nabort_reason=focus_lost\n")!=std::string::npos);
+    // Remove only the exact test files and empty directories created by this test; no recursive delete
+    for(const auto& directory:{first,second,partial}) {
+        assert(std::filesystem::remove(directory/"frames.csv"));assert(std::filesystem::remove(directory/"summary.txt"));
+        assert(std::filesystem::remove(directory));
+    }
+}
+} // namespace
+
+int main() {
+    arguments();phasesAndStatistics();aborts();exportFiles();
+    std::cout<<"Benchmark tests passed; CLI, warm-up, bounded capture, aborts, raw CSV and non-overwriting reports"<<'\n';
+}

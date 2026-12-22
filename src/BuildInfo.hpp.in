@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#ifndef VOXEL_LAB_BUILD_INFO_HPP
+#define VOXEL_LAB_BUILD_INFO_HPP
+
+// Generated at CMake configuration time, not a runtime binary/source fingerprint
+inline constexpr const char* VoxelBuildConfiguration="@CMAKE_BUILD_TYPE@";
+inline constexpr const char* VoxelSourceRevisionAtConfigure="@VOXEL_SOURCE_REVISION@";
+inline constexpr const char* VoxelSourceTreeAtConfigure="@VOXEL_SOURCE_TREE@";
+
+#endif

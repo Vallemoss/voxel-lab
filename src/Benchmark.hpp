@@ -1,0 +1,58 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#ifndef VOXEL_LAB_BENCHMARK_HPP
+#define VOXEL_LAB_BENCHMARK_HPP
+
+#include "Performance.hpp"
+#include <filesystem>
+#include <utility>
+#include <vector>
+
+enum class BenchmarkCase { Overview, Away };
+struct BenchmarkCommand {
+    bool valid=false;
+    bool enabled=false;
+    bool help=false;
+    BenchmarkCase scene=BenchmarkCase::Overview;
+    int swapInterval=1;
+    const char* error=nullptr;
+};
+BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv);
+const char* benchmarkCaseName(BenchmarkCase scene);
+
+constexpr std::size_t BenchmarkHardSampleLimit=1000000;
+struct BenchmarkPlan {
+    double warmupSeconds=2.0;
+    double captureSeconds=10.0;
+    std::size_t maxSamples=100000;
+};
+enum class BenchmarkPhase { WarmingUp, Capturing, Completed, Aborted };
+enum class BenchmarkAbort { None, InvalidInterval, CountersChanged, SampleLimit, FocusLost,
+    FramebufferChanged, WindowClosed, GraphicsError };
+struct BenchmarkSample {
+    double seconds=0.0;
+    RenderCounters counters;
+};
+struct BenchmarkSession {
+    BenchmarkPlan plan;
+    BenchmarkPhase phase=BenchmarkPhase::Aborted;
+    BenchmarkAbort reason=BenchmarkAbort::None;
+    double warmedSeconds=0.0;
+    PerformanceState performance;
+    std::vector<BenchmarkSample> samples;
+};
+
+// Reserve outside measurement; invalid plan/allocation failure preserves the old session
+bool beginBenchmark(BenchmarkSession& session,const BenchmarkPlan& plan);
+bool recordBenchmarkInterval(BenchmarkSession& session,double seconds,const RenderCounters& counters);
+void abortBenchmark(BenchmarkSession& session,BenchmarkAbort reason);
+const char* benchmarkAbortName(BenchmarkAbort reason);
+
+using BenchmarkMetadata=std::vector<std::pair<std::string,std::string>>;
+// Unique child directory, no overwrite; publish summary only after the CSV is complete
+bool saveBenchmark(const std::filesystem::path& root,BenchmarkCase scene,const BenchmarkSession& session,
+    const BenchmarkMetadata& metadata,std::filesystem::path& savedDirectory,std::string& error);
+
+#endif

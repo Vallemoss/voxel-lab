@@ -6,6 +6,7 @@
 #define VOXEL_LAB_MESH_HPP
 
 #include "Surface.hpp"
+#include "Bounds.hpp"
 
 #include <array>
 #include <cstddef>
@@ -30,6 +31,7 @@ struct IndexRange {
 
 struct ChunkMeshData {
     SurfaceStatus status = SurfaceStatus::RegionMissing;
+    Bounds3 localBounds; // Tight geometry bounds, including flat meshes
     std::vector<MeshVertex> vertices;
     std::vector<std::uint32_t> indices;
     std::array<IndexRange, BlockMaterialCount> materials{};

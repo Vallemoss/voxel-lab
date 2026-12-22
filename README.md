@@ -6,13 +6,13 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
-- Native 64 × 64 block textures and cached meshes built from exposed faces.
+- Native 64 × 64 block textures and cached exposed-face meshes with tight spatial bounds.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
-- A 32 × 32 test arena, back-face culling, fourteen CPU tests and CMake/Ninja builds with diagnostics.
+- A 32 × 32 test arena, back-face culling, sixteen CPU tests and CMake/Ninja builds with diagnostics.
 
-Checkpoint 3.25 adds safe visual interpolation between adjacent confirmed 120 Hz physics ticks, with shared visual-eye rays for selection and editing. The intact arena contains 1,055 occupied blocks; the original 27-block CPU fixture remains separate. Missing regions block travel without counting as ground. Procedural terrain, inventory, persistence and step/slope handling remain planned. No controlled comparison with Minecraft has been made.
+Checkpoint 3.26 adds tight chunk-mesh bounds and controlled overview/away render captures with raw frame-interval CSVs and contextual summaries. Both cases still submit the intact 1,055-block arena; frustum culling is the next rendering milestone. Procedural terrain, inventory and persistence remain planned. No controlled comparison with Minecraft has been made.
 
 ## Build and run on Windows
 
@@ -25,11 +25,11 @@ ctest --test-dir build/debug --output-on-failure --no-tests=error
 .\build\debug\voxel.exe
 ```
 
-Run each command after the previous one succeeds. Start the executable from the project root so its relative asset paths resolve. [Release, data-only and development-demo commands](https://github.com/Vallemoss/voxel-lab/wiki/Getting-Started) are documented in the wiki.
+Run each command after the previous one succeeds. Start the executable from the project root so its relative asset paths resolve. [Release, data-only and development-demo commands](https://github.com/Vallemoss/voxel-lab/wiki/Getting-Started) and controlled render-capture commands are documented in the wiki. Captures are stored locally under ignored benchmark-results/.
 
 ## Controls
 
-Left click captures the cursor without editing. With capture active: WASD walks horizontally, Space requests one grounded jump per fresh press, the mouse looks, left click breaks and right click places. Shift has no movement action. Use 1/2 for Grass/Dirt, Escape to release, R for a collision-checked pose reset and F9 for physical/visual diagnostics and F10 to toggle interpolation. R preserves edited blocks and refuses an obstructed reset. Holding an edit button or Space does not repeat the action; gravity continues with a free cursor while the window is active.
+Left click captures the cursor without editing. With capture active: WASD walks horizontally, Space requests one grounded jump per fresh press, the mouse looks, left click breaks and right click places. Shift has no movement action. Use 1/2 for Grass/Dirt, Escape to release, R for a collision-checked pose reset and F9 for physical/visual and mesh-bound diagnostics and F10 to toggle interpolation. R preserves edited blocks and refuses an obstructed reset. Holding an edit button or Space does not repeat the action; gravity continues with a free cursor while the window is active.
 
 ## Documentation
 

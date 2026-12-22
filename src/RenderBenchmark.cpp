@@ -1,0 +1,125 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#include "RenderBenchmark.hpp"
+#include "Renderer.hpp"
+#include "Camera.hpp"
+#include "BuildInfo.hpp"
+#include <GLFW/glfw3.h>
+#include <cmath>
+#include <iomanip>
+#include <iostream>
+#include <locale>
+#include <sstream>
+
+namespace {
+CameraState benchmarkCamera(BenchmarkCase scene) {
+    CameraState camera;camera.position={32.0f,36.0f,40.0f};
+    const auto forward=glm::normalize(scene==BenchmarkCase::Overview?-camera.position:camera.position);
+    camera.yawDegrees=glm::degrees(std::atan2(forward.z,forward.x));
+    camera.pitchDegrees=glm::degrees(std::asin(forward.y));
+    return camera;
+}
+std::string number(double value) {
+    std::ostringstream text;text.imbue(std::locale::classic());text<<std::setprecision(17)<<value;return text.str();
+}
+std::string pointText(const BoundsPoint& point) {
+    return number(point[0])+","+number(point[1])+","+number(point[2]);
+}
+const char* glText(GLenum token) {
+    const auto* value=glGetString(token);return value?reinterpret_cast<const char*>(value):"unavailable";
+}
+bool activeWindow(GLFWwindow* window) {
+    return glfwGetWindowAttrib(window,GLFW_FOCUSED)==GLFW_TRUE
+        && glfwGetWindowAttrib(window,GLFW_ICONIFIED)==GLFW_FALSE;
+}
+} // namespace
+
+int runRenderBenchmark(GLFWwindow* window,const RendererState& renderer,const BenchmarkCommand& command,
+    const BenchmarkPlan& plan) {
+    if (window==nullptr || !command.valid || !command.enabled || command.help) return 2;
+    try {
+        BenchmarkSession session;
+        if (!beginBenchmark(session,plan)) {std::cerr<<"Cannot initialize benchmark capture"<<'\n';return 1;}
+        glfwSwapInterval(command.swapInterval);
+        const CameraState camera=benchmarkCamera(command.scene);
+        BenchmarkMetadata metadata={
+            {"scene_id","player_arena_v1"},{"physics_and_gameplay","excluded"},{"selection","crosshair_only"},
+            {"build_configuration",VoxelBuildConfiguration},{"source_revision_at_configure",VoxelSourceRevisionAtConfigure},
+            {"source_tree_at_configure",VoxelSourceTreeAtConfigure},{"build_info_scope","CMake configure-time context; not a binary fingerprint"},
+            {"gl_vendor",glText(GL_VENDOR)},{"gl_renderer",glText(GL_RENDERER)},{"gl_version",glText(GL_VERSION)},
+            {"requested_swap_interval",std::to_string(command.swapInterval)},
+            {"camera_render_eye",pointText({camera.position.x,camera.position.y,camera.position.z})},
+            {"camera_yaw",number(camera.yawDegrees)},{"camera_pitch",number(camera.pitchDegrees)},
+            {"vertical_fov_degrees",number(renderer.verticalFovDegrees)},
+            {"near_plane",number(renderer.nearPlane)},{"far_plane",number(renderer.farPlane)},
+            {"resident_meshes",std::to_string(renderer.meshes.size())}};
+        for (std::size_t i=0;i<renderer.meshes.size();++i) {
+            const auto& mesh=renderer.meshes[i];Bounds3 rendered;
+            if (!translateBounds(mesh.localBounds,{mesh.translation[0],mesh.translation[1],mesh.translation[2]},rendered)) {
+                std::cerr<<"Invalid cached mesh bounds"<<'\n';return 1;
+            }
+            const std::string key="mesh."+std::to_string(i)+".";
+            metadata.emplace_back(key+"chunk",std::to_string(mesh.chunk.x)+","+std::to_string(mesh.chunk.y)+","+std::to_string(mesh.chunk.z));
+            metadata.emplace_back(key+"local_min",pointText(mesh.localBounds.min));
+            metadata.emplace_back(key+"local_max",pointText(mesh.localBounds.max));
+            metadata.emplace_back(key+"render_min",pointText(rendered.min));
+            metadata.emplace_back(key+"render_max",pointText(rendered.max));
+        }
+        const std::string title="Benchmark "+std::string(benchmarkCaseName(command.scene));
+        glfwSetWindowTitle(window,(title+" | focus window to start").c_str());
+        std::cout<<"Benchmark scope: static rendering and swap-return cadence; focus the window and leave it unchanged"<<'\n';
+        bool started=false,hasBaseline=false;
+        int width=0,height=0;
+        double previousSwap=0.0;
+        while (session.phase==BenchmarkPhase::WarmingUp || session.phase==BenchmarkPhase::Capturing) {
+            glfwPollEvents();
+            if (glfwWindowShouldClose(window)) {abortBenchmark(session,BenchmarkAbort::WindowClosed);break;}
+            int nextWidth=0,nextHeight=0;glfwGetFramebufferSize(window,&nextWidth,&nextHeight);
+            if (!activeWindow(window) || nextWidth<=0 || nextHeight<=0) {
+                if (started) {abortBenchmark(session,BenchmarkAbort::FocusLost);break;}
+                glfwWaitEventsTimeout(0.05);continue;
+            }
+            if (!started) {
+                started=true;width=nextWidth;height=nextHeight;
+                int windowWidth=0,windowHeight=0;glfwGetWindowSize(window,&windowWidth,&windowHeight);
+                metadata.emplace_back("window_width",std::to_string(windowWidth));
+                metadata.emplace_back("window_height",std::to_string(windowHeight));
+                metadata.emplace_back("framebuffer_width",std::to_string(width));
+                metadata.emplace_back("framebuffer_height",std::to_string(height));
+                glfwSetWindowTitle(window,(title+" | warming up").c_str());
+            }
+            if (nextWidth!=width || nextHeight!=height) {abortBenchmark(session,BenchmarkAbort::FramebufferChanged);break;}
+            const auto counters=drawFrame(renderer,camera,{},width,height);
+            glfwSwapBuffers(window);const double now=glfwGetTime();
+            // Reject an interval interrupted by close/focus/resize before recording it
+            glfwPollEvents();glfwGetFramebufferSize(window,&nextWidth,&nextHeight);
+            if (glfwWindowShouldClose(window)) {abortBenchmark(session,BenchmarkAbort::WindowClosed);break;}
+            if (!activeWindow(window)) {abortBenchmark(session,BenchmarkAbort::FocusLost);break;}
+            if (nextWidth!=width || nextHeight!=height) {abortBenchmark(session,BenchmarkAbort::FramebufferChanged);break;}
+            if (hasBaseline) {
+                const auto previousPhase=session.phase;
+                recordBenchmarkInterval(session,now-previousSwap,counters);
+                if (previousPhase==BenchmarkPhase::WarmingUp && session.phase==BenchmarkPhase::Capturing)
+                    glfwSetWindowTitle(window,(title+" | capturing").c_str());
+            }
+            previousSwap=now;hasBaseline=true;
+        }
+        if (glGetError()!=GL_NO_ERROR) {
+            // A GPU API error invalidates even a duration-complete capture
+            session.phase=BenchmarkPhase::Aborted;session.reason=BenchmarkAbort::GraphicsError;
+        }
+        std::filesystem::path saved;std::string error;
+        if (!saveBenchmark("benchmark-results",command.scene,session,metadata,saved,error)) {
+            std::cerr<<"Benchmark export failed: "<<error<<'\n';return 1;
+        }
+        std::cout<<"Benchmark "<<(session.phase==BenchmarkPhase::Completed?"completed":"aborted")
+            <<": "<<benchmarkAbortName(session.reason)<<'\n'
+            <<formatPerformanceTitle(session.performance.session)<<" | samples "<<session.samples.size()<<'\n'
+            <<"Saved benchmark: "<<saved.string()<<'\n';
+        return session.phase==BenchmarkPhase::Completed?0:1;
+    } catch (const std::exception& error) {
+        std::cerr<<"Benchmark failed: "<<error.what()<<'\n';return 1;
+    }
+}

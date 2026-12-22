@@ -62,6 +62,9 @@ ChunkMeshData buildChunkMesh(const World& world, const GridPosition& chunkPositi
                 vertex.x += static_cast<float>(local.x);
                 vertex.y += static_cast<float>(local.y);
                 vertex.z += static_cast<float>(local.z);
+                if (!includePoint(mesh.localBounds,{vertex.x,vertex.y,vertex.z})) {
+                    ChunkMeshData failed;failed.status=SurfaceStatus::CoordinateOutOfRange;return failed;
+                }
                 mesh.vertices.push_back(vertex);
             }
             for (std::uint32_t offset : QuadIndices) mesh.indices.push_back(firstVertex + offset);

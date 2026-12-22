@@ -19,6 +19,7 @@
 #include "src/PlayerPhysics.hpp"
 #include "src/PlayerTestScene.hpp"
 #include "src/PlayerView.hpp"
+#include "src/RenderBenchmark.hpp"
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
 #include "src/MeshEditDemo.hpp"
 #endif
@@ -57,7 +58,14 @@ const char* obstacleLabel(CollisionStatus status) {
 
 } // namespace
 
-int main() {
+int main(int argc,char* argv[]) {
+    const auto command=parseBenchmarkArguments(argc,argv);
+    if (!command.valid) {
+        std::cerr << "Invalid arguments: " << command.error << '\n';return 2;
+    }
+    if (command.help) {
+        std::cout << "Usage: voxel.exe [--benchmark overview|away [--no-vsync]]" << '\n';return 0;
+    }
 
     // Platform startup
     int initializationResult = glfwInit();
@@ -118,6 +126,14 @@ int main() {
         glfwDestroyWindow(window);
         glfwTerminate();
         return 1;
+    }
+
+    if (command.enabled) {
+        const int result=runRenderBenchmark(window,renderer,command);
+        shutdownRenderer(renderer);
+        glfwDestroyWindow(window);
+        glfwTerminate();
+        return result;
     }
 
     CameraState camera;
@@ -264,6 +280,15 @@ int main() {
             std::cout << "View feet: " << view.body.feet[0] << ',' << view.body.feet[1] << ',' << view.body.feet[2]
                 << " | alpha: " << view.alpha << " | mode: " << playerViewModeName(view.mode)
                 << " | view queries: " << view.queriedCells << '\n';
+            for (const auto& mesh:renderer.meshes) {
+                Bounds3 rendered;
+                if (!translateBounds(mesh.localBounds,{mesh.translation[0],mesh.translation[1],mesh.translation[2]},rendered)) continue;
+                std::cout << "Mesh bounds: chunk " << mesh.chunk.x << ',' << mesh.chunk.y << ',' << mesh.chunk.z
+                    << " | local min " << mesh.localBounds.min[0] << ',' << mesh.localBounds.min[1] << ',' << mesh.localBounds.min[2]
+                    << " | local max " << mesh.localBounds.max[0] << ',' << mesh.localBounds.max[1] << ',' << mesh.localBounds.max[2]
+                    << " | render min " << rendered.min[0] << ',' << rendered.min[1] << ',' << rendered.min[2]
+                    << " | render max " << rendered.max[0] << ',' << rendered.max[1] << ',' << rendered.max[2] << '\n';
+            }
         }
         selectionPrintWasDown = printSelection;
         const RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);

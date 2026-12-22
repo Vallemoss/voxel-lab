@@ -16,6 +16,7 @@ struct CameraState;
 struct GpuChunkMesh {
     GridPosition chunk;
     std::array<float, 3> translation{};
+    Bounds3 localBounds; // Copied with the committed mesh, not recomputed while drawing
     GLuint vao = 0;
     GLuint vbo = 0;
     GLuint ebo = 0;

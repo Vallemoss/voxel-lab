@@ -1,0 +1,189 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#include "Benchmark.hpp"
+#include <chrono>
+#include <cmath>
+#include <fstream>
+#include <iomanip>
+#include <locale>
+#include <new>
+#include <set>
+#include <string_view>
+
+namespace {
+BenchmarkCommand invalidCommand(const char* reason) {
+    BenchmarkCommand result;result.error=reason;return result;
+}
+bool sameCounters(const RenderCounters& a,const RenderCounters& b) {
+    return a.blocksSubmitted==b.blocksSubmitted && a.drawCalls==b.drawCalls
+        && a.indicesSubmitted==b.indicesSubmitted && a.lineVerticesSubmitted==b.lineVerticesSubmitted;
+}
+std::string oneLine(std::string value) {
+    for (char& c:value) if (c=='\r' || c=='\n') c=' ';
+    return value;
+}
+bool validKey(const std::string& key) {
+    if (key.empty()) return false;
+    for (unsigned char c:key)
+        if (!((c>='a'&&c<='z') || (c>='A'&&c<='Z') || (c>='0'&&c<='9') || c=='_' || c=='-' || c=='.')) return false;
+    return true;
+}
+} // namespace
+
+BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
+    if (argc<1 || argv==nullptr) return invalidCommand("invalid argument array");
+    BenchmarkCommand result;
+    bool haveSwapFlag=false;
+    for (int i=1;i<argc;++i) {
+        if (argv[i]==nullptr) return invalidCommand("null argument");
+        const std::string_view arg(argv[i]);
+        if (arg=="--help") {
+            if (argc!=2) return invalidCommand("--help must be used alone");
+            result.help=true;
+        } else if (arg=="--benchmark") {
+            if (result.enabled || i+1>=argc || argv[i+1]==nullptr) return invalidCommand("expected one benchmark case");
+            const std::string_view name(argv[++i]);
+            if (name=="overview") result.scene=BenchmarkCase::Overview;
+            else if (name=="away") result.scene=BenchmarkCase::Away;
+            else return invalidCommand("benchmark case must be overview or away");
+            result.enabled=true;
+        } else if (arg=="--no-vsync") {
+            if (haveSwapFlag) return invalidCommand("duplicate --no-vsync");
+            haveSwapFlag=true;result.swapInterval=0;
+        } else return invalidCommand("unknown command-line argument");
+    }
+    if (haveSwapFlag && !result.enabled) return invalidCommand("--no-vsync requires --benchmark");
+    result.valid=true;
+    return result;
+}
+
+const char* benchmarkCaseName(BenchmarkCase scene) {
+    switch (scene) {
+        case BenchmarkCase::Overview:return "overview";
+        case BenchmarkCase::Away:return "away";
+    }
+    return "unknown";
+}
+
+bool beginBenchmark(BenchmarkSession& session,const BenchmarkPlan& plan) {
+    if (!std::isfinite(plan.warmupSeconds) || plan.warmupSeconds<0.0
+        || !std::isfinite(plan.captureSeconds) || plan.captureSeconds<=0.0
+        || plan.maxSamples==0 || plan.maxSamples>BenchmarkHardSampleLimit) return false;
+    BenchmarkSession next;next.plan=plan;
+    next.phase=plan.warmupSeconds==0.0?BenchmarkPhase::Capturing:BenchmarkPhase::WarmingUp;
+    try { next.samples.reserve(plan.maxSamples); }
+    catch (const std::bad_alloc&) { return false; }
+    session=std::move(next);
+    return true;
+}
+
+void abortBenchmark(BenchmarkSession& session,BenchmarkAbort reason) {
+    if (session.phase==BenchmarkPhase::Completed || session.phase==BenchmarkPhase::Aborted) return;
+    session.phase=BenchmarkPhase::Aborted;session.reason=reason;
+}
+
+bool recordBenchmarkInterval(BenchmarkSession& session,double seconds,const RenderCounters& counters) {
+    if (session.phase==BenchmarkPhase::Completed || session.phase==BenchmarkPhase::Aborted) return false;
+    if (!std::isfinite(seconds) || seconds<=0.0) {
+        abortBenchmark(session,BenchmarkAbort::InvalidInterval);return false;
+    }
+    if (session.phase==BenchmarkPhase::WarmingUp) {
+        if (!std::isfinite(session.warmedSeconds+seconds)) {
+            abortBenchmark(session,BenchmarkAbort::InvalidInterval);return false;
+        }
+        session.warmedSeconds+=seconds;
+        // Discard the entire crossing interval: it belongs to warm-up, not the capture
+        if (session.warmedSeconds>=session.plan.warmupSeconds) session.phase=BenchmarkPhase::Capturing;
+        return true;
+    }
+    if (!session.samples.empty() && !sameCounters(counters,session.samples.front().counters)) {
+        abortBenchmark(session,BenchmarkAbort::CountersChanged);return false;
+    }
+    if (session.samples.size()>=session.plan.maxSamples) {
+        abortBenchmark(session,BenchmarkAbort::SampleLimit);return false;
+    }
+    if (!std::isfinite(session.performance.session.elapsedSeconds+seconds)) {
+        abortBenchmark(session,BenchmarkAbort::InvalidInterval);return false;
+    }
+    if (!recordFrameSample(session.performance,seconds,counters)) {
+        abortBenchmark(session,BenchmarkAbort::InvalidInterval);return false;
+    }
+    session.samples.push_back({seconds,counters}); // Capacity was reserved before warm-up
+    if (session.performance.session.elapsedSeconds>=session.plan.captureSeconds) session.phase=BenchmarkPhase::Completed;
+    else if (session.samples.size()==session.plan.maxSamples) abortBenchmark(session,BenchmarkAbort::SampleLimit);
+    return true;
+}
+
+const char* benchmarkAbortName(BenchmarkAbort reason) {
+    switch (reason) {
+        case BenchmarkAbort::None:return "none";
+        case BenchmarkAbort::InvalidInterval:return "invalid_interval";
+        case BenchmarkAbort::CountersChanged:return "counters_changed";
+        case BenchmarkAbort::SampleLimit:return "sample_limit";
+        case BenchmarkAbort::FocusLost:return "focus_lost";
+        case BenchmarkAbort::FramebufferChanged:return "framebuffer_changed";
+        case BenchmarkAbort::WindowClosed:return "window_closed";
+        case BenchmarkAbort::GraphicsError:return "graphics_error";
+    }
+    return "unknown";
+}
+
+bool saveBenchmark(const std::filesystem::path& root,BenchmarkCase scene,const BenchmarkSession& session,
+    const BenchmarkMetadata& metadata,std::filesystem::path& savedDirectory,std::string& error) {
+    error.clear();
+    if ((scene!=BenchmarkCase::Overview && scene!=BenchmarkCase::Away)
+        || (session.phase!=BenchmarkPhase::Completed && session.phase!=BenchmarkPhase::Aborted)) {
+        error="benchmark has no final result";return false;
+    }
+    std::set<std::string> keys={"format_version","status","abort_reason","scope","case","warmup_target_seconds",
+        "warmup_measured_seconds","capture_target_seconds","sample_limit","samples","active_sampled_seconds",
+        "fps","average_frame_ms","max_frame_ms","last_blocks","last_draws","last_triangles","last_line_vertices"};
+    for (const auto& [key,value]:metadata) {
+        (void)value;
+        if (!validKey(key) || !keys.insert(key).second) {error="invalid or duplicate metadata key";return false;}
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(root,ec);
+    if (ec) {error="cannot create benchmark output root: "+ec.message();return false;}
+    const auto stamp=std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    std::filesystem::path directory;
+    bool created=false;
+    for (int attempt=0;attempt<1000;++attempt) {
+        directory=root/(std::string(benchmarkCaseName(scene))+"-"+std::to_string(stamp)+"-"+std::to_string(attempt));
+        created=std::filesystem::create_directory(directory,ec);
+        if (ec) {error="cannot reserve benchmark directory: "+ec.message();return false;}
+        if (created) break;
+    }
+    if (!created) {error="benchmark directory attempts exhausted";return false;}
+    std::ofstream frames(directory/"frames.csv.tmp");frames.imbue(std::locale::classic());
+    frames<<"sample,frame_seconds,blocks,draws,triangles,line_vertices\n"<<std::setprecision(17);
+    for (std::size_t i=0;i<session.samples.size();++i) {
+        const auto& sample=session.samples[i];const auto& c=sample.counters;
+        frames<<i<<','<<sample.seconds<<','<<c.blocksSubmitted<<','<<c.drawCalls<<','
+            <<submittedTriangles(c)<<','<<c.lineVerticesSubmitted<<'\n';
+    }
+    frames.close();
+    if (!frames) {error="failed to write benchmark CSV; partial files preserved";return false;}
+    std::ofstream summary(directory/"summary.txt.tmp");summary.imbue(std::locale::classic());summary<<std::setprecision(17);
+    const auto& stats=session.performance.session;
+    summary<<"format_version=1\nstatus="<<(session.phase==BenchmarkPhase::Completed?"completed":"aborted")
+        <<"\nabort_reason="<<benchmarkAbortName(session.reason)<<"\nscope=static_render_swap_cadence\ncase="<<benchmarkCaseName(scene)
+        <<"\nwarmup_target_seconds="<<session.plan.warmupSeconds<<"\nwarmup_measured_seconds="<<session.warmedSeconds
+        <<"\ncapture_target_seconds="<<session.plan.captureSeconds<<"\nsample_limit="<<session.plan.maxSamples
+        <<"\nsamples="<<stats.sampleCount<<"\nactive_sampled_seconds="<<stats.elapsedSeconds
+        <<"\nfps="<<framesPerSecond(stats)<<"\naverage_frame_ms="<<averageFrameMilliseconds(stats)
+        <<"\nmax_frame_ms="<<stats.maxFrameSeconds*1000<<"\nlast_blocks="<<stats.lastFrame.blocksSubmitted
+        <<"\nlast_draws="<<stats.lastFrame.drawCalls<<"\nlast_triangles="<<submittedTriangles(stats.lastFrame)
+        <<"\nlast_line_vertices="<<stats.lastFrame.lineVerticesSubmitted<<'\n';
+    for (const auto& [key,value]:metadata) summary<<key<<'='<<oneLine(value)<<'\n';
+    summary.close();
+    if (!summary) {error="failed to write benchmark summary; partial files preserved";return false;}
+    std::filesystem::rename(directory/"frames.csv.tmp",directory/"frames.csv",ec);
+    if (!ec) std::filesystem::rename(directory/"summary.txt.tmp",directory/"summary.txt",ec);
+    if (ec) {error="cannot publish completed report files: "+ec.message();return false;}
+    savedDirectory=directory;
+    return true;
+}
