@@ -64,7 +64,7 @@ int main(int argc,char* argv[]) {
         std::cerr << "Invalid arguments: " << command.error << '\n';return 2;
     }
     if (command.help) {
-        std::cout << "Usage: voxel.exe [--benchmark overview|away [--no-vsync]]" << '\n';return 0;
+        std::cout << "Usage: voxel.exe [--no-frustum] [--benchmark overview|away [--no-vsync]]" << '\n';return 0;
     }
 
     // Platform startup
@@ -122,14 +122,16 @@ int main(int argc,char* argv[]) {
     std::cout << "World storage: " << regionCount << " regions; " << regionCount * RegionChunkCount
         << " allocated chunks; " << regionCount * RegionCellCount << " cell capacity" << '\n';
     RendererState renderer;
+    renderer.frustumCullingEnabled = command.frustumCullingEnabled;
     if (!initializeRenderer(renderer, world)) {
         glfwDestroyWindow(window);
         glfwTerminate();
         return 1;
     }
 
+    std::cout << "Frustum culling: " << (renderer.frustumCullingEnabled ? "on" : "off") << '\n';
     if (command.enabled) {
-        const int result=runRenderBenchmark(window,renderer,command);
+        const int result=runRenderBenchmark(window,renderer,command,BenchmarkPlan{});
         shutdownRenderer(renderer);
         glfwDestroyWindow(window);
         glfwTerminate();
@@ -290,8 +292,14 @@ int main(int argc,char* argv[]) {
                     << " | render max " << rendered.max[0] << ',' << rendered.max[1] << ',' << rendered.max[2] << '\n';
             }
         }
+        const bool selectionPrintWasDownForFrame = selectionPrintWasDown;
         selectionPrintWasDown = printSelection;
         const RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
+        if (printSelection && !selectionPrintWasDownForFrame) {
+            std::cout << "Chunk meshes: considered " << counters.meshesConsidered << "; submitted "
+                << counters.meshesSubmitted << "; culled " << counters.meshesCulled
+                << " | frustum " << (renderer.frustumCullingEnabled ? "on" : "off") << '\n';
+        }
         glfwSwapBuffers(window);
         const double frameEnd = glfwGetTime();
 

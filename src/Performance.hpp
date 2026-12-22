@@ -17,6 +17,9 @@ struct RenderCounters {
     std::size_t drawCalls = 0;
     std::size_t indicesSubmitted = 0;
     std::size_t lineVerticesSubmitted = 0;
+    std::size_t meshesConsidered = 0;
+    std::size_t meshesSubmitted = 0;
+    std::size_t meshesCulled = 0;
 };
 
 struct FrameStatistics {

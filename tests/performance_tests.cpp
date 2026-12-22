@@ -27,7 +27,10 @@ bool sameStatistics(const FrameStatistics& first, const FrameStatistics& second)
         && first.lastFrame.blocksSubmitted == second.lastFrame.blocksSubmitted
         && first.lastFrame.drawCalls == second.lastFrame.drawCalls
         && first.lastFrame.indicesSubmitted == second.lastFrame.indicesSubmitted
-        && first.lastFrame.lineVerticesSubmitted == second.lastFrame.lineVerticesSubmitted;
+        && first.lastFrame.lineVerticesSubmitted == second.lastFrame.lineVerticesSubmitted
+        && first.lastFrame.meshesConsidered == second.lastFrame.meshesConsidered
+        && first.lastFrame.meshesSubmitted == second.lastFrame.meshesSubmitted
+        && first.lastFrame.meshesCulled == second.lastFrame.meshesCulled;
 }
 
 void testEmptyState() {
@@ -79,6 +82,17 @@ void testLineDraws() {
     assert(formatPerformanceTitle(performance.window).find("draws 3 | tris 12 | line verts 28") != std::string::npos);
 }
 
+void testMeshCounters() {
+    RenderCounters counters{0, 1, 0, 4, 4, 0, 4};
+    PerformanceState performance;
+    assert(recordFrameSample(performance, 0.01, counters));
+    const auto& last = performance.session.lastFrame;
+    assert(last.meshesConsidered == 4 && last.meshesSubmitted == 0 && last.meshesCulled == 4);
+    assert(formatPerformanceTitle(performance.session).find("meshes 0/4 | culled 4") != std::string::npos);
+    resetPerformanceWindow(performance);
+    assert(performance.session.lastFrame.meshesCulled == 4);
+}
+
 void testReportAndPauseReset() {
     PerformanceState performance;
     RenderCounters counters;
@@ -104,6 +118,9 @@ void testInvalidSamples() {
     PerformanceState performance;
     RenderCounters counters;
     counters.blocksSubmitted = 7;
+    counters.meshesConsidered = 4;
+    counters.meshesSubmitted = 1;
+    counters.meshesCulled = 3;
     assert(recordFrameSample(performance, 0.020, counters));
     const PerformanceState before = performance;
     assert(!recordFrameSample(performance, 0.0, counters));
@@ -121,6 +138,7 @@ int main() {
     testEmptyState();
     testUnequalDurations();
     testLineDraws();
+    testMeshCounters();
     testReportAndPauseReset();
     testInvalidSamples();
     std::cout << "Performance tests passed; aggregation, counters, reset and invalid samples" << '\n';

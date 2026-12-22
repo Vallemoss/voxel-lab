@@ -84,5 +84,9 @@ std::string formatPerformanceTitle(const FrameStatistics& statistics) {
     if (statistics.lastFrame.lineVerticesSubmitted != 0) {
         title << " | line verts " << statistics.lastFrame.lineVerticesSubmitted;
     }
+    if (statistics.lastFrame.meshesConsidered != 0) {
+        title << " | meshes " << statistics.lastFrame.meshesSubmitted << '/'
+            << statistics.lastFrame.meshesConsidered << " | culled " << statistics.lastFrame.meshesCulled;
+    }
     return title.str();
 }

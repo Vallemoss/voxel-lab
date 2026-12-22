@@ -50,6 +50,7 @@ int runRenderBenchmark(GLFWwindow* window,const RendererState& renderer,const Be
             {"source_tree_at_configure",VoxelSourceTreeAtConfigure},{"build_info_scope","CMake configure-time context; not a binary fingerprint"},
             {"gl_vendor",glText(GL_VENDOR)},{"gl_renderer",glText(GL_RENDERER)},{"gl_version",glText(GL_VERSION)},
             {"requested_swap_interval",std::to_string(command.swapInterval)},
+            {"frustum_culling",renderer.frustumCullingEnabled?"on":"off"},
             {"camera_render_eye",pointText({camera.position.x,camera.position.y,camera.position.z})},
             {"camera_yaw",number(camera.yawDegrees)},{"camera_pitch",number(camera.pitchDegrees)},
             {"vertical_fov_degrees",number(renderer.verticalFovDegrees)},

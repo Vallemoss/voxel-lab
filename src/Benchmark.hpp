@@ -17,6 +17,7 @@ struct BenchmarkCommand {
     bool help=false;
     BenchmarkCase scene=BenchmarkCase::Overview;
     int swapInterval=1;
+    bool frustumCullingEnabled=true;
     const char* error=nullptr;
 };
 BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv);

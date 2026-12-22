@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "Renderer.hpp"
+#include "Frustum.hpp"
 #include "Camera.hpp"
 #include "World.hpp"
 #include "SceneSpace.hpp"
@@ -457,6 +458,14 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     const glm::mat4 view = glm::lookAtRH(camera.position, camera.position + forward, camera.worldUp);
     const float aspect = static_cast<float>(frameBufferWidth) / static_cast<float>(frameBufferHeight);
     const glm::mat4 projection = glm::perspectiveRH_NO(glm::radians(renderer.verticalFovDegrees), aspect, renderer.nearPlane, renderer.farPlane);
+    // Extract once per frame from the same float projection/view used for drawing
+    ClipMatrix clipMatrix{};
+    if (renderer.frustumCullingEnabled) {
+        const glm::mat4 clip = projection * view;
+        for (int column = 0; column < 4; ++column)
+            for (int row = 0; row < 4; ++row) clipMatrix[column * 4 + row] = clip[column][row];
+    }
+    const Frustum frustum = renderer.frustumCullingEnabled ? extractFrustum(clipMatrix) : Frustum{};
     glViewport(0, 0, frameBufferWidth, frameBufferHeight);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glUseProgram(renderer.shaderProgram);
@@ -467,6 +476,15 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(renderer.outlineDepthFactor, renderer.outlineDepthUnits);
     for (const GpuChunkMesh& mesh : renderer.meshes) {
+        ++counters.meshesConsidered;
+        Bounds3 renderedBounds;
+        if (renderer.frustumCullingEnabled
+            && translateBounds(mesh.localBounds, {mesh.translation[0], mesh.translation[1], mesh.translation[2]}, renderedBounds)
+            && !mayIntersectFrustum(frustum, renderedBounds)) {
+            ++counters.meshesCulled;
+            continue;
+        }
+        ++counters.meshesSubmitted;
         const glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(mesh.translation[0], mesh.translation[1], mesh.translation[2]));
         glUniformMatrix4fv(renderer.modelLocation, 1, GL_FALSE, glm::value_ptr(model));
         glBindVertexArray(mesh.vao);

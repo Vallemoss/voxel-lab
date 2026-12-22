@@ -18,7 +18,8 @@ BenchmarkCommand invalidCommand(const char* reason) {
 }
 bool sameCounters(const RenderCounters& a,const RenderCounters& b) {
     return a.blocksSubmitted==b.blocksSubmitted && a.drawCalls==b.drawCalls
-        && a.indicesSubmitted==b.indicesSubmitted && a.lineVerticesSubmitted==b.lineVerticesSubmitted;
+        && a.indicesSubmitted==b.indicesSubmitted && a.lineVerticesSubmitted==b.lineVerticesSubmitted
+        && a.meshesConsidered==b.meshesConsidered && a.meshesSubmitted==b.meshesSubmitted && a.meshesCulled==b.meshesCulled;
 }
 std::string oneLine(std::string value) {
     for (char& c:value) if (c=='\r' || c=='\n') c=' ';
@@ -35,7 +36,7 @@ bool validKey(const std::string& key) {
 BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
     if (argc<1 || argv==nullptr) return invalidCommand("invalid argument array");
     BenchmarkCommand result;
-    bool haveSwapFlag=false;
+    bool haveSwapFlag=false,haveFrustumFlag=false;
     for (int i=1;i<argc;++i) {
         if (argv[i]==nullptr) return invalidCommand("null argument");
         const std::string_view arg(argv[i]);
@@ -49,6 +50,9 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
             else if (name=="away") result.scene=BenchmarkCase::Away;
             else return invalidCommand("benchmark case must be overview or away");
             result.enabled=true;
+        } else if (arg=="--no-frustum") {
+            if (haveFrustumFlag) return invalidCommand("duplicate --no-frustum");
+            haveFrustumFlag=true;result.frustumCullingEnabled=false;
         } else if (arg=="--no-vsync") {
             if (haveSwapFlag) return invalidCommand("duplicate --no-vsync");
             haveSwapFlag=true;result.swapInterval=0;
@@ -139,7 +143,7 @@ bool saveBenchmark(const std::filesystem::path& root,BenchmarkCase scene,const B
     }
     std::set<std::string> keys={"format_version","status","abort_reason","scope","case","warmup_target_seconds",
         "warmup_measured_seconds","capture_target_seconds","sample_limit","samples","active_sampled_seconds",
-        "fps","average_frame_ms","max_frame_ms","last_blocks","last_draws","last_triangles","last_line_vertices"};
+        "fps","average_frame_ms","max_frame_ms","last_blocks","last_draws","last_triangles","last_line_vertices","last_meshes_considered","last_meshes_submitted","last_meshes_culled"};
     for (const auto& [key,value]:metadata) {
         (void)value;
         if (!validKey(key) || !keys.insert(key).second) {error="invalid or duplicate metadata key";return false;}
@@ -159,17 +163,17 @@ bool saveBenchmark(const std::filesystem::path& root,BenchmarkCase scene,const B
     }
     if (!created) {error="benchmark directory attempts exhausted";return false;}
     std::ofstream frames(directory/"frames.csv.tmp");frames.imbue(std::locale::classic());
-    frames<<"sample,frame_seconds,blocks,draws,triangles,line_vertices\n"<<std::setprecision(17);
+    frames<<"sample,frame_seconds,blocks,draws,triangles,line_vertices,meshes_considered,meshes_submitted,meshes_culled\n"<<std::setprecision(17);
     for (std::size_t i=0;i<session.samples.size();++i) {
         const auto& sample=session.samples[i];const auto& c=sample.counters;
         frames<<i<<','<<sample.seconds<<','<<c.blocksSubmitted<<','<<c.drawCalls<<','
-            <<submittedTriangles(c)<<','<<c.lineVerticesSubmitted<<'\n';
+            <<submittedTriangles(c)<<','<<c.lineVerticesSubmitted<<','<<c.meshesConsidered<<','<<c.meshesSubmitted<<','<<c.meshesCulled<<'\n';
     }
     frames.close();
     if (!frames) {error="failed to write benchmark CSV; partial files preserved";return false;}
     std::ofstream summary(directory/"summary.txt.tmp");summary.imbue(std::locale::classic());summary<<std::setprecision(17);
     const auto& stats=session.performance.session;
-    summary<<"format_version=1\nstatus="<<(session.phase==BenchmarkPhase::Completed?"completed":"aborted")
+    summary<<"format_version=2\nstatus="<<(session.phase==BenchmarkPhase::Completed?"completed":"aborted")
         <<"\nabort_reason="<<benchmarkAbortName(session.reason)<<"\nscope=static_render_swap_cadence\ncase="<<benchmarkCaseName(scene)
         <<"\nwarmup_target_seconds="<<session.plan.warmupSeconds<<"\nwarmup_measured_seconds="<<session.warmedSeconds
         <<"\ncapture_target_seconds="<<session.plan.captureSeconds<<"\nsample_limit="<<session.plan.maxSamples
@@ -177,7 +181,10 @@ bool saveBenchmark(const std::filesystem::path& root,BenchmarkCase scene,const B
         <<"\nfps="<<framesPerSecond(stats)<<"\naverage_frame_ms="<<averageFrameMilliseconds(stats)
         <<"\nmax_frame_ms="<<stats.maxFrameSeconds*1000<<"\nlast_blocks="<<stats.lastFrame.blocksSubmitted
         <<"\nlast_draws="<<stats.lastFrame.drawCalls<<"\nlast_triangles="<<submittedTriangles(stats.lastFrame)
-        <<"\nlast_line_vertices="<<stats.lastFrame.lineVerticesSubmitted<<'\n';
+        <<"\nlast_line_vertices="<<stats.lastFrame.lineVerticesSubmitted
+        <<"\nlast_meshes_considered="<<stats.lastFrame.meshesConsidered
+        <<"\nlast_meshes_submitted="<<stats.lastFrame.meshesSubmitted
+        <<"\nlast_meshes_culled="<<stats.lastFrame.meshesCulled<<'\n';
     for (const auto& [key,value]:metadata) summary<<key<<'='<<oneLine(value)<<'\n';
     summary.close();
     if (!summary) {error="failed to write benchmark summary; partial files preserved";return false;}

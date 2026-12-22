@@ -19,13 +19,19 @@ bool near(double a,double b) {return std::abs(a-b)<1e-12;}
 BenchmarkCommand parse(std::initializer_list<const char*> args) {
     std::vector<const char*> values(args);return parseBenchmarkArguments(static_cast<int>(values.size()),values.data());
 }
-RenderCounters counts(){return {1055,13,13620,4};}
+RenderCounters counts(){return {1055,13,13620,4,4,4,0};}
 std::string read(const std::filesystem::path& file) {
     std::ifstream in(file);assert(in);return {std::istreambuf_iterator<char>(in),{}};
 }
 void arguments() {
     assert(parse({"voxel.exe"}).valid&&!parse({"voxel.exe"}).enabled);
     assert(parse({"voxel.exe","--help"}).help);
+    assert(parse({"voxel.exe"}).frustumCullingEnabled);
+    assert(parse({"voxel.exe","--no-frustum"}).valid && !parse({"voxel.exe","--no-frustum"}).frustumCullingEnabled);
+    assert(!parse({"voxel.exe","--no-frustum","--no-frustum"}).valid);
+    assert(!parse({"voxel.exe","--help","--no-frustum"}).valid);
+    const auto off=parse({"voxel.exe","--no-frustum","--benchmark","away","--no-vsync"});
+    assert(off.valid && off.enabled && !off.frustumCullingEnabled && off.swapInterval==0);
     const auto one=parse({"voxel.exe","--benchmark","overview"});assert(one.valid&&one.enabled&&one.swapInterval==1);
     const auto two=parse({"voxel.exe","--no-vsync","--benchmark","away"});
     assert(two.valid&&two.scene==BenchmarkCase::Away&&two.swapInterval==0);
@@ -64,6 +70,14 @@ void aborts() {
         assert(beginBenchmark(session,{0,1,10}));assert(!recordBenchmarkInterval(session,value,counts()));
         assert(session.reason==BenchmarkAbort::InvalidInterval&&session.samples.empty());
     }
+    for (int field=0;field<3;++field) {
+        assert(beginBenchmark(session,{0,1,10}));recordBenchmarkInterval(session,0.1,counts());
+        auto other=counts();
+        if(field==0)++other.meshesConsidered;
+        if(field==1)++other.meshesSubmitted;
+        if(field==2)++other.meshesCulled;
+        assert(!recordBenchmarkInterval(session,0.1,other) && session.reason==BenchmarkAbort::CountersChanged);
+    }
     for(auto reason:{BenchmarkAbort::FocusLost,BenchmarkAbort::FramebufferChanged,BenchmarkAbort::WindowClosed}) {
         assert(beginBenchmark(session,{0,1,10}));abortBenchmark(session,reason);
         assert(session.phase==BenchmarkPhase::Aborted&&session.reason==reason);
@@ -79,21 +93,24 @@ void exportFiles() {
     const auto original=read(first/"frames.csv");
     assert(saveBenchmark(root,BenchmarkCase::Overview,session,{},second,error)&&first!=second);
     assert(read(first/"frames.csv")==original);
-    assert(original.starts_with("sample,frame_seconds,blocks,draws,triangles,line_vertices\n"));
+    assert(original.starts_with("sample,frame_seconds,blocks,draws,triangles,line_vertices,meshes_considered,meshes_submitted,meshes_culled\n"));
     std::istringstream lines(original);std::string line;std::getline(lines,line);
     for(std::size_t i=0;i<2;++i) {
         assert(static_cast<bool>(std::getline(lines,line)));std::istringstream fields(line);std::string field;
         std::getline(fields,field,',');assert(std::stoull(field)==i);
         std::getline(fields,field,',');assert(near(std::stod(field),i==0?0.1:0.2));
-        assert(line.ends_with(",1055,13,4540,4"));
+        assert(line.ends_with(",1055,13,4540,4,4,4,0"));
     }
     assert(!std::getline(lines,line));
     const auto summary=read(first/"summary.txt");
     assert(summary.find("status=completed\n")!=std::string::npos&&summary.find("note=one two\n")!=std::string::npos);
+    assert(summary.find("format_version=2\n")!=std::string::npos);
+    assert(summary.find("last_meshes_considered=4\nlast_meshes_submitted=4\nlast_meshes_culled=0\n")!=std::string::npos);
     assert(summary.find("samples=2\n")!=std::string::npos&&!std::filesystem::exists(first/"frames.csv.tmp"));
     std::filesystem::path unchanged=first;
     assert(!saveBenchmark(root,BenchmarkCase::Overview,session,{{"status","forged"}},unchanged,error)&&unchanged==first);
     assert(!saveBenchmark(root,BenchmarkCase::Overview,session,{{"bad\nkey","x"}},unchanged,error));
+    assert(!saveBenchmark(root,BenchmarkCase::Overview,session,{{"last_meshes_culled","forged"}},unchanged,error));
     BenchmarkSession aborted;assert(beginBenchmark(aborted,{0,1,10}));abortBenchmark(aborted,BenchmarkAbort::FocusLost);
     std::filesystem::path partial;
     assert(saveBenchmark(root,BenchmarkCase::Away,aborted,{},partial,error));

@@ -52,6 +52,7 @@ struct RendererState {
     float verticalFovDegrees = 45.0f;
     float nearPlane = 0.1f;
     float farPlane = 100.0f;
+    bool frustumCullingEnabled = true;
 
     RendererState() = default;
     RendererState(const RendererState&) = delete;

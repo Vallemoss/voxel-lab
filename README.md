@@ -10,9 +10,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
-- A 32 × 32 test arena, back-face culling, sixteen CPU tests and CMake/Ninja builds with diagnostics.
+- A 32 × 32 test arena, back-face/frustum culling, seventeen CPU tests and CMake/Ninja builds with diagnostics.
 
-Checkpoint 3.26 adds tight chunk-mesh bounds and controlled overview/away render captures with raw frame-interval CSVs and contextual summaries. Both cases still submit the intact 1,055-block arena; frustum culling is the next rendering milestone. Procedural terrain, inventory and persistence remain planned. No controlled comparison with Minecraft has been made.
+Checkpoint 3.27 adds conservative chunk-frustum culling, submitted/culled mesh counters and an explicit --no-frustum comparison mode. Controlled captures export version-2 CSVs and contextual summaries; cached world geometry remains resident when outside the view. Procedural terrain, inventory and persistence remain planned. No controlled comparison with Minecraft has been made.
 
 ## Build and run on Windows
 
@@ -29,7 +29,7 @@ Run each command after the previous one succeeds. Start the executable from the 
 
 ## Controls
 
-Left click captures the cursor without editing. With capture active: WASD walks horizontally, Space requests one grounded jump per fresh press, the mouse looks, left click breaks and right click places. Shift has no movement action. Use 1/2 for Grass/Dirt, Escape to release, R for a collision-checked pose reset and F9 for physical/visual and mesh-bound diagnostics and F10 to toggle interpolation. R preserves edited blocks and refuses an obstructed reset. Holding an edit button or Space does not repeat the action; gravity continues with a free cursor while the window is active.
+Left click captures the cursor without editing. With capture active: WASD walks horizontally, Space requests one grounded jump per fresh press, the mouse looks, left click breaks and right click places. Shift has no movement action. Use 1/2 for Grass/Dirt, Escape to release, R for a collision-checked pose reset and F9 for physical/visual, mesh-bound and culling diagnostics; F10 toggles interpolation. R preserves edited blocks and refuses an obstructed reset. Holding an edit button or Space does not repeat the action; gravity continues with a free cursor while the window is active.
 
 ## Documentation
 
