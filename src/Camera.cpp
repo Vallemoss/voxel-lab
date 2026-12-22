@@ -25,11 +25,6 @@ glm::vec3 cameraForward(const CameraState& camera) {
     return glm::normalize(direction);
 }
 
-// Camera timing: cap interruptions to avoid large steps
-float cameraDeltaTime(double elapsedSeconds) {
-    return static_cast<float>(glm::clamp(elapsedSeconds, 0.0, 0.1));
-}
-
 // Orientation: wrap yaw and limit pitch
 void rotateCamera(CameraState& camera, float yawDeltaDegrees, float pitchDeltaDegrees) {
     camera.yawDegrees = std::remainder(camera.yawDegrees + yawDeltaDegrees, 360.0f);

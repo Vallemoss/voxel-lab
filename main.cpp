@@ -16,6 +16,8 @@
 #include "src/BlockEditing.hpp"
 #include "src/SceneSpace.hpp"
 #include "src/PlayerMovement.hpp"
+#include "src/PlayerPhysics.hpp"
+#include "src/PlayerTestScene.hpp"
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
 #include "src/MeshEditDemo.hpp"
 #endif
@@ -92,7 +94,7 @@ int main() {
 
     // Scene and controls
     World world;
-    if (!initializeTestWorld(world)) {
+    if (!initializePlayerTestWorld(world)) {
         std::cerr << "Failed to initialize the test scene within the region limit" << '\n';
         glfwDestroyWindow(window);
         glfwTerminate();
@@ -120,9 +122,10 @@ int main() {
         glfwTerminate();
         return 1;
     }
+    PlayerPhysicsState physics;
     InputState input;
     attachInput(window, input);
-    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; WASD move; Space up; Shift down; Escape releases; R requests a safe reset" << '\n';
+    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset" << '\n';
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
     MeshEditDemoState meshDemo;
@@ -158,6 +161,7 @@ int main() {
                 performancePaused = true;
             }
             hasFrameBaseline = false;
+            pausePlayerPhysics(physics);
             glfwWaitEventsTimeout(0.1);
             previousTime = glfwGetTime();
             continue;
@@ -171,21 +175,29 @@ int main() {
         updateMeshEditDemo(window, meshDemo, world);
 #endif
 
-        // Body owns position; resolve motion after development-world edits and before player edits
-        if (input.resetRequested && !resetPlayerPose(world, player, camera)) {
-            std::cerr << "Reset rejected: spawn volume is blocked or unavailable" << '\n';
+        // Fixed-step body physics follows development edits; reset never teleports into a solid
+        if (input.resetRequested) {
+            if (resetPlayerPose(world, player, camera)) physics = {};
+            else std::cerr << "Reset rejected: spawn volume is blocked or unavailable" << '\n';
+            pausePlayerPhysics(physics);
         }
-        const CollisionVector requested = input.resetRequested ? CollisionVector{} : input.requestedMove;
-        PlayerMoveResult motion = movePlayer(world, player, requested);
-        if (motion.status == PlayerMoveStatus::InitialBlocked) {
+        if (!input.mouseCaptured) physics.jumpPending = false;
+        PlayerPhysicsResult simulation = advancePlayerPhysics(world, player, physics, input.requestedVelocity,
+            input.jumpRequested && !input.resetRequested, input.resetRequested ? 0.0 : input.frameSeconds);
+        if (simulation.status != PlayerPhysicsStatus::Completed
+            && simulation.motion.status == PlayerMoveStatus::InitialBlocked) {
             std::cerr << "Current player volume became blocked or unknown; trying the safe spawn" << '\n';
-            if (resetPlayerPose(world, player, camera)) motion = movePlayer(world, player, {});
+            if (resetPlayerPose(world, player, camera)) {
+                physics = {};
+                simulation = advancePlayerPhysics(world, player, physics, {}, false, 0.0);
+            }
         }
-        if (motion.status != PlayerMoveStatus::Completed || !syncCameraPosition(camera, player)) {
-            std::cerr << "Failed to update the player body safely" << '\n';
+        if (simulation.status != PlayerPhysicsStatus::Completed || !syncCameraPosition(camera, player)) {
+            std::cerr << "Failed to update player physics safely" << '\n';
             applicationFailed = true;
             break;
         }
+        const auto& motion = simulation.motion;
 
         // Apply a fresh data query; the visual target is recalculated after synchronization
         if (input.editAction != EditAction::None) {
@@ -225,7 +237,10 @@ int main() {
                 << " | applied: " << motion.applied[0] << ',' << motion.applied[1] << ',' << motion.applied[2]
                 << " | blocked XYZ: " << motion.blocked[0] << motion.blocked[1] << motion.blocked[2]
                 << " | obstacle: " << obstacleLabel(motion.lastCollision.status)
-                << " | cell queries: " << motion.queriedCells << '\n';
+                << " | cell queries: " << motion.queriedCells
+                << " | grounded: " << physics.grounded << " | vy: " << physics.verticalVelocity
+                << " | support: " << (physics.support == GroundSupport::Solid ? "solid" : physics.support == GroundSupport::Unknown ? "unknown" : "none")
+                << " | physics ticks: " << simulation.ticks << " | discarded seconds: " << simulation.discardedSeconds << '\n';
         }
         selectionPrintWasDown = printSelection;
         const RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);

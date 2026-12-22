@@ -361,6 +361,10 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             provisional += mesh.missingNeighborFaces;
             represented += mesh.representedBlocks;
         }
+        // Full opaque cubes use outward counterclockwise triangles
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_BACK);
+        glFrontFace(GL_CCW);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
         glClearDepth(1.0);

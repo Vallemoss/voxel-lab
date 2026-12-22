@@ -1,0 +1,119 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#include "PlayerPhysics.hpp"
+#include <algorithm>
+#include <cmath>
+
+namespace {
+
+void collectMotion(PlayerMoveResult& total, const PlayerMoveResult& part) {
+    total.queriedCells += part.queriedCells;
+    for (int axis = 0; axis < 3; ++axis) {
+        total.applied[axis] += part.applied[axis];
+        total.blocked[axis] = total.blocked[axis] || part.blocked[axis];
+    }
+    if (part.lastCollision.status != CollisionStatus::Clear) total.lastCollision = part.lastCollision;
+    total.status = part.status;
+}
+
+// Only a downward known-solid witness can establish support; unknown space is a barrier
+bool updateSupport(const World& world, PlayerBody& body, PlayerPhysicsState& state,
+                   PlayerMoveResult& total, std::size_t maxCells) {
+    state.grounded = false;
+    state.support = GroundSupport::None;
+    if (state.verticalVelocity > 0.0) return true;
+    Aabb box;
+    if (!playerBounds(body, box)) return false;
+    const auto probe = sweepWorldAxis(world, box, 1, -PlayerGroundProbe, maxCells);
+    total.queriedCells += probe.collision.queriedCells;
+    if (probe.collision.status == CollisionStatus::Clear) return true;
+    total.lastCollision = probe.collision;
+    if (probe.collision.status == CollisionStatus::RegionMissing) {
+        state.support = GroundSupport::Unknown;
+        return true;
+    }
+    if (probe.collision.status != CollisionStatus::Solid) return false;
+    const auto snap = movePlayer(world, body, {0.0, probe.distance, 0.0}, maxCells);
+    collectMotion(total, snap);
+    if (snap.status != PlayerMoveStatus::Completed) return false;
+    state.grounded = true;
+    state.support = GroundSupport::Solid;
+    state.verticalVelocity = 0.0;
+    return true;
+}
+
+} // namespace
+
+void pausePlayerPhysics(PlayerPhysicsState& state) {
+    state.accumulator = 0.0;
+    state.jumpPending = false;
+}
+
+PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player, PlayerPhysicsState& state,
+    const CollisionVector& horizontalVelocity, bool jumpPressed, double frameSeconds, std::size_t maxCells) {
+    PlayerPhysicsResult result;
+    if (!std::isfinite(frameSeconds) || frameSeconds < 0.0
+        || !std::isfinite(state.verticalVelocity) || state.verticalVelocity < -PlayerFallSpeedLimit
+        || state.verticalVelocity > PlayerJumpSpeed || !std::isfinite(state.accumulator)
+        || state.accumulator < 0.0 || state.accumulator >= PlayerPhysicsTick) return result;
+    for (double value : horizontalVelocity) if (!std::isfinite(value)) return result;
+    if (horizontalVelocity[1] != 0.0
+        || std::hypot(horizontalVelocity[0], horizontalVelocity[2]) > PlayerWalkSpeed + 1e-6) return result;
+
+    PlayerBody candidate = player;
+    PlayerPhysicsState next = state;
+    // Validate even a zero-tick frame: a development edit may invalidate the current body
+    result.motion = movePlayer(world, candidate, {}, maxCells);
+    if (result.motion.status != PlayerMoveStatus::Completed) {
+        result.status = PlayerPhysicsStatus::MovementFailed;
+        return result;
+    }
+    const double accepted = std::min(frameSeconds, PlayerPhysicsMaxFrame);
+    result.discardedSeconds = frameSeconds - accepted;
+    next.accumulator += accepted;
+    next.jumpPending = next.jumpPending || jumpPressed;
+    // This tolerance belongs only to clock arithmetic, never to collision geometry
+    const std::size_t ticks = std::min(PlayerPhysicsMaxTicks,
+        static_cast<std::size_t>(std::floor((next.accumulator + 1e-12) / PlayerPhysicsTick)));
+    for (std::size_t tick = 0; tick < ticks; ++tick) {
+        if (!updateSupport(world, candidate, next, result.motion, maxCells)) {
+            result.status = PlayerPhysicsStatus::SupportFailed;
+            result.motion.applied = {};
+            return result;
+        }
+        if (next.jumpPending) {
+            if (next.grounded) {
+                next.verticalVelocity = PlayerJumpSpeed;
+                next.grounded = false;
+                next.support = GroundSupport::None;
+                result.jumped = true;
+            }
+            next.jumpPending = false; // No air jump, landing buffer or automatic repeat
+        }
+        next.verticalVelocity = std::max(-PlayerFallSpeedLimit,
+            next.verticalVelocity - PlayerGravity * PlayerPhysicsTick);
+        const auto movement = movePlayer(world, candidate,
+            {horizontalVelocity[0] * PlayerPhysicsTick, next.verticalVelocity * PlayerPhysicsTick,
+             horizontalVelocity[2] * PlayerPhysicsTick}, maxCells);
+        collectMotion(result.motion, movement);
+        if (movement.status != PlayerMoveStatus::Completed) {
+            result.status = PlayerPhysicsStatus::MovementFailed;
+            result.motion.applied = {};
+            return result;
+        }
+        if (movement.blocked[1]) next.verticalVelocity = 0.0;
+        if (!updateSupport(world, candidate, next, result.motion, maxCells)) {
+            result.status = PlayerPhysicsStatus::SupportFailed;
+            result.motion.applied = {};
+            return result;
+        }
+        ++result.ticks;
+    }
+    next.accumulator = std::max(0.0, next.accumulator - ticks * PlayerPhysicsTick);
+    player = candidate;
+    state = next;
+    result.status = PlayerPhysicsStatus::Completed;
+    return result;
+}

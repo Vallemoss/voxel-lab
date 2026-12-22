@@ -6,6 +6,7 @@
 #include "Camera.hpp"
 
 #include <GLFW/glfw3.h>
+#include <cmath>
 
 namespace {
 
@@ -49,7 +50,7 @@ void applyMouseLook(InputState& input, CameraState& camera, double x, double y) 
 }
 
 // Capture, reset and movement controls
-void applyControls(GLFWwindow* window, InputState& input, CameraState& camera, float deltaTime) {
+void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     const bool leftMouseDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
     const bool rightMouseDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
     const bool leftPressed = leftMouseDown && !input.leftMouseWasDown;
@@ -59,6 +60,9 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera, f
     const bool resetDown = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
 
     const bool resetPressed = resetDown && !input.resetKeyWasDown;
+    const bool jumpDown = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
+    const bool jumpPressed = jumpDown && !input.jumpKeyWasDown;
+    input.jumpKeyWasDown = jumpDown;
 
     if (escapeDown) {
         setMouseCapture(window, input, false);
@@ -90,21 +94,20 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera, f
     glfwGetCursorPos(window, &mouseX, &mouseY);
     applyMouseLook(input, camera, mouseX, mouseY);
 
-    // View-relative movement and world-vertical Space/Shift
-    const glm::vec3 forward = cameraForward(camera);
+    // Ground-plane movement ignores pitch; only a fresh captured Space press requests a jump
+    input.jumpRequested = captureWasActive && input.mouseCaptured && !resetPressed && jumpPressed;
+    const float yaw = glm::radians(camera.yawDegrees);
+    const glm::vec3 forward(std::cos(yaw), 0.0f, std::sin(yaw));
     const glm::vec3 right = glm::normalize(glm::cross(forward, camera.worldUp));
     glm::vec3 movement(0.0f);
     if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) movement += forward;
     if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) movement -= forward;
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) movement += right;
     if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) movement -= right;
-    if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS) movement += camera.worldUp;
-    const bool shiftDown = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS;
-    if (shiftDown) movement -= camera.worldUp;
     const float length = glm::length(movement);
     if (length > 0.0f) {
-        const glm::vec3 displacement = (movement / length) * camera.moveSpeed * deltaTime;
-        input.requestedMove = {displacement.x, displacement.y, displacement.z};
+        const glm::vec3 velocity = (movement / length) * static_cast<float>(PlayerWalkSpeed);
+        input.requestedVelocity = {velocity.x, 0.0, velocity.z};
     }
 }
 
@@ -120,7 +123,9 @@ void attachInput(GLFWwindow* window, InputState& input) {
 void detachInput(GLFWwindow* window, InputState& input) {
     setMouseCapture(window, input, false);
     input.editAction = EditAction::None;
-    input.requestedMove = {};
+    input.requestedVelocity = {};
+    input.frameSeconds = 0.0;
+    input.jumpRequested = false;
     input.resetRequested = false;
     glfwSetWindowFocusCallback(window, nullptr);
     glfwSetWindowUserPointer(window, nullptr);
@@ -129,7 +134,9 @@ void detachInput(GLFWwindow* window, InputState& input) {
 // Activity and frame input
 bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, double elapsedSeconds, int framebufferWidth, int framebufferHeight) {
     input.editAction = EditAction::None;
-    input.requestedMove = {};
+    input.requestedVelocity = {};
+    input.frameSeconds = 0.0;
+    input.jumpRequested = false;
     input.resetRequested = false;
     if (input.focusLost) {
         setMouseCapture(window, input, false);
@@ -151,11 +158,13 @@ bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, dou
         input.leftMouseWasDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
         input.rightMouseWasDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
         input.resetKeyWasDown = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
+        input.jumpKeyWasDown = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
     }
     input.wasActive = true;
     if (elapsedSeconds > 0.1) {
         input.firstMouseSample = true;
     }
-    applyControls(window, input, camera, cameraDeltaTime(elapsedSeconds));
+    input.frameSeconds = elapsedSeconds;
+    applyControls(window, input, camera);
     return true;
 }

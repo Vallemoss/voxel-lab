@@ -7,18 +7,16 @@
 
 #include <glm/glm.hpp>
 
-// Render eye pose, orientation and requested flight speed
+// Render eye pose and view orientation; body/physics own movement
 struct CameraState {
     glm::vec3 position{6.0f, 5.0f, 8.0f};
     glm::vec3 worldUp{0.0f, 1.0f, 0.0f};
     float yawDegrees = 0.0f;
     float pitchDegrees = 0.0f;
-    float moveSpeed = 3.0f; // World units per second.
 };
 
 void resetCameraPose(CameraState& camera);
 glm::vec3 cameraForward(const CameraState& camera);
-float cameraDeltaTime(double elapsedSeconds);
 void rotateCamera(CameraState& camera, float yawDeltaDegrees, float pitchDeltaDegrees);
 
 #endif

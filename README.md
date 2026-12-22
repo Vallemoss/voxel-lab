@@ -8,11 +8,11 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
 - Native 64 × 64 block textures and cached meshes built from exposed faces.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
-- Time-based colliding flight, body-derived camera, bounded ray selection and block editing.
-- Swept player-body movement, wall sliding, safe pose reset and body-aware placement protection.
-- Eleven independent CPU tests, CMake/Ninja builds and basic performance diagnostics.
+- Fixed-tick walking, gravity, grounded contact, jumping and a body-derived camera.
+- Swept collision, wall sliding, safe pose reset, bounded ray editing and body-aware placement protection.
+- A 32 × 32 test arena, back-face culling, thirteen CPU tests and CMake/Ninja builds with diagnostics.
 
-Checkpoint 3.23 integrates the player body with runtime movement and placement. The unchanged default fixture has 27 occupied blocks; unknown regions block travel. Gravity, grounded movement, jumping, procedural terrain, inventory and persistence remain planned. No controlled comparison with Minecraft has been made.
+Checkpoint 3.24 adds gravity and jumping with physics ticks at 120 Hz. The unchanged arena contains 1,055 occupied blocks; the original 27-block CPU fixture remains separate. Missing regions block travel without counting as solid ground. Procedural terrain, inventory, persistence, visual interpolation and step/slope handling remain planned. No controlled comparison with Minecraft has been made.
 
 ## Build and run on Windows
 
@@ -29,7 +29,7 @@ Run each command after the previous one succeeds. Start the executable from the 
 
 ## Controls
 
-Left click captures the cursor without editing. With capture active: WASD moves, Space/Shift flies up/down, the mouse looks, left click breaks and right click places. Movement respects the player volume; placement rejects body penetration. Use 1/2 for Grass/Dirt, Escape to release, R for a collision-checked initial player/camera pose and F9 for selection, framebuffer and movement diagnostics. R preserves edited blocks and refuses an obstructed reset. Holding an edit button does not repeat the action.
+Left click captures the cursor without editing. With capture active: WASD walks horizontally, Space requests one grounded jump per fresh press, the mouse looks, left click breaks and right click places. Shift has no movement action. Use 1/2 for Grass/Dirt, Escape to release, R for a collision-checked pose reset and F9 for selection, framebuffer and physics diagnostics. R preserves edited blocks and refuses an obstructed reset. Holding an edit button or Space does not repeat the action; gravity continues with a free cursor while the window is active.
 
 ## Documentation
 
