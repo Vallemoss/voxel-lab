@@ -77,7 +77,7 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera, f
     }
 
     if (resetPressed) {
-        resetCameraPose(camera);
+        input.resetRequested = true;
         input.firstMouseSample = true;
     }
     input.resetKeyWasDown = resetDown;
@@ -101,7 +101,11 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera, f
     if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS) movement += camera.worldUp;
     const bool shiftDown = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS;
     if (shiftDown) movement -= camera.worldUp;
-    moveCamera(camera, movement, deltaTime);
+    const float length = glm::length(movement);
+    if (length > 0.0f) {
+        const glm::vec3 displacement = (movement / length) * camera.moveSpeed * deltaTime;
+        input.requestedMove = {displacement.x, displacement.y, displacement.z};
+    }
 }
 
 } // namespace
@@ -116,6 +120,8 @@ void attachInput(GLFWwindow* window, InputState& input) {
 void detachInput(GLFWwindow* window, InputState& input) {
     setMouseCapture(window, input, false);
     input.editAction = EditAction::None;
+    input.requestedMove = {};
+    input.resetRequested = false;
     glfwSetWindowFocusCallback(window, nullptr);
     glfwSetWindowUserPointer(window, nullptr);
 }
@@ -123,6 +129,8 @@ void detachInput(GLFWwindow* window, InputState& input) {
 // Activity and frame input
 bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, double elapsedSeconds, int framebufferWidth, int framebufferHeight) {
     input.editAction = EditAction::None;
+    input.requestedMove = {};
+    input.resetRequested = false;
     if (input.focusLost) {
         setMouseCapture(window, input, false);
         input.focusLost = false;

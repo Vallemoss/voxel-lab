@@ -30,14 +30,6 @@ float cameraDeltaTime(double elapsedSeconds) {
     return static_cast<float>(glm::clamp(elapsedSeconds, 0.0, 0.1));
 }
 
-// Normalized movement
-void moveCamera(CameraState& camera, const glm::vec3& movement, float deltaTime) {
-    const float length = glm::length(movement);
-    if (length > 0.0f) {
-        camera.position += (movement / length) * camera.moveSpeed * deltaTime;
-    }
-}
-
 // Orientation: wrap yaw and limit pitch
 void rotateCamera(CameraState& camera, float yawDeltaDegrees, float pitchDeltaDegrees) {
     camera.yawDegrees = std::remainder(camera.yawDegrees + yawDeltaDegrees, 360.0f);

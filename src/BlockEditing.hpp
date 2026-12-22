@@ -6,12 +6,13 @@
 #define VOXEL_LAB_BLOCK_EDITING_HPP
 
 #include "Raycast.hpp"
+#include "PlayerBody.hpp"
 
 enum class EditAction { None, Break, Place };
 enum class EditStatus {
     NoAction, Applied, NoTarget, RegionMissing, InvalidRay, TraversalLimit,
     CoordinateOutOfRange, InitialCellSolid, InvalidFace, Occupied,
-    CameraOverlap, InvalidMaterial, InvalidAction, WriteRejected, AllocationFailed
+    CameraOverlap, PlayerOverlap, InvalidPlayerBody, InvalidMaterial, InvalidAction, WriteRejected, AllocationFailed
 };
 
 struct EditResult {
@@ -29,6 +30,10 @@ bool adjacentBlockPosition(const GridPosition& block, const GridPosition& normal
 EditResult applyBlockEdit(World& world, EditAction action, const RayVector& origin, const RayVector& direction,
                          BlockType material = BlockType::Grass, double reach = BlockSelectionReach,
                          std::size_t maxCells = 128);
+// Runtime entry point: ray origin is derived from this body, and placement protects its full box
+EditResult applyPlayerBlockEdit(World& world, const PlayerBody& player, EditAction action, const RayVector& direction,
+                               BlockType material = BlockType::Grass, double reach = BlockSelectionReach,
+                               std::size_t maxCells = 128);
 std::string formatEditResult(const EditResult& result);
 
 #endif

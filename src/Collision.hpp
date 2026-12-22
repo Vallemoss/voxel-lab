@@ -27,7 +27,7 @@ constexpr std::size_t CollisionDefaultCellLimit = 256;
 constexpr std::size_t CollisionHardCellLimit = 4096;
 static_assert(CollisionDefaultCellLimit > 0 && CollisionDefaultCellLimit <= CollisionHardCellLimit,
               "Default collision budget must be positive and fit the hard limit");
-enum class CollisionStatus { Clear, Solid, RegionMissing, InvalidBox, InvalidBudget, CoordinateOutOfRange, CellLimit };
+enum class CollisionStatus { Clear, Solid, RegionMissing, InvalidBox, InvalidBudget, CoordinateOutOfRange, CellLimit, InvalidMotion };
 
 struct CollisionResult {
     CollisionStatus status = CollisionStatus::InvalidBox;
@@ -39,5 +39,14 @@ struct CollisionResult {
 // Global coordinates, no mutation/allocation; only Clear proves the entire box is known empty
 CollisionResult queryWorldBox(const World& world, const Aabb& box,
                               std::size_t maxCells = CollisionDefaultCellLimit);
+
+struct AxisSweepResult {
+    CollisionResult collision;
+    double distance = 0.0; // Signed travel; contact/missing cells can shorten it
+};
+
+// Only one axis moves: the union box is the actual swept volume, not an endpoint check
+AxisSweepResult sweepWorldAxis(const World& world, const Aabb& box, int axis, double distance,
+                               std::size_t maxCells = CollisionDefaultCellLimit);
 
 #endif

@@ -1,18 +1,18 @@
 # VOXEL LAB
 
-A study project focused on learning C++, Computer Graphics, and Game Engines, centered on a game featuring procedural world generation with voxels!
+A C++ voxel-game study project with an original renderer, developed through tested milestones in programming, computer graphics and world simulation.
 
 ## Current state
 
-I am building the game and its renderer in C++20 with OpenGL 3.3 Core, GLFW, GLAD and GLM.
+The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
 - Native 64 × 64 block textures and cached meshes built from exposed faces.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
-- Free-flight camera, bounded ray selection, block breaking and Grass/Dirt placement.
-- Player-body bounds, feet/eye conversion and bounded CPU collision queries.
-- Nine independent CPU tests, CMake/Ninja builds and basic performance diagnostics.
+- Time-based colliding flight, body-derived camera, bounded ray selection and block editing.
+- Swept player-body movement, wall sliding, safe pose reset and body-aware placement protection.
+- Eleven independent CPU tests, CMake/Ninja builds and basic performance diagnostics.
 
-The current default fixture has 27 occupied blocks. The collision queries are tested CPU APIs; the game still uses free flight and camera-point placement protection. The next checkpoint is 3.23: integrate the body with movement and placement safety. Procedural terrain, gravity, inventory and persistence remain planned. No controlled comparison with Minecraft has been made.
+Checkpoint 3.23 integrates the player body with runtime movement and placement. The unchanged default fixture has 27 occupied blocks; unknown regions block travel. Gravity, grounded movement, jumping, procedural terrain, inventory and persistence remain planned. No controlled comparison with Minecraft has been made.
 
 ## Build and run on Windows
 
@@ -29,14 +29,14 @@ Run each command after the previous one succeeds. Start the executable from the 
 
 ## Controls
 
-Click left to capture the cursor without editing. With capture active: WASD moves, Space/Shift moves up/down, the mouse looks, left click breaks and right click places. Use 1/2 for Grass/Dirt, Escape to release, R to reset only the camera and F9 for selection/framebuffer diagnostics. Holding an edit button does not repeat the action.
+Left click captures the cursor without editing. With capture active: WASD moves, Space/Shift flies up/down, the mouse looks, left click breaks and right click places. Movement respects the player volume; placement rejects body penetration. Use 1/2 for Grass/Dirt, Escape to release, R for a collision-checked initial player/camera pose and F9 for selection, framebuffer and movement diagnostics. R preserves edited blocks and refuses an obstructed reset. Holding an edit button does not repeat the action.
 
 ## Documentation
 
 | Topic | Wiki pages |
 | --- | --- |
 | Start and test | [Home](https://github.com/Vallemoss/voxel-lab/wiki/Home) · [Getting Started](https://github.com/Vallemoss/voxel-lab/wiki/Getting-Started) · [Testing](https://github.com/Vallemoss/voxel-lab/wiki/Testing) |
-| Design and code | [Architecture](https://github.com/Vallemoss/voxel-lab/wiki/Architecture) · [World and Regions](https://github.com/Vallemoss/voxel-lab/wiki/World-and-Regions) · [Rendering](https://github.com/Vallemoss/voxel-lab/wiki/Rendering) |
+| Design and code | [Player and Collision](https://github.com/Vallemoss/voxel-lab/wiki/Player-and-Collision) · [Architecture](https://github.com/Vallemoss/voxel-lab/wiki/Architecture) · [World and Regions](https://github.com/Vallemoss/voxel-lab/wiki/World-and-Regions) · [Rendering](https://github.com/Vallemoss/voxel-lab/wiki/Rendering) |
 | Controls and assets | [Controls and Editing](https://github.com/Vallemoss/voxel-lab/wiki/Controls-and-Editing) · [Art Direction and Assets](https://github.com/Vallemoss/voxel-lab/wiki/Art-Direction-and-Assets) |
 | Plan and learning | [Roadmap](https://github.com/Vallemoss/voxel-lab/wiki/Roadmap) · [Learning Log](https://github.com/Vallemoss/voxel-lab/wiki/Learning-Log) |
 | Performance | [Performance Diagnostics](https://github.com/Vallemoss/voxel-lab/wiki/Performance-Diagnostics) · [Benchmark History](https://github.com/Vallemoss/voxel-lab/wiki/Benchmark-History) |
@@ -51,6 +51,6 @@ The original project material is available under the custom [Voxel Lab Local Use
 - You may create GitHub forks, publish your source changes within those forks and submit pull requests to this repository.
 - Other redistribution or republication of covered source, binaries, assets or documentation requires prior written permission, even when credit is provided.
 - Preserve copyright, license and authorship notices. Identify your own changes without claiming authorship of the original project or presenting your fork as an official release.
-- Third-party components retain their own licenses. I list their notices in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Third-party components retain their own licenses. Their notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-The full LICENSE defines the permissions and restrictions. My canonical repository is [Vallemoss/voxel-lab](https://github.com/Vallemoss/voxel-lab).
+The full LICENSE defines the permissions and restrictions. Canonical repository: [Vallemoss/voxel-lab](https://github.com/Vallemoss/voxel-lab).

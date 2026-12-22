@@ -53,6 +53,8 @@ const char* statusName(EditStatus status) {
         case EditStatus::InvalidFace: return "no usable entry face";
         case EditStatus::Occupied: return "placement cell is occupied";
         case EditStatus::CameraOverlap: return "placement would contain or touch the camera";
+        case EditStatus::PlayerOverlap: return "placement would overlap the player body";
+        case EditStatus::InvalidPlayerBody: return "invalid player body";
         case EditStatus::InvalidMaterial: return "material is not placeable";
         case EditStatus::InvalidAction: return "unknown action";
         case EditStatus::AllocationFailed: return "CPU allocation failed before the write";
@@ -79,8 +81,10 @@ bool adjacentBlockPosition(const GridPosition& block, const GridPosition& normal
     return true;
 }
 
-EditResult applyBlockEdit(World& world, EditAction action, const RayVector& origin, const RayVector& direction,
-                         BlockType material, double reach, std::size_t maxCells) {
+namespace {
+
+EditResult applyEdit(World& world, EditAction action, const RayVector& origin, const RayVector& direction,
+                     BlockType material, double reach, std::size_t maxCells, const Aabb* protectedBody) {
     EditResult result;
     result.action = action;
     if (action == EditAction::None) return result;
@@ -121,7 +125,14 @@ EditResult applyBlockEdit(World& world, EditAction action, const RayVector& orig
             result.status = EditStatus::Occupied;
             return result;
         }
-        if (containsCamera(result.position, origin)) {
+        if (protectedBody != nullptr) {
+            const auto p = result.position;
+            const Aabb block{{p.x - 0.5, p.y - 0.5, p.z - 0.5}, {p.x + 0.5, p.y + 0.5, p.z + 0.5}};
+            if (relateBoxes(block, *protectedBody) == BoxRelation::Overlapping) {
+                result.status = EditStatus::PlayerOverlap;
+                return result;
+            }
+        } else if (containsCamera(result.position, origin)) {
             result.status = EditStatus::CameraOverlap;
             return result;
         }
@@ -137,6 +148,24 @@ EditResult applyBlockEdit(World& world, EditAction action, const RayVector& orig
         result.status = EditStatus::AllocationFailed;
     }
     return result;
+}
+
+} // namespace
+
+EditResult applyBlockEdit(World& world, EditAction action, const RayVector& origin, const RayVector& direction,
+                         BlockType material, double reach, std::size_t maxCells) {
+    return applyEdit(world, action, origin, direction, material, reach, maxCells, nullptr);
+}
+
+EditResult applyPlayerBlockEdit(World& world, const PlayerBody& player, EditAction action, const RayVector& direction,
+                               BlockType material, double reach, std::size_t maxCells) {
+    if (action == EditAction::None) return {};
+    Aabb box;
+    CollisionVector eye;
+    if (!playerBounds(player, box) || !playerEyePosition(player, eye)) {
+        EditResult result;result.action = action;result.status = EditStatus::InvalidPlayerBody;return result;
+    }
+    return applyEdit(world, action, eye, direction, material, reach, maxCells, &box);
 }
 
 std::string formatEditResult(const EditResult& result) {

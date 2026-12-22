@@ -15,9 +15,37 @@
 #include "src/Raycast.hpp"
 #include "src/BlockEditing.hpp"
 #include "src/SceneSpace.hpp"
+#include "src/PlayerMovement.hpp"
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
 #include "src/MeshEditDemo.hpp"
 #endif
+
+namespace {
+
+bool syncCameraPosition(CameraState& camera, const PlayerBody& player) {
+    CollisionVector eye;
+    if (!playerEyePosition(player, eye)) return false;
+    const auto renderEye = worldToRenderPoint(eye);
+    camera.position = {static_cast<float>(renderEye[0]), static_cast<float>(renderEye[1]), static_cast<float>(renderEye[2])};
+    return true;
+}
+
+bool resetPlayerPose(const World& world, PlayerBody& player, CameraState& camera) {
+    CameraState proposed = camera;
+    resetCameraPose(proposed);
+    const auto eye = renderToWorldPoint({proposed.position.x, proposed.position.y, proposed.position.z});
+    if (tryPlacePlayerAtEye(world, player, eye).status != CollisionStatus::Clear) return false;
+    camera = proposed;
+    return syncCameraPosition(camera, player);
+}
+
+const char* obstacleLabel(CollisionStatus status) {
+    if (status == CollisionStatus::Solid) return "solid";
+    if (status == CollisionStatus::RegionMissing) return "unknown";
+    return status == CollisionStatus::Clear ? "none" : "invalid";
+}
+
+} // namespace
 
 int main() {
 
@@ -84,10 +112,17 @@ int main() {
     }
 
     CameraState camera;
-    resetCameraPose(camera);
+    PlayerBody player;
+    if (!resetPlayerPose(world, player, camera)) {
+        std::cerr << "Failed to place the player in a known free spawn volume" << '\n';
+        shutdownRenderer(renderer);
+        glfwDestroyWindow(window);
+        glfwTerminate();
+        return 1;
+    }
     InputState input;
     attachInput(window, input);
-    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; WASD move; Space up; Shift down; Escape releases; R resets" << '\n';
+    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; WASD move; Space up; Shift down; Escape releases; R requests a safe reset" << '\n';
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
     MeshEditDemoState meshDemo;
@@ -136,11 +171,26 @@ int main() {
         updateMeshEditDemo(window, meshDemo, world);
 #endif
 
+        // Body owns position; resolve motion after development-world edits and before player edits
+        if (input.resetRequested && !resetPlayerPose(world, player, camera)) {
+            std::cerr << "Reset rejected: spawn volume is blocked or unavailable" << '\n';
+        }
+        const CollisionVector requested = input.resetRequested ? CollisionVector{} : input.requestedMove;
+        PlayerMoveResult motion = movePlayer(world, player, requested);
+        if (motion.status == PlayerMoveStatus::InitialBlocked) {
+            std::cerr << "Current player volume became blocked or unknown; trying the safe spawn" << '\n';
+            if (resetPlayerPose(world, player, camera)) motion = movePlayer(world, player, {});
+        }
+        if (motion.status != PlayerMoveStatus::Completed || !syncCameraPosition(camera, player)) {
+            std::cerr << "Failed to update the player body safely" << '\n';
+            applicationFailed = true;
+            break;
+        }
+
         // Apply a fresh data query; the visual target is recalculated after synchronization
         if (input.editAction != EditAction::None) {
-            const auto editOrigin = renderToWorldPoint({camera.position.x, camera.position.y, camera.position.z});
             const glm::vec3 editDirection = cameraForward(camera);
-            const EditResult edit = applyBlockEdit(world, input.editAction, editOrigin,
+            const EditResult edit = applyPlayerBlockEdit(world, player, input.editAction,
                 {editDirection.x, editDirection.y, editDirection.z}, input.placementType);
             std::cout << formatEditResult(edit) << '\n';
             if (edit.status == EditStatus::AllocationFailed) {
@@ -163,12 +213,20 @@ int main() {
         }
 #endif
         // The camera uses render coordinates; the read-only query uses global block coordinates
-        const auto origin = renderToWorldPoint({camera.position.x, camera.position.y, camera.position.z});
+        CollisionVector origin;
+        if (!playerEyePosition(player, origin)) { applicationFailed = true;break; }
         const glm::vec3 forward = cameraForward(camera);
         const RaycastResult selection = castBlockRay(world, origin, {forward.x, forward.y, forward.z}, BlockSelectionReach);
         const bool printSelection = glfwGetKey(window, GLFW_KEY_F9) == GLFW_PRESS;
         if (printSelection && !selectionPrintWasDown) std::cout << "Selection: " << formatRaycastResult(selection)
             << " | framebuffer " << frameBufferWidth << 'x' << frameBufferHeight << '\n';
+        if (printSelection && !selectionPrintWasDown) {
+            std::cout << "Player feet: " << player.feet[0] << ',' << player.feet[1] << ',' << player.feet[2]
+                << " | applied: " << motion.applied[0] << ',' << motion.applied[1] << ',' << motion.applied[2]
+                << " | blocked XYZ: " << motion.blocked[0] << motion.blocked[1] << motion.blocked[2]
+                << " | obstacle: " << obstacleLabel(motion.lastCollision.status)
+                << " | cell queries: " << motion.queriedCells << '\n';
+        }
         selectionPrintWasDown = printSelection;
         const RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         glfwSwapBuffers(window);

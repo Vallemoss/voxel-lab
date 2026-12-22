@@ -104,3 +104,64 @@ CollisionResult queryWorldBox(const World& world, const Aabb& box, std::size_t m
     if (missing) result.block = firstMissing;
     return result;
 }
+
+AxisSweepResult sweepWorldAxis(const World& world, const Aabb& box, int axis, double distance, std::size_t maxCells) {
+    AxisSweepResult result;
+    if (!validAabb(box)) return result;
+    if (axis < 0 || axis > 2 || !std::isfinite(distance)) {
+        result.collision.status = CollisionStatus::InvalidMotion;
+        return result;
+    }
+    if (distance == 0.0) {
+        result.collision = queryWorldBox(world, box, maxCells);
+        return result;
+    }
+    if (maxCells == 0 || maxCells > CollisionHardCellLimit) {
+        result.collision.status = CollisionStatus::InvalidBudget;
+        return result;
+    }
+    Aabb swept = box;
+    if (distance > 0.0) swept.max[axis] += distance;
+    else swept.min[axis] += distance;
+    if (!validAabb(swept)) {
+        result.collision.status = CollisionStatus::InvalidMotion;
+        return result;
+    }
+    GridPosition first, last;
+    if (!cellRange(swept, first, last)) {
+        result.collision.status = CollisionStatus::CoordinateOutOfRange;
+        return result;
+    }
+    if (!fitsBudget(first, last, maxCells)) {
+        result.collision.status = CollisionStatus::CellLimit;
+        return result;
+    }
+    result.collision.status = CollisionStatus::Clear;
+    double allowed = std::abs(distance);
+    for (long long y = first.y; y <= last.y; ++y) {
+        for (long long z = first.z; z <= last.z; ++z) {
+            for (long long x = first.x; x <= last.x; ++x) {
+                const GridPosition cell{static_cast<int>(x), static_cast<int>(y), static_cast<int>(z)};
+                const auto content = queryBlock(world, cell.x, cell.y, cell.z);
+                ++result.collision.queriedCells;
+                if (content.status == BlockQueryStatus::Available && content.type == BlockType::Air) continue;
+                const int center[3] = {cell.x, cell.y, cell.z};
+                const double blockMin = center[axis] - 0.5, blockMax = center[axis] + 0.5;
+                const bool initialOverlap = blockMin < box.max[axis] && blockMax > box.min[axis];
+                double gap = initialOverlap ? 0.0 : (distance > 0.0 ? blockMin - box.max[axis] : box.min[axis] - blockMax);
+                if (gap < 0.0) gap = 0.0;
+                const auto status = content.status == BlockQueryStatus::Available ? CollisionStatus::Solid : CollisionStatus::RegionMissing;
+                const bool solidTie = gap == allowed && status == CollisionStatus::Solid
+                    && result.collision.status != CollisionStatus::Solid;
+                if (gap < allowed || solidTie || (gap == allowed && result.collision.status == CollisionStatus::Clear)) {
+                    allowed = gap;
+                    result.collision.status = status;
+                    result.collision.block = cell;
+                    result.collision.type = content.type;
+                }
+            }
+        }
+    }
+    result.distance = distance > 0.0 ? allowed : -allowed;
+    return result;
+}

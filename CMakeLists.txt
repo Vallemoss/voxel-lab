@@ -25,6 +25,7 @@ add_library(voxel_world STATIC
     src/BlockEditing.cpp
     src/Collision.cpp
     src/PlayerBody.cpp
+    src/PlayerMovement.cpp
     src/Raycast.cpp
     src/SceneSpace.cpp
     src/WorldChanges.cpp
@@ -124,4 +125,14 @@ if(BUILD_TESTING)
     target_link_libraries(collision_tests PRIVATE voxel_world)
     add_test(NAME collision_data COMMAND collision_tests)
     set_tests_properties(collision_data PROPERTIES TIMEOUT 30)
+    add_executable(movement_tests tests/movement_tests.cpp)
+    target_compile_options(movement_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(movement_tests PRIVATE voxel_world)
+    add_test(NAME movement_data COMMAND movement_tests)
+    set_tests_properties(movement_data PROPERTIES TIMEOUT 30)
+    add_executable(player_editing_tests tests/player_editing_tests.cpp)
+    target_compile_options(player_editing_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(player_editing_tests PRIVATE voxel_world)
+    add_test(NAME player_editing_data COMMAND player_editing_tests)
+    set_tests_properties(player_editing_data PROPERTIES TIMEOUT 30)
 endif()

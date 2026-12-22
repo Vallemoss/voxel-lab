@@ -6,6 +6,7 @@
 #define VOXEL_LAB_INPUT_HPP
 
 #include "BlockEditing.hpp"
+#include "Collision.hpp"
 
 struct GLFWwindow;
 struct CameraState;
@@ -19,6 +20,8 @@ struct InputState {
     bool rightMouseWasDown = false;
     EditAction editAction = EditAction::None; // Reset and produced by each updateInput call
     BlockType placementType = BlockType::Grass;
+    CollisionVector requestedMove{}; // Displacement intent; Input never writes body/camera position
+    bool resetRequested = false;
     bool resetKeyWasDown = false;
     bool focusLost = false;
     bool wasActive = false;
