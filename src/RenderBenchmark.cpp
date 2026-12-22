@@ -14,9 +14,11 @@
 #include <sstream>
 
 namespace {
-CameraState benchmarkCamera(BenchmarkCase scene) {
-    CameraState camera;camera.position={32.0f,36.0f,40.0f};
-    const auto forward=glm::normalize(scene==BenchmarkCase::Overview?-camera.position:camera.position);
+CameraState benchmarkCamera(BenchmarkCase scene,const BenchmarkSceneSpec& spec) {
+    CameraState camera;
+    camera.position={static_cast<float>(spec.renderEye[0]),static_cast<float>(spec.renderEye[1]),static_cast<float>(spec.renderEye[2])};
+    const glm::vec3 target{static_cast<float>(spec.renderTarget[0]),static_cast<float>(spec.renderTarget[1]),static_cast<float>(spec.renderTarget[2])};
+    const auto forward=glm::normalize(scene==BenchmarkCase::Overview?target-camera.position:camera.position-target);
     camera.yawDegrees=glm::degrees(std::atan2(forward.z,forward.x));
     camera.pitchDegrees=glm::degrees(std::asin(forward.y));
     return camera;
@@ -40,12 +42,28 @@ int runRenderBenchmark(GLFWwindow* window,const RendererState& renderer,const Be
     const BenchmarkPlan& plan) {
     if (window==nullptr || !command.valid || !command.enabled || command.help) return 2;
     try {
+        const auto* spec=benchmarkSceneSpec(command.workload);
+        if (spec==nullptr) {std::cerr<<"Unknown benchmark scene"<<'\n';return 1;}
+        std::size_t cachedBlocks=0,cachedVertices=0,cachedIndices=0;
+        for (const auto& mesh:renderer.meshes) {
+            cachedBlocks+=mesh.representedBlocks;cachedVertices+=mesh.vertexCount;
+            for (const auto& range:mesh.materials) cachedIndices+=range.indexCount;
+        }
+        if (renderer.meshes.size()!=spec->expectedMeshes || cachedBlocks!=spec->expectedRepresentedBlocks
+            || cachedIndices!=spec->expectedTriangles*3 || renderer.verticalFovDegrees!=spec->verticalFovDegrees
+            || renderer.nearPlane!=spec->nearPlane || renderer.farPlane!=spec->farPlane) {
+            std::cerr<<"Renderer cache/projection does not match the selected benchmark scene"<<'\n';return 1;
+        }
         BenchmarkSession session;
         if (!beginBenchmark(session,plan)) {std::cerr<<"Cannot initialize benchmark capture"<<'\n';return 1;}
         glfwSwapInterval(command.swapInterval);
-        const CameraState camera=benchmarkCamera(command.scene);
+        const CameraState camera=benchmarkCamera(command.scene,*spec);
         BenchmarkMetadata metadata={
-            {"scene_id","player_arena_v1"},{"physics_and_gameplay","excluded"},{"selection","crosshair_only"},
+            {"scene_id",spec->sceneId},{"benchmark_scene",spec->optionName},
+            {"expected_world_regions",std::to_string(spec->expectedRegions)},
+            {"expected_world_occupied_blocks",std::to_string(spec->expectedOccupiedBlocks)},
+            {"cached_represented_blocks",std::to_string(cachedBlocks)},
+            {"cached_vertices",std::to_string(cachedVertices)},{"cached_indices",std::to_string(cachedIndices)},{"physics_and_gameplay","excluded"},{"selection","crosshair_only"},
             {"build_configuration",VoxelBuildConfiguration},{"source_revision_at_configure",VoxelSourceRevisionAtConfigure},
             {"source_tree_at_configure",VoxelSourceTreeAtConfigure},{"build_info_scope","CMake configure-time context; not a binary fingerprint"},
             {"gl_vendor",glText(GL_VENDOR)},{"gl_renderer",glText(GL_RENDERER)},{"gl_version",glText(GL_VERSION)},
@@ -68,7 +86,7 @@ int runRenderBenchmark(GLFWwindow* window,const RendererState& renderer,const Be
             metadata.emplace_back(key+"render_min",pointText(rendered.min));
             metadata.emplace_back(key+"render_max",pointText(rendered.max));
         }
-        const std::string title="Benchmark "+std::string(benchmarkCaseName(command.scene));
+        const std::string title="Benchmark "+std::string(spec->optionName)+" / "+benchmarkCaseName(command.scene);
         glfwSetWindowTitle(window,(title+" | focus window to start").c_str());
         std::cout<<"Benchmark scope: static rendering and swap-return cadence; focus the window and leave it unchanged"<<'\n';
         bool started=false,hasBaseline=false;

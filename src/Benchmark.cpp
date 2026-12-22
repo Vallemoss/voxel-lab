@@ -36,7 +36,7 @@ bool validKey(const std::string& key) {
 BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
     if (argc<1 || argv==nullptr) return invalidCommand("invalid argument array");
     BenchmarkCommand result;
-    bool haveSwapFlag=false,haveFrustumFlag=false;
+    bool haveSwapFlag=false,haveFrustumFlag=false,haveSceneFlag=false;
     for (int i=1;i<argc;++i) {
         if (argv[i]==nullptr) return invalidCommand("null argument");
         const std::string_view arg(argv[i]);
@@ -50,6 +50,13 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
             else if (name=="away") result.scene=BenchmarkCase::Away;
             else return invalidCommand("benchmark case must be overview or away");
             result.enabled=true;
+        } else if (arg=="--benchmark-scene") {
+            if (haveSceneFlag || i+1>=argc || argv[i+1]==nullptr) return invalidCommand("expected one benchmark scene");
+            haveSceneFlag=true;const std::string_view name(argv[++i]);
+            if (name=="arena") result.workload=BenchmarkScene::Arena;
+            else if (name=="islands8") result.workload=BenchmarkScene::Islands8;
+            else if (name=="islands64") result.workload=BenchmarkScene::Islands64;
+            else return invalidCommand("scene must be arena, islands8 or islands64");
         } else if (arg=="--no-frustum") {
             if (haveFrustumFlag) return invalidCommand("duplicate --no-frustum");
             haveFrustumFlag=true;result.frustumCullingEnabled=false;
@@ -58,6 +65,7 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
             haveSwapFlag=true;result.swapInterval=0;
         } else return invalidCommand("unknown command-line argument");
     }
+    if (haveSceneFlag && !result.enabled) return invalidCommand("--benchmark-scene requires --benchmark");
     if (haveSwapFlag && !result.enabled) return invalidCommand("--no-vsync requires --benchmark");
     result.valid=true;
     return result;

@@ -6,6 +6,7 @@
 #define VOXEL_LAB_BENCHMARK_HPP
 
 #include "Performance.hpp"
+#include "BenchmarkScene.hpp"
 #include <filesystem>
 #include <utility>
 #include <vector>
@@ -16,6 +17,7 @@ struct BenchmarkCommand {
     bool enabled=false;
     bool help=false;
     BenchmarkCase scene=BenchmarkCase::Overview;
+    BenchmarkScene workload=BenchmarkScene::Arena;
     int swapInterval=1;
     bool frustumCullingEnabled=true;
     const char* error=nullptr;

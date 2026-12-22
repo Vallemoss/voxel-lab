@@ -32,6 +32,19 @@ void arguments() {
     assert(!parse({"voxel.exe","--help","--no-frustum"}).valid);
     const auto off=parse({"voxel.exe","--no-frustum","--benchmark","away","--no-vsync"});
     assert(off.valid && off.enabled && !off.frustumCullingEnabled && off.swapInterval==0);
+    assert(parse({"voxel.exe","--benchmark","overview"}).workload==BenchmarkScene::Arena);
+    for (const auto& value:std::vector<std::pair<const char*,BenchmarkScene>>{
+        {"arena",BenchmarkScene::Arena},{"islands8",BenchmarkScene::Islands8},{"islands64",BenchmarkScene::Islands64}}) {
+        const auto parsed=parse({"voxel.exe","--benchmark-scene",value.first,"--benchmark","away","--no-vsync","--no-frustum"});
+        assert(parsed.valid&&parsed.enabled&&parsed.workload==value.second&&parsed.scene==BenchmarkCase::Away);
+        assert(parsed.swapInterval==0&&!parsed.frustumCullingEnabled);
+    }
+    for(const auto& bad:std::vector<std::vector<const char*>>{
+        {"voxel.exe","--benchmark-scene","arena"},{"voxel.exe","--benchmark","away","--benchmark-scene"},
+        {"voxel.exe","--benchmark","away","--benchmark-scene","unknown"},
+        {"voxel.exe","--benchmark","away","--benchmark-scene","arena","--benchmark-scene","islands64"},
+        {"voxel.exe","--help","--benchmark-scene","arena"}})
+        assert(!parseBenchmarkArguments(static_cast<int>(bad.size()),bad.data()).valid);
     const auto one=parse({"voxel.exe","--benchmark","overview"});assert(one.valid&&one.enabled&&one.swapInterval==1);
     const auto two=parse({"voxel.exe","--no-vsync","--benchmark","away"});
     assert(two.valid&&two.scene==BenchmarkCase::Away&&two.swapInterval==0);

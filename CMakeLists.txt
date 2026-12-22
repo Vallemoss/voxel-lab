@@ -62,6 +62,12 @@ target_include_directories(voxel_mesh PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_mesh PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_mesh PUBLIC voxel_surface voxel_bounds)
 
+# Deterministic benchmark-only World fixtures; independent of graphics
+add_library(voxel_benchmark_scene STATIC src/BenchmarkScene.cpp)
+target_include_directories(voxel_benchmark_scene PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_options(voxel_benchmark_scene PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(voxel_benchmark_scene PUBLIC voxel_world)
+
 # Diagnostics data and formatting: independent of graphics
 add_library(voxel_diagnostics STATIC src/Performance.cpp)
 target_include_directories(voxel_diagnostics PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -125,7 +131,7 @@ if(VOXEL_BUILD_GAME)
     target_include_directories(voxel PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
     target_compile_definitions(voxel PRIVATE GLFW_INCLUDE_NONE)
     target_compile_options(voxel PRIVATE -Wall -Wextra -Wpedantic)
-    target_link_libraries(voxel PRIVATE voxel_world voxel_mesh voxel_visibility voxel_diagnostics voxel_benchmark voxel_glad voxel_stb glfw glm::glm)
+    target_link_libraries(voxel PRIVATE voxel_world voxel_mesh voxel_visibility voxel_diagnostics voxel_benchmark voxel_benchmark_scene voxel_glad voxel_stb glfw glm::glm)
 endif()
 
 # Data tests: keep assert active even when Release defines NDEBUG
@@ -213,4 +219,9 @@ if(BUILD_TESTING)
     target_link_libraries(frustum_tests PRIVATE voxel_visibility)
     add_test(NAME frustum_data COMMAND frustum_tests)
     set_tests_properties(frustum_data PROPERTIES TIMEOUT 30)
+    add_executable(benchmark_scene_tests tests/benchmark_scene_tests.cpp)
+    target_compile_options(benchmark_scene_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(benchmark_scene_tests PRIVATE voxel_benchmark_scene voxel_mesh)
+    add_test(NAME benchmark_scene_data COMMAND benchmark_scene_tests)
+    set_tests_properties(benchmark_scene_data PROPERTIES TIMEOUT 30)
 endif()

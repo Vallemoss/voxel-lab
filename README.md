@@ -10,9 +10,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
-- A 32 × 32 test arena, back-face/frustum culling, seventeen CPU tests and CMake/Ninja builds with diagnostics.
+- A 32 × 32 test arena, back-face/frustum culling, eighteen CPU tests and CMake/Ninja builds with diagnostics.
 
-Checkpoint 3.27 adds conservative chunk-frustum culling, submitted/culled mesh counters and an explicit --no-frustum comparison mode. Controlled captures export version-2 CSVs and contextual summaries; cached world geometry remains resident when outside the view. Procedural terrain, inventory and persistence remain planned. No controlled comparison with Minecraft has been made.
+Checkpoint 3.28 adds deterministic 8/64-mesh benchmark workloads, explicit scene selection and cache/projection validation before capture. The playable arena remains unchanged. Controlled version-2 reports distinguish workload, camera case, frustum mode and actual cached geometry. Procedural terrain, inventory and persistence remain planned. No controlled comparison with Minecraft has been made.
 
 ## Build and run on Windows
 

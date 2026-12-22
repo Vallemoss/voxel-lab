@@ -20,6 +20,7 @@
 #include "src/PlayerTestScene.hpp"
 #include "src/PlayerView.hpp"
 #include "src/RenderBenchmark.hpp"
+#include "src/BenchmarkScene.hpp"
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
 #include "src/MeshEditDemo.hpp"
 #endif
@@ -64,8 +65,11 @@ int main(int argc,char* argv[]) {
         std::cerr << "Invalid arguments: " << command.error << '\n';return 2;
     }
     if (command.help) {
-        std::cout << "Usage: voxel.exe [--no-frustum] [--benchmark overview|away [--no-vsync]]" << '\n';return 0;
+        std::cout << "Usage: voxel.exe [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync]]" << '\n';return 0;
     }
+
+    const auto* workloadSpec=benchmarkSceneSpec(command.workload);
+    if (workloadSpec==nullptr) {std::cerr<<"Invalid benchmark scene"<<'\n';return 2;}
 
     // Platform startup
     int initializationResult = glfwInit();
@@ -110,19 +114,26 @@ int main(int argc,char* argv[]) {
 
     // Scene and controls
     World world;
-    if (!initializePlayerTestWorld(world)) {
+    const bool worldReady=command.enabled ? initializeBenchmarkScene(world,command.workload) : initializePlayerTestWorld(world);
+    if (!worldReady) {
         std::cerr << "Failed to initialize the test scene within the region limit" << '\n';
         glfwDestroyWindow(window);
         glfwTerminate();
         return 1;
     }
-    std::cout << "Player arena: " << 2 * PlayerSceneHalfSize << 'x' << 2 * PlayerSceneHalfSize
+    if (command.enabled) std::cout << "Benchmark scene: " << workloadSpec->sceneId << "; blocks: " << countBlocks(world) << '\n';
+    else std::cout << "Player arena: " << 2 * PlayerSceneHalfSize << 'x' << 2 * PlayerSceneHalfSize
         << "; floor center Y: " << PlayerSceneFloorY << "; blocks: " << countBlocks(world) << '\n';
     const std::size_t regionCount = countRegions(world);
     std::cout << "World storage: " << regionCount << " regions; " << regionCount * RegionChunkCount
         << " allocated chunks; " << regionCount * RegionCellCount << " cell capacity" << '\n';
     RendererState renderer;
     renderer.frustumCullingEnabled = command.frustumCullingEnabled;
+    if (command.enabled) {
+        renderer.verticalFovDegrees=workloadSpec->verticalFovDegrees;
+        renderer.nearPlane=workloadSpec->nearPlane;
+        renderer.farPlane=workloadSpec->farPlane;
+    }
     if (!initializeRenderer(renderer, world)) {
         glfwDestroyWindow(window);
         glfwTerminate();
