@@ -23,6 +23,8 @@ option(VOXEL_ENABLE_MESH_EDIT_DEMO "Enable fixed-scene development edit keys" OF
 add_library(voxel_world STATIC
     src/World.cpp
     src/BlockEditing.cpp
+    src/Collision.cpp
+    src/PlayerBody.cpp
     src/Raycast.cpp
     src/SceneSpace.cpp
     src/WorldChanges.cpp
@@ -117,4 +119,9 @@ if(BUILD_TESTING)
     target_compile_options(editing_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     target_link_libraries(editing_tests PRIVATE voxel_world)
     add_test(NAME editing_data COMMAND editing_tests)
+    add_executable(collision_tests tests/collision_tests.cpp)
+    target_compile_options(collision_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(collision_tests PRIVATE voxel_world)
+    add_test(NAME collision_data COMMAND collision_tests)
+    set_tests_properties(collision_data PROPERTIES TIMEOUT 30)
 endif()

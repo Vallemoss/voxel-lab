@@ -4,14 +4,15 @@ A study project focused on learning C++, Computer Graphics, and Game Engines, ce
 
 ## Current state
 
-I am building the game and its renderer in C++20 with OpenGL 3.3 Core, GLFW, GLAD and GLM.
+Building the game and its renderer in C++20 with OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
 - Native 64 × 64 block textures and cached meshes built from exposed faces.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Free-flight camera, bounded ray selection, block breaking and Grass/Dirt placement.
-- Eight independent CPU tests, CMake/Ninja builds and basic performance diagnostics.
+- Player-body bounds, feet/eye conversion and bounded CPU collision queries.
+- Nine independent CPU tests, CMake/Ninja builds and basic performance diagnostics.
 
-The current default fixture has 27 occupied blocks. Procedural terrain, player-body collision, gravity, inventory and persistence are planned. The next checkpoint is 3.22: player volume and CPU collision queries. No controlled comparison with Minecraft has been made.
+The current default fixture has 27 occupied blocks. The collision queries are tested CPU APIs; the game still uses free flight and camera-point placement protection. The next checkpoint is 3.23: integrate the body with movement and placement safety. Procedural terrain, gravity, inventory and persistence remain planned. No controlled comparison with Minecraft has been made.
 
 ## Build and run on Windows
 
