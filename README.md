@@ -10,9 +10,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
-- Finite 32 × 32 procedural terrain, safe spawn, back-face/frustum culling and twenty-two CPU tests.
+- Finite 32 × 32 procedural terrain, safe spawn, back-face/frustum culling and twenty-three CPU tests.
 
-Checkpoint 3.32 constructs and renders seeded terrain with the existing textured chunk meshes. Safe spawn and R reset validate stored blocks, body clearance and solid support while preserving edits. The development arena and static benchmark fixtures remain available. Streaming and persistence remain planned; no controlled comparison with Minecraft has been made.
+Checkpoint 3.33 generates deterministic initial data per chunk and uses it to construct the same finite terrain. Generation version 1, safe spawn/reset and static benchmark fixtures retain their behavior. Octave layering and 3D density fields are recorded as future terrain experiments; streaming and persistence remain planned. No controlled comparison with Minecraft has been made.
 
 Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel RAM and a 1 TB Kingston FURY Renegade NVMe M.2 SSD. [Benchmark environment and data sources](https://github.com/Vallemoss/voxel-lab/wiki/Benchmark-Environment) distinguish hardware declarations from capture-specific settings.
 

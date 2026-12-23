@@ -3,12 +3,13 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "TerrainScene.hpp"
+#include "TerrainChunk.hpp"
 #include "PlayerPhysics.hpp"
 #include <new>
 
 namespace {
 bool supportedSceneLayout() {
-    return ChunkSize==16 && RegionWidth==2 && RegionHeight==2 && RegionDepth==2
+    return ChunkSize==16 && TerrainSceneHalfSize%ChunkSize==0 && RegionWidth==2 && RegionHeight==2 && RegionDepth==2
         && WorldRegionLimit>=TerrainSceneRegionCount;
 }
 
@@ -40,14 +41,21 @@ std::unique_ptr<World> createTerrainWorld(const TerrainSettings& settings) {
         // Eight known regions provide lateral Air padding and clearance above Y=31.
         for (int y:{0,1})for (int z:{-1,0})for (int x:{-1,0})
             if (!ensureRegion(*world,{x,y,z})) return nullptr;
-        for (int z=-TerrainSceneHalfSize;z<TerrainSceneHalfSize;++z) {
-            for (int x=-TerrainSceneHalfSize;x<TerrainSceneHalfSize;++x) {
-                int height=0;
-                if (!sampleTerrainHeight(settings,x,z,height)) return nullptr;
-                for (int y=0;y<=height;++y)
-                    if (!setBlock(*world,x,y,z,y==height?BlockType::Grass:BlockType::Dirt)) return nullptr;
+        // The footprint is chunk-aligned; newly allocated cells start as known Air.
+        const int firstChunk=-TerrainSceneHalfSize/ChunkSize;
+        const int endChunk=TerrainSceneHalfSize/ChunkSize;
+        const int lastChunkY=settings.maximumSurfaceY/ChunkSize;
+        for (int cy=0;cy<=lastChunkY;++cy)for (int cz=firstChunk;cz<endChunk;++cz)
+            for (int cx=firstChunk;cx<endChunk;++cx) {
+                Chunk generated;
+                if (sampleTerrainChunk(settings,{cx,cy,cz},generated)!=TerrainChunkStatus::Ready) return nullptr;
+                for (int y=0;y<ChunkSize;++y)for (int z=0;z<ChunkSize;++z)for (int x=0;x<ChunkSize;++x) {
+                    const auto type=getChunkBlock(generated,x,y,z);
+                    // This is a fresh World: Air needs no write, and solids use tracked mutation.
+                    if (type!=BlockType::Air && !setBlock(*world,cx*ChunkSize+x,cy*ChunkSize+y,cz*ChunkSize+z,type))
+                        return nullptr;
+                }
             }
-        }
         return world;
     } catch (const std::bad_alloc&) {
         // Local ownership releases partial data before returning failure.
