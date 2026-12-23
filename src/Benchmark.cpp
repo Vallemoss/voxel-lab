@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "Benchmark.hpp"
+#include "GpuTiming.hpp"
 #include <chrono>
 #include <cmath>
 #include <fstream>
@@ -36,7 +37,7 @@ bool validKey(const std::string& key) {
 BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
     if (argc<1 || argv==nullptr) return invalidCommand("invalid argument array");
     BenchmarkCommand result;
-    bool haveSwapFlag=false,haveFrustumFlag=false,haveSceneFlag=false;
+    bool haveSwapFlag=false,haveFrustumFlag=false,haveSceneFlag=false,haveGpuFlag=false;
     for (int i=1;i<argc;++i) {
         if (argv[i]==nullptr) return invalidCommand("null argument");
         const std::string_view arg(argv[i]);
@@ -57,6 +58,9 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
             else if (name=="islands8") result.workload=BenchmarkScene::Islands8;
             else if (name=="islands64") result.workload=BenchmarkScene::Islands64;
             else return invalidCommand("scene must be arena, islands8 or islands64");
+        } else if (arg=="--gpu-timing") {
+            if (haveGpuFlag) return invalidCommand("duplicate --gpu-timing");
+            haveGpuFlag=true;result.gpuTimingEnabled=true;
         } else if (arg=="--no-frustum") {
             if (haveFrustumFlag) return invalidCommand("duplicate --no-frustum");
             haveFrustumFlag=true;result.frustumCullingEnabled=false;
@@ -65,6 +69,7 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
             haveSwapFlag=true;result.swapInterval=0;
         } else return invalidCommand("unknown command-line argument");
     }
+    if (haveGpuFlag && !result.enabled) return invalidCommand("--gpu-timing requires --benchmark");
     if (haveSceneFlag && !result.enabled) return invalidCommand("--benchmark-scene requires --benchmark");
     if (haveSwapFlag && !result.enabled) return invalidCommand("--no-vsync requires --benchmark");
     result.valid=true;
@@ -138,20 +143,27 @@ const char* benchmarkAbortName(BenchmarkAbort reason) {
         case BenchmarkAbort::FramebufferChanged:return "framebuffer_changed";
         case BenchmarkAbort::WindowClosed:return "window_closed";
         case BenchmarkAbort::GraphicsError:return "graphics_error";
+        case BenchmarkAbort::GpuTimingError:return "gpu_timing_error";
     }
     return "unknown";
 }
 
 bool saveBenchmark(const std::filesystem::path& root,BenchmarkCase scene,const BenchmarkSession& session,
-    const BenchmarkMetadata& metadata,std::filesystem::path& savedDirectory,std::string& error) {
+    const BenchmarkMetadata& metadata,std::filesystem::path& savedDirectory,std::string& error,
+    const GpuTimingSession* gpuTiming) {
     error.clear();
     if ((scene!=BenchmarkCase::Overview && scene!=BenchmarkCase::Away)
         || (session.phase!=BenchmarkPhase::Completed && session.phase!=BenchmarkPhase::Aborted)) {
         error="benchmark has no final result";return false;
     }
+    if (gpuTiming!=nullptr && (!validFinalGpuTiming(*gpuTiming) || gpuTiming->samples.size()!=session.samples.size())) {
+        error="GPU timing rows must be finalized and match accepted frame samples";return false;
+    }
+    const auto gpuStats=gpuTiming!=nullptr?gpuTimingStatistics(*gpuTiming):GpuTimingStatistics{};
     std::set<std::string> keys={"format_version","status","abort_reason","scope","case","warmup_target_seconds",
         "warmup_measured_seconds","capture_target_seconds","sample_limit","samples","active_sampled_seconds",
-        "fps","average_frame_ms","max_frame_ms","last_blocks","last_draws","last_triangles","last_line_vertices","last_meshes_considered","last_meshes_submitted","last_meshes_culled"};
+        "fps","average_frame_ms","max_frame_ms","last_blocks","last_draws","last_triangles","last_line_vertices","last_meshes_considered","last_meshes_submitted","last_meshes_culled","gpu_timing","gpu_timing_scope","gpu_samples","gpu_ready_samples",
+        "gpu_skipped_samples","gpu_unavailable_samples","gpu_coverage","gpu_mean_ms","gpu_max_ms"};
     for (const auto& [key,value]:metadata) {
         (void)value;
         if (!validKey(key) || !keys.insert(key).second) {error="invalid or duplicate metadata key";return false;}
@@ -179,9 +191,15 @@ bool saveBenchmark(const std::filesystem::path& root,BenchmarkCase scene,const B
     }
     frames.close();
     if (!frames) {error="failed to write benchmark CSV; partial files preserved";return false;}
+    if (gpuTiming!=nullptr) {
+        std::ofstream gpuFile(directory/"gpu_samples.csv.tmp");gpuFile.imbue(std::locale::classic());
+        if (!writeGpuTimingCsv(gpuFile,*gpuTiming)) {error="failed to write GPU samples";return false;}
+        gpuFile.close();
+        if (!gpuFile) {error="failed to close GPU samples";return false;}
+    }
     std::ofstream summary(directory/"summary.txt.tmp");summary.imbue(std::locale::classic());summary<<std::setprecision(17);
     const auto& stats=session.performance.session;
-    summary<<"format_version=2\nstatus="<<(session.phase==BenchmarkPhase::Completed?"completed":"aborted")
+    summary<<"format_version=3\nstatus="<<(session.phase==BenchmarkPhase::Completed?"completed":"aborted")
         <<"\nabort_reason="<<benchmarkAbortName(session.reason)<<"\nscope=static_render_swap_cadence\ncase="<<benchmarkCaseName(scene)
         <<"\nwarmup_target_seconds="<<session.plan.warmupSeconds<<"\nwarmup_measured_seconds="<<session.warmedSeconds
         <<"\ncapture_target_seconds="<<session.plan.captureSeconds<<"\nsample_limit="<<session.plan.maxSamples
@@ -193,10 +211,24 @@ bool saveBenchmark(const std::filesystem::path& root,BenchmarkCase scene,const B
         <<"\nlast_meshes_considered="<<stats.lastFrame.meshesConsidered
         <<"\nlast_meshes_submitted="<<stats.lastFrame.meshesSubmitted
         <<"\nlast_meshes_culled="<<stats.lastFrame.meshesCulled<<'\n';
+    summary<<"gpu_timing="<<(gpuTiming!=nullptr?"on":"off")
+        <<"\ngpu_timing_scope="<<(gpuTiming!=nullptr?"GL_TIME_ELAPSED around drawFrame; includes clear/world/lines; excludes swap":"not_requested")
+        <<"\ngpu_samples="<<(gpuTiming!=nullptr?gpuTiming->samples.size():0)
+        <<"\ngpu_ready_samples="<<gpuStats.ready<<"\ngpu_skipped_samples="<<gpuStats.skipped
+        <<"\ngpu_unavailable_samples="<<gpuStats.unavailable
+        <<"\ngpu_coverage="<<(gpuTiming!=nullptr&&!gpuTiming->samples.empty()?static_cast<double>(gpuStats.ready)/gpuTiming->samples.size():0.0)
+        <<"\ngpu_mean_ms=";
+    if (gpuStats.ready!=0) summary<<static_cast<double>(gpuStats.totalNanoseconds/gpuStats.ready/1000000.0L);
+    else summary<<"unavailable";
+    summary<<"\ngpu_max_ms=";
+    if (gpuStats.ready!=0) summary<<static_cast<double>(gpuStats.maxNanoseconds)/1000000.0;
+    else summary<<"unavailable";
+    summary<<'\n';
     for (const auto& [key,value]:metadata) summary<<key<<'='<<oneLine(value)<<'\n';
     summary.close();
     if (!summary) {error="failed to write benchmark summary; partial files preserved";return false;}
     std::filesystem::rename(directory/"frames.csv.tmp",directory/"frames.csv",ec);
+    if (!ec && gpuTiming!=nullptr) std::filesystem::rename(directory/"gpu_samples.csv.tmp",directory/"gpu_samples.csv",ec);
     if (!ec) std::filesystem::rename(directory/"summary.txt.tmp",directory/"summary.txt",ec);
     if (ec) {error="cannot publish completed report files: "+ec.message();return false;}
     savedDirectory=directory;

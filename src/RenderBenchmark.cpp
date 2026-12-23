@@ -6,6 +6,7 @@
 #include "Renderer.hpp"
 #include "Camera.hpp"
 #include "BuildInfo.hpp"
+#include "GpuTimer.hpp"
 #include <GLFW/glfw3.h>
 #include <cmath>
 #include <iomanip>
@@ -56,6 +57,11 @@ int runRenderBenchmark(GLFWwindow* window,const RendererState& renderer,const Be
         }
         BenchmarkSession session;
         if (!beginBenchmark(session,plan)) {std::cerr<<"Cannot initialize benchmark capture"<<'\n';return 1;}
+        GpuTimingSession gpuTiming;
+        GpuTimer gpuTimer;
+        if (command.gpuTimingEnabled && (!beginGpuTiming(gpuTiming,plan.maxSamples) || !initializeGpuTimer(gpuTimer))) {
+            std::cerr<<"GPU timer setup failed: no usable counter, active query or OpenGL error"<<'\n';return 1;
+        }
         glfwSwapInterval(command.swapInterval);
         const CameraState camera=benchmarkCamera(command.scene,*spec);
         BenchmarkMetadata metadata={
@@ -74,6 +80,13 @@ int runRenderBenchmark(GLFWwindow* window,const RendererState& renderer,const Be
             {"vertical_fov_degrees",number(renderer.verticalFovDegrees)},
             {"near_plane",number(renderer.nearPlane)},{"far_plane",number(renderer.farPlane)},
             {"resident_meshes",std::to_string(renderer.meshes.size())}};
+        if (command.gpuTimingEnabled) {
+            metadata.emplace_back("gpu_query_counter_bits",std::to_string(gpuTimer.counterBits));
+            metadata.emplace_back("gpu_query_slots",std::to_string(GpuTimerSlotCount));
+            metadata.emplace_back("gpu_post_capture_drain_limit_seconds",number(GpuTimerDrainSeconds));
+            metadata.emplace_back("gpu_result_policy","availability polling; no blocking result read; late/missing results remain unavailable");
+            metadata.emplace_back("gpu_counter_overflow_guard","host issue-to-read latency must fit reported counter range");
+        }
         for (std::size_t i=0;i<renderer.meshes.size();++i) {
             const auto& mesh=renderer.meshes[i];Bounds3 rendered;
             if (!translateBounds(mesh.localBounds,{mesh.translation[0],mesh.translation[1],mesh.translation[2]},rendered)) {
@@ -110,7 +123,14 @@ int runRenderBenchmark(GLFWwindow* window,const RendererState& renderer,const Be
                 glfwSetWindowTitle(window,(title+" | warming up").c_str());
             }
             if (nextWidth!=width || nextHeight!=height) {abortBenchmark(session,BenchmarkAbort::FramebufferChanged);break;}
+            GpuTimerIssue gpuIssue=GpuTimerIssue::Busy;
+            if (command.gpuTimingEnabled) {
+                if (!collectGpuTimes(gpuTimer,gpuTiming)) {abortBenchmark(session,BenchmarkAbort::GpuTimingError);break;}
+                gpuIssue=beginGpuFrame(gpuTimer);
+                if (gpuIssue==GpuTimerIssue::Error) {abortBenchmark(session,BenchmarkAbort::GpuTimingError);break;}
+            }
             const auto counters=drawFrame(renderer,camera,{},width,height);
+            const int gpuTicket=command.gpuTimingEnabled&&gpuIssue==GpuTimerIssue::Issued?endGpuFrame(gpuTimer):-1;
             glfwSwapBuffers(window);const double now=glfwGetTime();
             // Reject an interval interrupted by close/focus/resize before recording it
             glfwPollEvents();glfwGetFramebufferSize(window,&nextWidth,&nextHeight);
@@ -119,24 +139,48 @@ int runRenderBenchmark(GLFWwindow* window,const RendererState& renderer,const Be
             if (nextWidth!=width || nextHeight!=height) {abortBenchmark(session,BenchmarkAbort::FramebufferChanged);break;}
             if (hasBaseline) {
                 const auto previousPhase=session.phase;
+                const auto previousSamples=session.samples.size();
                 recordBenchmarkInterval(session,now-previousSwap,counters);
+                if (command.gpuTimingEnabled && session.samples.size()>previousSamples) {
+                    const bool issued=gpuIssue==GpuTimerIssue::Issued;
+                    if (!appendGpuTimingSample(gpuTiming,issued) || (issued&&!associateGpuSample(gpuTimer,gpuTicket,previousSamples))) {
+                        session.phase=BenchmarkPhase::Aborted;session.reason=BenchmarkAbort::GpuTimingError;break;
+                    }
+                }
                 if (previousPhase==BenchmarkPhase::WarmingUp && session.phase==BenchmarkPhase::Capturing)
                     glfwSetWindowTitle(window,(title+" | capturing").c_str());
             }
             previousSwap=now;hasBaseline=true;
+        }
+        if (command.gpuTimingEnabled) {
+            // Outside measurement: bounded collection; never force a result with glFinish.
+            const double deadline=glfwGetTime()+GpuTimerDrainSeconds;
+            while (pendingGpuSamples(gpuTimer) && glfwGetTime()<deadline) {
+                if (!collectGpuTimes(gpuTimer,gpuTiming)) {
+                    session.phase=BenchmarkPhase::Aborted;session.reason=BenchmarkAbort::GpuTimingError;break;
+                }
+                glfwPollEvents();
+                if (glfwWindowShouldClose(window)) break;
+                if (pendingGpuSamples(gpuTimer)) glfwWaitEventsTimeout(0.001);
+            }
+            finalizeGpuTiming(gpuTiming);
         }
         if (glGetError()!=GL_NO_ERROR) {
             // A GPU API error invalidates even a duration-complete capture
             session.phase=BenchmarkPhase::Aborted;session.reason=BenchmarkAbort::GraphicsError;
         }
         std::filesystem::path saved;std::string error;
-        if (!saveBenchmark("benchmark-results",command.scene,session,metadata,saved,error)) {
+        if (!saveBenchmark("benchmark-results",command.scene,session,metadata,saved,error,command.gpuTimingEnabled?&gpuTiming:nullptr)) {
             std::cerr<<"Benchmark export failed: "<<error<<'\n';return 1;
         }
         std::cout<<"Benchmark "<<(session.phase==BenchmarkPhase::Completed?"completed":"aborted")
             <<": "<<benchmarkAbortName(session.reason)<<'\n'
             <<formatPerformanceTitle(session.performance.session)<<" | samples "<<session.samples.size()<<'\n'
             <<"Saved benchmark: "<<saved.string()<<'\n';
+        if (command.gpuTimingEnabled) {
+            const auto stats=gpuTimingStatistics(gpuTiming);
+            std::cout<<"GPU samples: ready "<<stats.ready<<"; skipped "<<stats.skipped<<"; unavailable "<<stats.unavailable<<'\n';
+        }
         return session.phase==BenchmarkPhase::Completed?0:1;
     } catch (const std::exception& error) {
         std::cerr<<"Benchmark failed: "<<error.what()<<'\n';return 1;

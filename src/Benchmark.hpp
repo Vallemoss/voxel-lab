@@ -11,6 +11,8 @@
 #include <utility>
 #include <vector>
 
+struct GpuTimingSession;
+
 enum class BenchmarkCase { Overview, Away };
 struct BenchmarkCommand {
     bool valid=false;
@@ -20,6 +22,7 @@ struct BenchmarkCommand {
     BenchmarkScene workload=BenchmarkScene::Arena;
     int swapInterval=1;
     bool frustumCullingEnabled=true;
+    bool gpuTimingEnabled=false;
     const char* error=nullptr;
 };
 BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv);
@@ -33,7 +36,7 @@ struct BenchmarkPlan {
 };
 enum class BenchmarkPhase { WarmingUp, Capturing, Completed, Aborted };
 enum class BenchmarkAbort { None, InvalidInterval, CountersChanged, SampleLimit, FocusLost,
-    FramebufferChanged, WindowClosed, GraphicsError };
+    FramebufferChanged, WindowClosed, GraphicsError, GpuTimingError };
 struct BenchmarkSample {
     double seconds=0.0;
     RenderCounters counters;
@@ -56,6 +59,7 @@ const char* benchmarkAbortName(BenchmarkAbort reason);
 using BenchmarkMetadata=std::vector<std::pair<std::string,std::string>>;
 // Unique child directory, no overwrite; publish summary only after the CSV is complete
 bool saveBenchmark(const std::filesystem::path& root,BenchmarkCase scene,const BenchmarkSession& session,
-    const BenchmarkMetadata& metadata,std::filesystem::path& savedDirectory,std::string& error);
+    const BenchmarkMetadata& metadata,std::filesystem::path& savedDirectory,std::string& error,
+    const GpuTimingSession* gpuTiming=nullptr);
 
 #endif

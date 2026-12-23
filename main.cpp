@@ -65,7 +65,7 @@ int main(int argc,char* argv[]) {
         std::cerr << "Invalid arguments: " << command.error << '\n';return 2;
     }
     if (command.help) {
-        std::cout << "Usage: voxel.exe [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync]]" << '\n';return 0;
+        std::cout << "Usage: voxel.exe [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing]]" << '\n';return 0;
     }
 
     const auto* workloadSpec=benchmarkSceneSpec(command.workload);

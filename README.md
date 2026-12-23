@@ -10,9 +10,11 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
-- A 32 × 32 test arena, back-face/frustum culling, eighteen CPU tests and CMake/Ninja builds with diagnostics.
+- A 32 × 32 test arena, back-face/frustum culling, nineteen CPU tests and CMake/Ninja builds with diagnostics.
 
-Checkpoint 3.28 adds deterministic 8/64-mesh benchmark workloads, explicit scene selection and cache/projection validation before capture. The playable arena remains unchanged. Controlled version-2 reports distinguish workload, camera case, frustum mode and actual cached geometry. Procedural terrain, inventory and persistence remain planned. No controlled comparison with Minecraft has been made.
+Checkpoint 3.29 adds optional asynchronous GPU elapsed queries to controlled render captures. Version-3 reports keep frame cadence and GPU measurements separate, with explicit result coverage and per-frame GPU status. Procedural terrain, inventory and persistence remain planned. No controlled comparison with Minecraft has been made.
+
+Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel RAM and a 1 TB Kingston FURY Renegade NVMe M.2 SSD. [Benchmark environment and data sources](https://github.com/Vallemoss/voxel-lab/wiki/Benchmark-Environment) distinguish hardware declarations from capture-specific settings.
 
 ## Build and run on Windows
 

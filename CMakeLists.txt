@@ -73,11 +73,16 @@ add_library(voxel_diagnostics STATIC src/Performance.cpp)
 target_include_directories(voxel_diagnostics PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_diagnostics PRIVATE -Wall -Wextra -Wpedantic)
 
+# GPU timing sample association/export data, with no graphics dependency
+add_library(voxel_gpu_timing STATIC src/GpuTiming.cpp)
+target_include_directories(voxel_gpu_timing PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_options(voxel_gpu_timing PRIVATE -Wall -Wextra -Wpedantic)
+
 # Capture protocol and report export, with no graphics dependency
 add_library(voxel_benchmark STATIC src/Benchmark.cpp)
 target_include_directories(voxel_benchmark PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_benchmark PRIVATE -Wall -Wextra -Wpedantic)
-target_link_libraries(voxel_benchmark PUBLIC voxel_diagnostics)
+target_link_libraries(voxel_benchmark PUBLIC voxel_diagnostics voxel_gpu_timing)
 
 if(VOXEL_BUILD_GAME)
     # Installed dependencies: use the UCRT64 packages
@@ -123,6 +128,7 @@ if(VOXEL_BUILD_GAME)
         src/Input.cpp
         src/Renderer.cpp
         src/RenderBenchmark.cpp
+        src/GpuTimer.cpp
     )
     if(VOXEL_ENABLE_MESH_EDIT_DEMO)
         target_sources(voxel PRIVATE src/MeshEditDemo.cpp)
@@ -224,4 +230,9 @@ if(BUILD_TESTING)
     target_link_libraries(benchmark_scene_tests PRIVATE voxel_benchmark_scene voxel_mesh)
     add_test(NAME benchmark_scene_data COMMAND benchmark_scene_tests)
     set_tests_properties(benchmark_scene_data PROPERTIES TIMEOUT 30)
+    add_executable(gpu_timing_tests tests/gpu_timing_tests.cpp)
+    target_compile_options(gpu_timing_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(gpu_timing_tests PRIVATE voxel_gpu_timing)
+    add_test(NAME gpu_timing_data COMMAND gpu_timing_tests)
+    set_tests_properties(gpu_timing_data PROPERTIES TIMEOUT 30)
 endif()

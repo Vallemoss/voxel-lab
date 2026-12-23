@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "Benchmark.hpp"
+#include "GpuTiming.hpp"
 #include <cassert>
 #include <cmath>
 #include <fstream>
@@ -45,6 +46,10 @@ void arguments() {
         {"voxel.exe","--benchmark","away","--benchmark-scene","arena","--benchmark-scene","islands64"},
         {"voxel.exe","--help","--benchmark-scene","arena"}})
         assert(!parseBenchmarkArguments(static_cast<int>(bad.size()),bad.data()).valid);
+    assert(!parse({"voxel.exe","--benchmark","overview"}).gpuTimingEnabled);
+    assert(parse({"voxel.exe","--gpu-timing","--benchmark","overview"}).gpuTimingEnabled);
+    assert(!parse({"voxel.exe","--gpu-timing"}).valid);
+    assert(!parse({"voxel.exe","--benchmark","away","--gpu-timing","--gpu-timing"}).valid);
     const auto one=parse({"voxel.exe","--benchmark","overview"});assert(one.valid&&one.enabled&&one.swapInterval==1);
     const auto two=parse({"voxel.exe","--no-vsync","--benchmark","away"});
     assert(two.valid&&two.scene==BenchmarkCase::Away&&two.swapInterval==0);
@@ -117,10 +122,30 @@ void exportFiles() {
     assert(!std::getline(lines,line));
     const auto summary=read(first/"summary.txt");
     assert(summary.find("status=completed\n")!=std::string::npos&&summary.find("note=one two\n")!=std::string::npos);
-    assert(summary.find("format_version=2\n")!=std::string::npos);
+    assert(summary.find("format_version=3\n")!=std::string::npos);
     assert(summary.find("last_meshes_considered=4\nlast_meshes_submitted=4\nlast_meshes_culled=0\n")!=std::string::npos);
     assert(summary.find("samples=2\n")!=std::string::npos&&!std::filesystem::exists(first/"frames.csv.tmp"));
+    assert(summary.find("gpu_timing=off\n")!=std::string::npos && !std::filesystem::exists(first/"gpu_samples.csv"));
+    GpuTimingSession gpu;assert(beginGpuTiming(gpu,10));
+    assert(appendGpuTimingSample(gpu,true));assert(recordGpuTimingResult(gpu,0,0));
+    assert(appendGpuTimingSample(gpu,false));finalizeGpuTiming(gpu);
+    std::filesystem::path timed;
+    assert(saveBenchmark(root,BenchmarkCase::Overview,session,{},timed,error,&gpu));
+    assert(read(timed/"gpu_samples.csv")=="sample,gpu_status,gpu_elapsed_ns\n0,ready,0\n1,skipped,\n");
+    const auto gpuSummary=read(timed/"summary.txt");
+    assert(gpuSummary.find("gpu_ready_samples=1\n")!=std::string::npos);
+    assert(gpuSummary.find("gpu_samples=2\ngpu_ready_samples=1\ngpu_skipped_samples=1\ngpu_unavailable_samples=0\ngpu_coverage=0.5\n")!=std::string::npos);
+    assert(gpuSummary.find("gpu_mean_ms=0\ngpu_max_ms=0\n")!=std::string::npos);
+    GpuTimingSession noResults;assert(beginGpuTiming(noResults,10));
+    assert(appendGpuTimingSample(noResults,true)&&appendGpuTimingSample(noResults,false));finalizeGpuTiming(noResults);
+    std::filesystem::path unavailable;
+    assert(saveBenchmark(root,BenchmarkCase::Overview,session,{},unavailable,error,&noResults));
+    assert(read(unavailable/"summary.txt").find("gpu_mean_ms=unavailable\ngpu_max_ms=unavailable\n")!=std::string::npos);
     std::filesystem::path unchanged=first;
+    GpuTimingSession bad;assert(beginGpuTiming(bad,10));
+    assert(!saveBenchmark(root,BenchmarkCase::Overview,session,{},unchanged,error,&bad)&&unchanged==first);
+    finalizeGpuTiming(bad);assert(!saveBenchmark(root,BenchmarkCase::Overview,session,{},unchanged,error,&bad));
+    assert(!saveBenchmark(root,BenchmarkCase::Overview,session,{{"gpu_mean_ms","forged"}},unchanged,error));
     assert(!saveBenchmark(root,BenchmarkCase::Overview,session,{{"status","forged"}},unchanged,error)&&unchanged==first);
     assert(!saveBenchmark(root,BenchmarkCase::Overview,session,{{"bad\nkey","x"}},unchanged,error));
     assert(!saveBenchmark(root,BenchmarkCase::Overview,session,{{"last_meshes_culled","forged"}},unchanged,error));
@@ -129,7 +154,8 @@ void exportFiles() {
     assert(saveBenchmark(root,BenchmarkCase::Away,aborted,{},partial,error));
     assert(read(partial/"summary.txt").find("status=aborted\nabort_reason=focus_lost\n")!=std::string::npos);
     // Remove only the exact test files and empty directories created by this test; no recursive delete
-    for(const auto& directory:{first,second,partial}) {
+    for(const auto& directory:{first,second,partial,timed,unavailable}) {
+        if(std::filesystem::exists(directory/"gpu_samples.csv"))assert(std::filesystem::remove(directory/"gpu_samples.csv"));
         assert(std::filesystem::remove(directory/"frames.csv"));assert(std::filesystem::remove(directory/"summary.txt"));
         assert(std::filesystem::remove(directory));
     }
