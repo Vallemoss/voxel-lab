@@ -122,7 +122,7 @@ void exportFiles() {
     assert(!std::getline(lines,line));
     const auto summary=read(first/"summary.txt");
     assert(summary.find("status=completed\n")!=std::string::npos&&summary.find("note=one two\n")!=std::string::npos);
-    assert(summary.find("format_version=3\n")!=std::string::npos);
+    assert(summary.find("format_version=4\n")!=std::string::npos);
     assert(summary.find("last_meshes_considered=4\nlast_meshes_submitted=4\nlast_meshes_culled=0\n")!=std::string::npos);
     assert(summary.find("samples=2\n")!=std::string::npos&&!std::filesystem::exists(first/"frames.csv.tmp"));
     assert(summary.find("gpu_timing=off\n")!=std::string::npos && !std::filesystem::exists(first/"gpu_samples.csv"));

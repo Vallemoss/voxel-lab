@@ -9,12 +9,15 @@
 #include "GpuTimer.hpp"
 #include <GLFW/glfw3.h>
 #include <cmath>
+#include <chrono>
 #include <iomanip>
 #include <iostream>
 #include <locale>
 #include <sstream>
 
 namespace {
+using HostDrawClock=std::chrono::steady_clock;
+static_assert(HostDrawClock::is_steady);
 CameraState benchmarkCamera(BenchmarkCase scene,const BenchmarkSceneSpec& spec) {
     CameraState camera;
     camera.position={static_cast<float>(spec.renderEye[0]),static_cast<float>(spec.renderEye[1]),static_cast<float>(spec.renderEye[2])};
@@ -56,7 +59,7 @@ int runRenderBenchmark(GLFWwindow* window,const RendererState& renderer,const Be
             std::cerr<<"Renderer cache/projection does not match the selected benchmark scene"<<'\n';return 1;
         }
         BenchmarkSession session;
-        if (!beginBenchmark(session,plan)) {std::cerr<<"Cannot initialize benchmark capture"<<'\n';return 1;}
+        if (!beginBenchmark(session,plan,command.hostTimingEnabled)) {std::cerr<<"Cannot initialize benchmark capture"<<'\n';return 1;}
         GpuTimingSession gpuTiming;
         GpuTimer gpuTimer;
         if (command.gpuTimingEnabled && (!beginGpuTiming(gpuTiming,plan.maxSamples) || !initializeGpuTimer(gpuTimer))) {
@@ -80,6 +83,12 @@ int runRenderBenchmark(GLFWwindow* window,const RendererState& renderer,const Be
             {"vertical_fov_degrees",number(renderer.verticalFovDegrees)},
             {"near_plane",number(renderer.nearPlane)},{"far_plane",number(renderer.farPlane)},
             {"resident_meshes",std::to_string(renderer.meshes.size())}};
+        if (command.hostTimingEnabled) {
+            metadata.emplace_back("host_clock","std::chrono::steady_clock");
+            metadata.emplace_back("host_clock_period_num",std::to_string(HostDrawClock::period::num));
+            metadata.emplace_back("host_clock_period_den",std::to_string(HostDrawClock::period::den));
+            metadata.emplace_back("host_clock_period_scope","nominal tick unit; not a precision or accuracy guarantee");
+        }
         if (command.gpuTimingEnabled) {
             metadata.emplace_back("gpu_query_counter_bits",std::to_string(gpuTimer.counterBits));
             metadata.emplace_back("gpu_query_slots",std::to_string(GpuTimerSlotCount));
@@ -129,7 +138,13 @@ int runRenderBenchmark(GLFWwindow* window,const RendererState& renderer,const Be
                 gpuIssue=beginGpuFrame(gpuTimer);
                 if (gpuIssue==GpuTimerIssue::Error) {abortBenchmark(session,BenchmarkAbort::GpuTimingError);break;}
             }
+            // Host wall time excludes query boundaries and the enclosing swap call.
+            const auto hostStart=command.hostTimingEnabled?HostDrawClock::now():HostDrawClock::time_point{};
             const auto counters=drawFrame(renderer,camera,{},width,height);
+            const auto hostEnd=command.hostTimingEnabled?HostDrawClock::now():HostDrawClock::time_point{};
+            std::optional<double> hostDrawSeconds;
+            if (command.hostTimingEnabled)
+                hostDrawSeconds=std::chrono::duration<double>(hostEnd-hostStart).count();
             const int gpuTicket=command.gpuTimingEnabled&&gpuIssue==GpuTimerIssue::Issued?endGpuFrame(gpuTimer):-1;
             glfwSwapBuffers(window);const double now=glfwGetTime();
             // Reject an interval interrupted by close/focus/resize before recording it
@@ -140,7 +155,7 @@ int runRenderBenchmark(GLFWwindow* window,const RendererState& renderer,const Be
             if (hasBaseline) {
                 const auto previousPhase=session.phase;
                 const auto previousSamples=session.samples.size();
-                recordBenchmarkInterval(session,now-previousSwap,counters);
+                recordBenchmarkInterval(session,now-previousSwap,counters,hostDrawSeconds);
                 if (command.gpuTimingEnabled && session.samples.size()>previousSamples) {
                     const bool issued=gpuIssue==GpuTimerIssue::Issued;
                     if (!appendGpuTimingSample(gpuTiming,issued) || (issued&&!associateGpuSample(gpuTimer,gpuTicket,previousSamples))) {
@@ -181,6 +196,8 @@ int runRenderBenchmark(GLFWwindow* window,const RendererState& renderer,const Be
             const auto stats=gpuTimingStatistics(gpuTiming);
             std::cout<<"GPU samples: ready "<<stats.ready<<"; skipped "<<stats.skipped<<"; unavailable "<<stats.unavailable<<'\n';
         }
+        if (command.hostTimingEnabled)
+            std::cout<<"Host draw samples: "<<session.samples.size()<<"; wall time includes driver waits, not exclusive CPU time"<<'\n';
         return session.phase==BenchmarkPhase::Completed?0:1;
     } catch (const std::exception& error) {
         std::cerr<<"Benchmark failed: "<<error.what()<<'\n';return 1;

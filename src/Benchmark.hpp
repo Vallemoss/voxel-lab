@@ -8,6 +8,7 @@
 #include "Performance.hpp"
 #include "BenchmarkScene.hpp"
 #include <filesystem>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -23,6 +24,7 @@ struct BenchmarkCommand {
     int swapInterval=1;
     bool frustumCullingEnabled=true;
     bool gpuTimingEnabled=false;
+    bool hostTimingEnabled=false;
     const char* error=nullptr;
 };
 BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv);
@@ -36,13 +38,15 @@ struct BenchmarkPlan {
 };
 enum class BenchmarkPhase { WarmingUp, Capturing, Completed, Aborted };
 enum class BenchmarkAbort { None, InvalidInterval, CountersChanged, SampleLimit, FocusLost,
-    FramebufferChanged, WindowClosed, GraphicsError, GpuTimingError };
+    FramebufferChanged, WindowClosed, GraphicsError, GpuTimingError, InvalidHostTiming };
 struct BenchmarkSample {
     double seconds=0.0;
     RenderCounters counters;
+    std::optional<double> hostDrawSeconds;
 };
 struct BenchmarkSession {
     BenchmarkPlan plan;
+    bool hostTimingEnabled=false;
     BenchmarkPhase phase=BenchmarkPhase::Aborted;
     BenchmarkAbort reason=BenchmarkAbort::None;
     double warmedSeconds=0.0;
@@ -51,8 +55,9 @@ struct BenchmarkSession {
 };
 
 // Reserve outside measurement; invalid plan/allocation failure preserves the old session
-bool beginBenchmark(BenchmarkSession& session,const BenchmarkPlan& plan);
-bool recordBenchmarkInterval(BenchmarkSession& session,double seconds,const RenderCounters& counters);
+bool beginBenchmark(BenchmarkSession& session,const BenchmarkPlan& plan,bool hostTimingEnabled=false);
+bool recordBenchmarkInterval(BenchmarkSession& session,double seconds,const RenderCounters& counters,
+    std::optional<double> hostDrawSeconds=std::nullopt);
 void abortBenchmark(BenchmarkSession& session,BenchmarkAbort reason);
 const char* benchmarkAbortName(BenchmarkAbort reason);
 

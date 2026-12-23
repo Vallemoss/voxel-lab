@@ -10,9 +10,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
-- A 32 × 32 test arena, back-face/frustum culling, nineteen CPU tests and CMake/Ninja builds with diagnostics.
+- A 32 × 32 test arena, back-face/frustum culling, twenty CPU tests and CMake/Ninja builds with diagnostics.
 
-Checkpoint 3.29 adds optional asynchronous GPU elapsed queries to controlled render captures. Version-3 reports keep frame cadence and GPU measurements separate, with explicit result coverage and per-frame GPU status. Procedural terrain, inventory and persistence remain planned. No controlled comparison with Minecraft has been made.
+Checkpoint 3.30 adds optional host wall timing around drawFrame and repeated render captures. Version-4 reports separate frame cadence, host wall time and asynchronous GPU measurements. Deterministic procedural terrain is the next development step; inventory and persistence remain planned. No controlled comparison with Minecraft has been made.
 
 Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel RAM and a 1 TB Kingston FURY Renegade NVMe M.2 SSD. [Benchmark environment and data sources](https://github.com/Vallemoss/voxel-lab/wiki/Benchmark-Environment) distinguish hardware declarations from capture-specific settings.
 
@@ -27,7 +27,7 @@ ctest --test-dir build/debug --output-on-failure --no-tests=error
 .\build\debug\voxel.exe
 ```
 
-Run each command after the previous one succeeds. Start the executable from the project root so its relative asset paths resolve. [Release, data-only and development-demo commands](https://github.com/Vallemoss/voxel-lab/wiki/Getting-Started) and controlled render-capture commands are documented in the wiki. Captures are stored locally under ignored benchmark-results/.
+Run each command after the previous one succeeds. Start the executable from the project root so its relative asset paths resolve. [Release, data-only and development-demo commands](https://github.com/Vallemoss/voxel-lab/wiki/Getting-Started) and controlled render capture commands are documented in the wiki. Captures are stored locally under the Git-ignored benchmark-results/ directory.
 
 ## Controls
 
