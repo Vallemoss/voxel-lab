@@ -4,6 +4,8 @@
 
 #include <iostream>
 #include <string>
+#include <memory>
+#include <exception>
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 
@@ -18,6 +20,7 @@
 #include "src/PlayerMovement.hpp"
 #include "src/PlayerPhysics.hpp"
 #include "src/PlayerTestScene.hpp"
+#include "src/TerrainScene.hpp"
 #include "src/PlayerView.hpp"
 #include "src/RenderBenchmark.hpp"
 #include "src/BenchmarkScene.hpp"
@@ -35,13 +38,20 @@ bool syncCameraPosition(CameraState& camera, const PlayerBody& player) {
     return true;
 }
 
-bool resetPlayerPose(const World& world, PlayerBody& player, CameraState& camera) {
-    CameraState proposed = camera;
-    resetCameraPose(proposed);
-    const auto eye = renderToWorldPoint({proposed.position.x, proposed.position.y, proposed.position.z});
-    if (tryPlacePlayerAtEye(world, player, eye).status != CollisionStatus::Clear) return false;
-    camera = proposed;
-    return syncCameraPosition(camera, player);
+bool resetPlayerPose(const World& world, PlayerBody& player, CameraState& camera, bool terrainGameplay) {
+    CameraState proposedCamera = camera;
+    PlayerBody proposedPlayer = player;
+    resetCameraPose(proposedCamera);
+    if (terrainGameplay) {
+        if (trySpawnTerrainPlayer(world, proposedPlayer).status != TerrainSpawnStatus::Placed) return false;
+    } else {
+        const auto eye = renderToWorldPoint({proposedCamera.position.x, proposedCamera.position.y, proposedCamera.position.z});
+        if (tryPlacePlayerAtEye(world, proposedPlayer, eye).status != CollisionStatus::Clear) return false;
+    }
+    if (!syncCameraPosition(proposedCamera, proposedPlayer)) return false;
+    player = proposedPlayer;
+    camera = proposedCamera;
+    return true;
 }
 
 bool syncCameraView(CameraState& camera, const PlayerView& view) {
@@ -113,15 +123,37 @@ int main(int argc,char* argv[]) {
     std::cout << "OpenGL context: " << contextMajor << "." << contextMinor << '\n';
 
     // Scene and controls
-    World world;
-    const bool worldReady=command.enabled ? initializeBenchmarkScene(world,command.workload) : initializePlayerTestWorld(world);
+#ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
+    const bool terrainGameplay = false; // Fixed development edits keep their original fixture.
+#else
+    const bool terrainGameplay = !command.enabled;
+#endif
+    const TerrainSettings terrainSettings{};
+    World fixtureWorld;
+    std::unique_ptr<World> terrainOwner;
+    bool worldReady = false;
+    try {
+        if (terrainGameplay) {
+            terrainOwner = createTerrainWorld(terrainSettings);
+            worldReady = terrainOwner != nullptr;
+        } else {
+            worldReady = command.enabled ? initializeBenchmarkScene(fixtureWorld,command.workload)
+                : initializePlayerTestWorld(fixtureWorld);
+        }
+    } catch (const std::exception& error) {
+        std::cerr << "World initialization failed: " << error.what() << '\n';
+    }
     if (!worldReady) {
-        std::cerr << "Failed to initialize the test scene within the region limit" << '\n';
+        std::cerr << "Failed to initialize a valid world within the region limit" << '\n';
         glfwDestroyWindow(window);
         glfwTerminate();
         return 1;
     }
+    World& world = terrainGameplay ? *terrainOwner : fixtureWorld;
     if (command.enabled) std::cout << "Benchmark scene: " << workloadSpec->sceneId << "; blocks: " << countBlocks(world) << '\n';
+    else if (terrainGameplay) std::cout << "Terrain: " << 2 * TerrainSceneHalfSize << 'x' << 2 * TerrainSceneHalfSize
+        << "; seed: " << terrainSettings.seed << "; generator: " << TerrainAlgorithmVersion
+        << "; blocks: " << countBlocks(world) << '\n';
     else std::cout << "Player arena: " << 2 * PlayerSceneHalfSize << 'x' << 2 * PlayerSceneHalfSize
         << "; floor center Y: " << PlayerSceneFloorY << "; blocks: " << countBlocks(world) << '\n';
     const std::size_t regionCount = countRegions(world);
@@ -151,7 +183,7 @@ int main(int argc,char* argv[]) {
 
     CameraState camera;
     PlayerBody player;
-    if (!resetPlayerPose(world, player, camera)) {
+    if (!resetPlayerPose(world, player, camera, terrainGameplay)) {
         std::cerr << "Failed to place the player in a known free spawn volume" << '\n';
         shutdownRenderer(renderer);
         glfwDestroyWindow(window);
@@ -220,7 +252,7 @@ int main(int argc,char* argv[]) {
 
         // Fixed-step body physics follows development edits; reset never teleports into a solid
         if (input.resetRequested) {
-            if (resetPlayerPose(world, player, camera)) physics = {};
+            if (resetPlayerPose(world, player, camera, terrainGameplay)) physics = {};
             else std::cerr << "Reset rejected: spawn volume is blocked or unavailable" << '\n';
             pausePlayerPhysics(physics);
         }
@@ -230,7 +262,7 @@ int main(int argc,char* argv[]) {
         if (simulation.status != PlayerPhysicsStatus::Completed
             && simulation.motion.status == PlayerMoveStatus::InitialBlocked) {
             std::cerr << "Current player volume became blocked or unknown; trying the safe spawn" << '\n';
-            if (resetPlayerPose(world, player, camera)) {
+            if (resetPlayerPose(world, player, camera, terrainGameplay)) {
                 physics = {};
                 simulation = advancePlayerPhysics(world, player, physics, {}, false, 0.0);
             }

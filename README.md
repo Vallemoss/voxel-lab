@@ -10,9 +10,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
-- A 32 × 32 test arena, back-face/frustum culling, twenty-one CPU tests and CMake/Ninja builds with diagnostics.
+- Finite 32 × 32 procedural terrain, safe spawn, back-face/frustum culling and twenty-two CPU tests.
 
-Checkpoint 3.31 adds deterministic CPU height and block sampling from a seed, with signed global coordinates and versioned generation rules. The game still displays the test arena; generated-world construction, rendering and safe spawn are next. Version-4 benchmark reports retain separate cadence, host wall and asynchronous GPU scopes. No controlled comparison with Minecraft has been made.
+Checkpoint 3.32 constructs and renders seeded terrain with the existing textured chunk meshes. Safe spawn and R reset validate stored blocks, body clearance and solid support while preserving edits. The development arena and static benchmark fixtures remain available. Streaming and persistence remain planned; no controlled comparison with Minecraft has been made.
 
 Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel RAM and a 1 TB Kingston FURY Renegade NVMe M.2 SSD. [Benchmark environment and data sources](https://github.com/Vallemoss/voxel-lab/wiki/Benchmark-Environment) distinguish hardware declarations from capture-specific settings.
 
@@ -31,7 +31,7 @@ Run each command after the previous one succeeds. Start the executable from the 
 
 ## Controls
 
-Left click captures the cursor without editing. With capture active: WASD walks horizontally, Space requests one grounded jump per fresh press, the mouse looks, left click breaks and right click places. Shift has no movement action. Use 1/2 for Grass/Dirt, Escape to release, R for a collision-checked pose reset and F9 for physical/visual, mesh-bound and culling diagnostics; F10 toggles interpolation. R preserves edited blocks and refuses an obstructed reset. Holding an edit button or Space does not repeat the action; gravity continues with a free cursor while the window is active.
+Left click captures the cursor without editing. With capture active: WASD walks horizontally, Space requests one grounded jump per fresh press, the mouse looks, left click breaks and right click places. Shift has no movement action. Use 1/2 for Grass/Dirt, Escape to release, R for a collision-checked pose reset and F9 for physical/visual, mesh-bound and culling diagnostics; F10 toggles interpolation. On procedural terrain, R searches for a safe spawn in the edited World; it preserves blocks and refuses the reset if no valid candidate exists. Holding an edit button or Space does not repeat the action; gravity continues with a free cursor while the window is active.
 
 ## Documentation
 

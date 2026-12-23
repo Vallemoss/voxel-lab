@@ -44,6 +44,12 @@ add_library(voxel_terrain STATIC src/Terrain.cpp)
 target_include_directories(voxel_terrain PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_terrain PRIVATE -Wall -Wextra -Wpedantic)
 
+# Bounded terrain construction and safe CPU spawn queries
+add_library(voxel_terrain_scene STATIC src/TerrainScene.cpp)
+target_include_directories(voxel_terrain_scene PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_options(voxel_terrain_scene PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(voxel_terrain_scene PUBLIC voxel_terrain voxel_world)
+
 # Inclusive geometry bounds, independent of graphics and physical collision rules
 add_library(voxel_bounds STATIC src/Bounds.cpp)
 target_include_directories(voxel_bounds PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -142,7 +148,7 @@ if(VOXEL_BUILD_GAME)
     target_include_directories(voxel PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
     target_compile_definitions(voxel PRIVATE GLFW_INCLUDE_NONE)
     target_compile_options(voxel PRIVATE -Wall -Wextra -Wpedantic)
-    target_link_libraries(voxel PRIVATE voxel_world voxel_mesh voxel_visibility voxel_diagnostics voxel_benchmark voxel_benchmark_scene voxel_glad voxel_stb glfw glm::glm)
+    target_link_libraries(voxel PRIVATE voxel_terrain_scene voxel_world voxel_mesh voxel_visibility voxel_diagnostics voxel_benchmark voxel_benchmark_scene voxel_glad voxel_stb glfw glm::glm)
 endif()
 
 # Data tests: keep assert active even when Release defines NDEBUG
@@ -250,4 +256,9 @@ if(BUILD_TESTING)
     target_link_libraries(terrain_tests PRIVATE voxel_terrain)
     add_test(NAME terrain_data COMMAND terrain_tests)
     set_tests_properties(terrain_data PROPERTIES TIMEOUT 30)
+    add_executable(terrain_scene_tests tests/terrain_scene_tests.cpp)
+    target_compile_options(terrain_scene_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(terrain_scene_tests PRIVATE voxel_terrain_scene voxel_mesh)
+    add_test(NAME terrain_scene_data COMMAND terrain_scene_tests)
+    set_tests_properties(terrain_scene_data PROPERTIES TIMEOUT 30)
 endif()
