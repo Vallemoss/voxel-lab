@@ -10,9 +10,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
-- A 32 × 32 test arena, back-face/frustum culling, twenty CPU tests and CMake/Ninja builds with diagnostics.
+- A 32 × 32 test arena, back-face/frustum culling, twenty-one CPU tests and CMake/Ninja builds with diagnostics.
 
-Checkpoint 3.30 adds optional host wall timing around drawFrame and repeated render captures. Version-4 reports separate frame cadence, host wall time and asynchronous GPU measurements. Deterministic procedural terrain is the next development step; inventory and persistence remain planned. No controlled comparison with Minecraft has been made.
+Checkpoint 3.31 adds deterministic CPU height and block sampling from a seed, with signed global coordinates and versioned generation rules. The game still displays the test arena; generated-world construction, rendering and safe spawn are next. Version-4 benchmark reports retain separate cadence, host wall and asynchronous GPU scopes. No controlled comparison with Minecraft has been made.
 
 Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel RAM and a 1 TB Kingston FURY Renegade NVMe M.2 SSD. [Benchmark environment and data sources](https://github.com/Vallemoss/voxel-lab/wiki/Benchmark-Environment) distinguish hardware declarations from capture-specific settings.
 
@@ -38,7 +38,7 @@ Left click captures the cursor without editing. With capture active: WASD walks 
 | Topic | Wiki pages |
 | --- | --- |
 | Start and test | [Home](https://github.com/Vallemoss/voxel-lab/wiki/Home) · [Getting Started](https://github.com/Vallemoss/voxel-lab/wiki/Getting-Started) · [Testing](https://github.com/Vallemoss/voxel-lab/wiki/Testing) |
-| Design and code | [Player and Collision](https://github.com/Vallemoss/voxel-lab/wiki/Player-and-Collision) · [Architecture](https://github.com/Vallemoss/voxel-lab/wiki/Architecture) · [World and Regions](https://github.com/Vallemoss/voxel-lab/wiki/World-and-Regions) · [Rendering](https://github.com/Vallemoss/voxel-lab/wiki/Rendering) |
+| Design and code | [Player and Collision](https://github.com/Vallemoss/voxel-lab/wiki/Player-and-Collision) · [Architecture](https://github.com/Vallemoss/voxel-lab/wiki/Architecture) · [World and Regions](https://github.com/Vallemoss/voxel-lab/wiki/World-and-Regions) · [Procedural Terrain](https://github.com/Vallemoss/voxel-lab/wiki/Procedural-Terrain) · [Rendering](https://github.com/Vallemoss/voxel-lab/wiki/Rendering) |
 | Controls and assets | [Controls and Editing](https://github.com/Vallemoss/voxel-lab/wiki/Controls-and-Editing) · [Art Direction and Assets](https://github.com/Vallemoss/voxel-lab/wiki/Art-Direction-and-Assets) |
 | Plan and learning | [Roadmap](https://github.com/Vallemoss/voxel-lab/wiki/Roadmap) · [Learning Log](https://github.com/Vallemoss/voxel-lab/wiki/Learning-Log) |
 | Performance | [Performance Diagnostics](https://github.com/Vallemoss/voxel-lab/wiki/Performance-Diagnostics) · [Benchmark History](https://github.com/Vallemoss/voxel-lab/wiki/Benchmark-History) |

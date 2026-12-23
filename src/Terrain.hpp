@@ -1,0 +1,29 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#ifndef VOXEL_LAB_TERRAIN_HPP
+#define VOXEL_LAB_TERRAIN_HPP
+
+#include "Block.hpp"
+#include "Coordinates.hpp"
+#include <cstdint>
+
+// Version the sampling rule separately from future world/save formats.
+inline constexpr std::uint32_t TerrainAlgorithmVersion=1;
+inline constexpr int TerrainLatticeSpacing=16;
+inline constexpr int TerrainMaximumSurfaceY=31;
+
+struct TerrainSettings {
+    std::uint32_t seed=1337;
+    int minimumSurfaceY=8;
+    int maximumSurfaceY=20;
+};
+
+bool validTerrainSettings(const TerrainSettings& settings);
+// Global integer coordinates; no World allocation or mutable random state.
+bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height);
+// Predict the generator's type; this does not query stored/edited World data.
+bool sampleTerrainBlock(const TerrainSettings& settings,const GridPosition& position,BlockType& type);
+
+#endif

@@ -39,6 +39,11 @@ add_library(voxel_world STATIC
 target_include_directories(voxel_world PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_world PRIVATE -Wall -Wextra -Wpedantic)
 
+# Seeded terrain sampling; no World allocation, graphics or mutable random state
+add_library(voxel_terrain STATIC src/Terrain.cpp)
+target_include_directories(voxel_terrain PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_options(voxel_terrain PRIVATE -Wall -Wextra -Wpedantic)
+
 # Inclusive geometry bounds, independent of graphics and physical collision rules
 add_library(voxel_bounds STATIC src/Bounds.cpp)
 target_include_directories(voxel_bounds PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -240,4 +245,9 @@ if(BUILD_TESTING)
     target_link_libraries(host_timing_tests PRIVATE voxel_benchmark)
     add_test(NAME host_timing_data COMMAND host_timing_tests)
     set_tests_properties(host_timing_data PROPERTIES TIMEOUT 30)
+    add_executable(terrain_tests tests/terrain_tests.cpp)
+    target_compile_options(terrain_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(terrain_tests PRIVATE voxel_terrain)
+    add_test(NAME terrain_data COMMAND terrain_tests)
+    set_tests_properties(terrain_data PROPERTIES TIMEOUT 30)
 endif()
