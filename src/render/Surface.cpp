@@ -49,15 +49,6 @@ ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosi
     const Chunk* chunk = findRegionChunk(*region, chunkPosition);
     if (!chunk) return result;
 
-    // One stable view per face plane. A valid block origin bounds chunk +/- 1.
-    static_assert(ChunkSize > 1);
-    std::array<const Chunk*, FaceSteps.size()> neighbors{};
-    for (std::size_t i = 0; i < FaceSteps.size(); ++i) {
-        const auto delta = FaceSteps[i].offset;
-        const GridPosition key{chunkPosition.x + delta.x, chunkPosition.y + delta.y, chunkPosition.z + delta.z};
-        if (const auto* adjacent = findRegion(world, splitChunkPosition(key).region))
-            neighbors[i] = findRegionChunk(*adjacent, key);
-    }
     result.status = SurfaceStatus::Ready;
     // X is contiguous in Chunk. Padding on Y/Z leaves seam cells for the neighbor checks.
     using Row = std::uint32_t;
@@ -72,6 +63,17 @@ ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosi
             rows[y][z] = bits;
             result.solidBlocks += std::popcount(bits);
         }
+    }
+    if (result.solidBlocks == 0) return result;
+
+    // One stable view per face plane. A valid block origin bounds chunk +/- 1.
+    static_assert(ChunkSize > 1);
+    std::array<const Chunk*, FaceSteps.size()> neighbors{};
+    for (std::size_t i = 0; i < FaceSteps.size(); ++i) {
+        const auto delta = FaceSteps[i].offset;
+        const GridPosition key{chunkPosition.x + delta.x, chunkPosition.y + delta.y, chunkPosition.z + delta.z};
+        if (const auto* adjacent = findRegion(world, splitChunkPosition(key).region))
+            neighbors[i] = findRegionChunk(*adjacent, key);
     }
     for (int y = 0; y < ChunkSize; ++y) {
         for (int z = 0; z < ChunkSize; ++z) {

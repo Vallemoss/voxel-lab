@@ -230,7 +230,7 @@ int run(bool hidden, bool vsync, bool hills) {
         csv << std::setprecision(17);
         csv << "sample,interval_s,physics_s,loading_s,draw_s,x,y,center_x,phase,mesh_work,grounded,jumped,work_"
                "stage,cached_regions,draws,meshes,"
-               "working_set_bytes,private_commit_bytes,terrain_step_s,generation_s,mesh_build_s,upload_s,publication_s,swap_s,rebuilt_chunks,uploaded_meshes,upload_bytes\n";
+               "working_set_bytes,private_commit_bytes,terrain_step_s,generation_s,mesh_build_s,upload_s,publication_s,swap_s,rebuilt_chunks,uploaded_meshes,upload_bytes,air_chunks,visited_keys\n";
         std::vector<double> intervals;
         intervals.reserve(rows.size());
         std::size_t maxWorking = 0, maxPrivate = 0, memorySamples = 0;
@@ -250,7 +250,8 @@ int run(bool hidden, bool vsync, bool hills) {
             }
             csv << ',' << r.timing.terrainStep << ',' << r.timing.generation << ',' << r.timing.meshBuild
                 << ',' << r.timing.upload << ',' << r.timing.publication << ',' << r.swap
-                << ',' << r.timing.rebuilt << ',' << r.timing.uploaded << ',' << r.timing.uploadBytes << '\n';
+                << ',' << r.timing.rebuilt << ',' << r.timing.uploaded << ',' << r.timing.uploadBytes
+                << ',' << r.timing.airChunks << ',' << r.timing.visitedKeys << '\n';
             if (r.mem.valid) {
                 ++memorySamples;
             }
@@ -274,7 +275,7 @@ int run(bool hidden, bool vsync, bool hills) {
         std::ofstream report(directory / "summary.txt");
         report.imbue(std::locale::classic());
         report << std::setprecision(17);
-        report << "format=exploration_v3\nroute="
+        report << "format=exploration_v4\nroute="
                << (hills ? "hills_jump_edits_x144_return_v1" : "flat_x144_return_v1") << "\nstatus=" << status
                << "\nbuild=" << VoxelBuildConfiguration
                << "\nsource_revision_at_configure=" << VoxelSourceRevisionAtConfigure

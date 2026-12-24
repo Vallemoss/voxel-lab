@@ -47,10 +47,16 @@ def verify(directory):
         readings = [int(row[column]) for row in frames if row[column]]
         assert len(readings) == int(summary["memory_samples"])
         assert max(readings, default=0) == int(summary[key])
-    detailed = summary.get("format") == "exploration_v3"
+    budgeted = summary.get("format") == "exploration_v4"
+    detailed = budgeted or summary.get("format") == "exploration_v3"
     components = ("terrain_step_s", "mesh_build_s", "upload_s", "publication_s")
     if detailed:
         for row in frames:
+            if budgeted:
+                visits = int(row["visited_keys"])
+                air = int(row["air_chunks"])
+                assert 0 <= air <= visits <= int(summary["key_budget"])
+                assert air + int(row["rebuilt_chunks"]) <= visits
             total = sum(float(row[key]) for key in components)
             assert all(math.isfinite(float(row[key])) and float(row[key]) >= 0
                        for key in components + ("generation_s", "swap_s"))
@@ -67,6 +73,11 @@ def verify(directory):
     return {
         "directory": directory.name, "summary": summary, "transitions": transitions,
         "jump_frames": sum(int(row.get("jumped", 0)) for row in frames),
+        "transition_updates": [int(t["commit_sample"]) - int(t["request_sample"]) + 1
+                               for t in transitions],
+        "mesh_totals": {name: sum(int(row[name]) for row in frames) for name in
+                        ("air_chunks", "visited_keys", "rebuilt_chunks", "uploaded_meshes", "upload_bytes")}
+                       if budgeted else {},
         "max_loading_ms": 1000 * max(float(row["loading_s"]) for row in frames),
         "worst_frame": worst,
         "host_totals_ms": {key: 1000 * sum(float(row[key]) for row in frames)

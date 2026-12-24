@@ -127,6 +127,22 @@ int main(int argc, char** argv) {
     camera.pitchDegrees = glm::degrees(std::asin(direction.y));
     const auto intact = image(renderer, camera);
     TerrainLoading loading;
+    // A newly empty chunk must retire its old buffer without a geometry slot.
+    assert(setBlock(world, 1, 40, 1, BlockType::Dirt));
+    sync(renderer, world);
+    GLuint elevated = 0;
+    for (const auto& mesh : renderer.meshes)
+        if (samePosition(mesh.chunk, {0, 2, 0})) elevated = mesh.vbo;
+    assert(elevated && glIsBuffer(elevated));
+    assert(setBlock(world, 1, 40, 1, BlockType::Air));
+    MeshBatch empty;
+    LoadingTimings removal;
+    assert(prepareMeshes(renderer, world, empty, 1, 1, &removal) == MeshProgress::Ready);
+    assert(removal.visitedKeys == 1 && removal.airChunks == 1 && removal.rebuilt == 0);
+    assert(glIsBuffer(elevated));
+    commitMeshes(renderer, world, empty);
+    assert(!glIsBuffer(elevated));
+    verifyBuffers(world, renderer);
     // Stop at the first real upload and verify that cancellation releases its buffer.
     auto partial = [&]() {
         player.feet = {18, 25, 0};
@@ -191,6 +207,8 @@ int main(int argc, char** argv) {
             assert(timing.generation <= timing.terrainStep);
             assert(timing.uploaded <= timing.rebuilt && timing.rebuilt <= TerrainMeshBudget);
             assert((timing.uploadBytes > 0) == (timing.uploaded > 0));
+            assert(timing.rebuilt + timing.airChunks <= timing.visitedKeys);
+            assert(timing.visitedKeys <= TerrainKeyBudget);
             ++frames;
             assert(frames < 100);
             if (status == StreamStatus::Updated) {

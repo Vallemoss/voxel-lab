@@ -428,12 +428,18 @@ MeshProgress prepareMeshes(RendererState& renderer, const World& world, MeshBatc
         const auto first = batch.cursor;
         while (batch.cursor < batch.keys.size() && batch.cursor - first < maxKeys && rebuilt < maxChunks) {
             const auto& key = batch.keys[batch.cursor++];
+            if (timings) ++timings->visitedKeys;
             const ChunkMeshData mesh = [&] {
                 ScopedHostTime timer(timings?&timings->meshBuild:nullptr);
                 return buildChunkMesh(world, {key[0],key[1],key[2]});
             }();
             if (mesh.status == SurfaceStatus::RegionMissing) continue;
             if (mesh.status != SurfaceStatus::Ready) return MeshProgress::Failed;
+            // Empty chunks still consume a key and retire any previous GPU mesh at commit.
+            if (mesh.opaqueBlocks == 0) {
+                if (timings) ++timings->airChunks;
+                continue;
+            }
             ++rebuilt;
             if(timings) ++timings->rebuilt;
             ++batch.stats.rebuiltChunks;

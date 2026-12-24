@@ -79,7 +79,7 @@ struct RendererState {
 
 // Fresh state, current context and loaded GLAD; include all present chunks
 bool initializeRenderer(RendererState& renderer, World& world);
-// The target World stays immutable until commit. Missing keys consume only the key budget.
+// The target World stays immutable until commit. Missing and air-only chunks consume only the key budget.
 MeshProgress prepareMeshes(RendererState& renderer, const World& world, MeshBatch& batch,
                            std::size_t maxChunks, std::size_t maxKeys, LoadingTimings* timings=nullptr);
 MeshUpdateStats commitMeshes(RendererState& renderer, World& world, MeshBatch& batch) noexcept;

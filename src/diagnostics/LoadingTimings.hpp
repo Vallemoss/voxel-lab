@@ -11,6 +11,7 @@
 struct LoadingTimings {
     double terrainStep = 0, generation = 0, meshBuild = 0, upload = 0, publication = 0;
     std::size_t rebuilt = 0, uploaded = 0, uploadBytes = 0;
+    std::size_t airChunks = 0, visitedKeys = 0;
 };
 
 class ScopedHostTime {
