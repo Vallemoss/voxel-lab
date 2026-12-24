@@ -353,3 +353,11 @@ if(BUILD_TESTING)
     add_test(NAME mesh_worker_equivalence COMMAND mesh_worker_benchmark --check)
     set_tests_properties(mesh_worker_equivalence PROPERTIES TIMEOUT 30)
 endif()
+
+if(BUILD_TESTING)
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME exploration_comparison COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/compare_exploration_tests.py")
+    endif()
+endif()
