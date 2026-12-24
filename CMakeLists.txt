@@ -343,3 +343,13 @@ if(BUILD_TESTING)
     target_compile_options(surface_reference_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
     add_test(NAME surface_reference COMMAND surface_reference_tests)
 endif()
+
+# Keep the comparison tool independent of the single-threaded gameplay path.
+if(BUILD_TESTING)
+    find_package(Threads REQUIRED)
+    add_executable(mesh_worker_benchmark tools/mesh_worker_benchmark.cpp)
+    target_compile_options(mesh_worker_benchmark PRIVATE -Wall -Wextra -Wpedantic)
+    target_link_libraries(mesh_worker_benchmark PRIVATE voxel_mesh voxel_terrain_regions Threads::Threads)
+    add_test(NAME mesh_worker_equivalence COMMAND mesh_worker_benchmark --check)
+    set_tests_properties(mesh_worker_equivalence PROPERTIES TIMEOUT 30)
+endif()
