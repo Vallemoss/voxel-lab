@@ -6,8 +6,8 @@
 #define VOXEL_LAB_TERRAIN_SCENE_HPP
 
 #include "Terrain.hpp"
-#include "World.hpp"
-#include "PlayerBody.hpp"
+#include "world/World.hpp"
+#include "player/PlayerBody.hpp"
 #include <memory>
 
 inline constexpr int TerrainSceneHalfSize=16;

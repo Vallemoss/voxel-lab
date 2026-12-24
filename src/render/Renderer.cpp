@@ -4,8 +4,8 @@
 
 #include "Renderer.hpp"
 #include "Frustum.hpp"
-#include "Camera.hpp"
-#include "World.hpp"
+#include "app/Camera.hpp"
+#include "world/World.hpp"
 #include "SceneSpace.hpp"
 
 #include <iostream>

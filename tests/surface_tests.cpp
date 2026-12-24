@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
-#include "Surface.hpp"
-#include "World.hpp"
+#include "render/Surface.hpp"
+#include "world/World.hpp"
 
 #include <array>
 #include <cassert>

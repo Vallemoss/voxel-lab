@@ -5,8 +5,8 @@
 #ifndef VOXEL_LAB_COLLISION_HPP
 #define VOXEL_LAB_COLLISION_HPP
 
-#include "Block.hpp"
-#include "Coordinates.hpp"
+#include "world/Block.hpp"
+#include "world/Coordinates.hpp"
 #include <array>
 #include <cstddef>
 

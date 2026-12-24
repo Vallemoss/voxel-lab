@@ -5,8 +5,8 @@
 #ifndef VOXEL_LAB_TERRAIN_HPP
 #define VOXEL_LAB_TERRAIN_HPP
 
-#include "Block.hpp"
-#include "Coordinates.hpp"
+#include "world/Block.hpp"
+#include "world/Coordinates.hpp"
 #include <cstdint>
 
 // Version the sampling rule separately from future world/save formats.

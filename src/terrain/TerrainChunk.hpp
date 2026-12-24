@@ -6,7 +6,7 @@
 #define VOXEL_LAB_TERRAIN_CHUNK_HPP
 
 #include "Terrain.hpp"
-#include "Chunk.hpp"
+#include "world/Chunk.hpp"
 
 enum class TerrainChunkStatus { Ready, InvalidSettings, CoordinateOutOfRange };
 

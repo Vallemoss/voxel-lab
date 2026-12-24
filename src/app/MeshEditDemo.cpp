@@ -3,8 +3,8 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "MeshEditDemo.hpp"
-#include "World.hpp"
-#include "PlayerTestScene.hpp"
+#include "world/World.hpp"
+#include "player/PlayerTestScene.hpp"
 #include <GLFW/glfw3.h>
 #include <iostream>
 

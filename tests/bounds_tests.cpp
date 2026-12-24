@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
-#include "Bounds.hpp"
-#include "Mesh.hpp"
-#include "PlayerTestScene.hpp"
-#include "SceneSpace.hpp"
-#include "Collision.hpp"
+#include "render/Bounds.hpp"
+#include "render/Mesh.hpp"
+#include "player/PlayerTestScene.hpp"
+#include "render/SceneSpace.hpp"
+#include "player/Collision.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cmath>

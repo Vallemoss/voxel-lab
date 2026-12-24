@@ -6,7 +6,7 @@
 #define VOXEL_LAB_TERRAIN_STREAM_HPP
 
 #include "TerrainRegions.hpp"
-#include "PlayerBody.hpp"
+#include "player/PlayerBody.hpp"
 #include <optional>
 
 inline constexpr int TerrainRegionSide = RegionWidth * ChunkSize;

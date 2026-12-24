@@ -3,7 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "SceneSpace.hpp"
-#include "World.hpp"
+#include "world/World.hpp"
 
 namespace {
 std::array<double, 3> worldOffset() {

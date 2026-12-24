@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
-#include "Performance.hpp"
+#include "diagnostics/Performance.hpp"
 
 #include <cassert>
 #include <cmath>

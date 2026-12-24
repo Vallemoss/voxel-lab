@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
-#include "GpuTiming.hpp"
+#include "diagnostics/GpuTiming.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
-#include "Chunk.hpp"
-#include "Coordinates.hpp"
-#include "Region.hpp"
+#include "world/Chunk.hpp"
+#include "world/Coordinates.hpp"
+#include "world/Region.hpp"
 
 #include <array>
 #include <cassert>

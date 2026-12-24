@@ -5,8 +5,8 @@
 #ifndef VOXEL_LAB_RAYCAST_HPP
 #define VOXEL_LAB_RAYCAST_HPP
 
-#include "Coordinates.hpp"
-#include "Block.hpp"
+#include "world/Coordinates.hpp"
+#include "world/Block.hpp"
 #include <array>
 #include <cstddef>
 #include <string>

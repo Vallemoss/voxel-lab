@@ -21,87 +21,87 @@ option(VOXEL_ENABLE_MESH_EDIT_DEMO "Enable fixed-scene development edit keys" OF
 
 # Shared world data: no graphics dependency
 add_library(voxel_world STATIC
-    src/World.cpp
-    src/BlockEditing.cpp
-    src/Collision.cpp
-    src/PlayerBody.cpp
-    src/PlayerMovement.cpp
-    src/PlayerPhysics.cpp
-    src/PlayerView.cpp
-    src/PlayerTestScene.cpp
-    src/Raycast.cpp
-    src/SceneSpace.cpp
-    src/WorldChanges.cpp
-    src/Coordinates.cpp
-    src/Chunk.cpp
-    src/Region.cpp
+    src/world/World.cpp
+    src/player/BlockEditing.cpp
+    src/player/Collision.cpp
+    src/player/PlayerBody.cpp
+    src/player/PlayerMovement.cpp
+    src/player/PlayerPhysics.cpp
+    src/player/PlayerView.cpp
+    src/player/PlayerTestScene.cpp
+    src/player/Raycast.cpp
+    src/render/SceneSpace.cpp
+    src/world/WorldChanges.cpp
+    src/world/Coordinates.cpp
+    src/world/Chunk.cpp
+    src/world/Region.cpp
 )
 target_include_directories(voxel_world PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_world PRIVATE -Wall -Wextra -Wpedantic)
 
 # Seeded terrain sampling; no World allocation, graphics or mutable random state
-add_library(voxel_terrain STATIC src/Terrain.cpp src/TerrainChunk.cpp)
+add_library(voxel_terrain STATIC src/terrain/Terrain.cpp src/terrain/TerrainChunk.cpp)
 target_include_directories(voxel_terrain PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_terrain PRIVATE -Wall -Wextra -Wpedantic)
 
 # Explicit active/inactive terrain ownership; graphics-independent lifecycle
-add_library(voxel_terrain_regions STATIC src/TerrainRegions.cpp)
+add_library(voxel_terrain_regions STATIC src/terrain/TerrainRegions.cpp)
 target_include_directories(voxel_terrain_regions PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_terrain_regions PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_terrain_regions PUBLIC voxel_terrain voxel_world)
 
 # Bounded terrain construction and safe CPU spawn queries
-add_library(voxel_terrain_scene STATIC src/TerrainScene.cpp)
+add_library(voxel_terrain_scene STATIC src/terrain/TerrainScene.cpp)
 target_include_directories(voxel_terrain_scene PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_terrain_scene PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_terrain_scene PUBLIC voxel_terrain voxel_world)
 
 # Player-driven region selection and safe origin reset
-add_library(voxel_terrain_stream STATIC src/TerrainStream.cpp)
+add_library(voxel_terrain_stream STATIC src/terrain/TerrainStream.cpp)
 target_compile_options(voxel_terrain_stream PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_terrain_stream PUBLIC voxel_terrain_regions voxel_terrain_scene)
 
 # Inclusive geometry bounds, independent of graphics and physical collision rules
-add_library(voxel_bounds STATIC src/Bounds.cpp)
+add_library(voxel_bounds STATIC src/render/Bounds.cpp)
 target_include_directories(voxel_bounds PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_bounds PRIVATE -Wall -Wextra -Wpedantic)
 
 # Conservative visibility data; no OpenGL or GLM dependency
-add_library(voxel_visibility STATIC src/Frustum.cpp)
+add_library(voxel_visibility STATIC src/render/Frustum.cpp)
 target_include_directories(voxel_visibility PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_visibility PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_visibility PUBLIC voxel_bounds)
 
 # CPU surface extraction consumes world data, with no graphics dependency
-add_library(voxel_surface STATIC src/Surface.cpp)
+add_library(voxel_surface STATIC src/render/Surface.cpp)
 target_include_directories(voxel_surface PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_surface PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_surface PUBLIC voxel_world)
 
 # CPU textured geometry consumes surface descriptors
-add_library(voxel_mesh STATIC src/Mesh.cpp)
+add_library(voxel_mesh STATIC src/render/Mesh.cpp)
 target_include_directories(voxel_mesh PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_mesh PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_mesh PUBLIC voxel_surface voxel_bounds)
 
 # Deterministic benchmark-only World fixtures; independent of graphics
-add_library(voxel_benchmark_scene STATIC src/BenchmarkScene.cpp)
+add_library(voxel_benchmark_scene STATIC src/diagnostics/BenchmarkScene.cpp)
 target_include_directories(voxel_benchmark_scene PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_benchmark_scene PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_benchmark_scene PUBLIC voxel_world)
 
 # Diagnostics data and formatting: independent of graphics
-add_library(voxel_diagnostics STATIC src/Performance.cpp)
+add_library(voxel_diagnostics STATIC src/diagnostics/Performance.cpp)
 target_include_directories(voxel_diagnostics PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_diagnostics PRIVATE -Wall -Wextra -Wpedantic)
 
 # GPU timing sample association/export data, with no graphics dependency
-add_library(voxel_gpu_timing STATIC src/GpuTiming.cpp)
+add_library(voxel_gpu_timing STATIC src/diagnostics/GpuTiming.cpp)
 target_include_directories(voxel_gpu_timing PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_gpu_timing PRIVATE -Wall -Wextra -Wpedantic)
 
 # Capture protocol and report export, with no graphics dependency
-add_library(voxel_benchmark STATIC src/Benchmark.cpp)
+add_library(voxel_benchmark STATIC src/diagnostics/Benchmark.cpp)
 target_include_directories(voxel_benchmark PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_benchmark PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_benchmark PUBLIC voxel_diagnostics voxel_gpu_timing)
@@ -141,19 +141,19 @@ if(VOXEL_BUILD_GAME)
             endif()
         endif()
     endif()
-    configure_file(src/BuildInfo.hpp.in generated/BuildInfo.hpp @ONLY)
+    configure_file(src/diagnostics/BuildInfo.hpp.in generated/BuildInfo.hpp @ONLY)
 
     # Game executable
     add_executable(voxel
         main.cpp
-        src/Camera.cpp
-        src/Input.cpp
-        src/Renderer.cpp
-        src/RenderBenchmark.cpp
-        src/GpuTimer.cpp
+        src/app/Camera.cpp
+        src/app/Input.cpp
+        src/render/Renderer.cpp
+        src/diagnostics/RenderBenchmark.cpp
+        src/diagnostics/GpuTimer.cpp
     )
     if(VOXEL_ENABLE_MESH_EDIT_DEMO)
-        target_sources(voxel PRIVATE src/MeshEditDemo.cpp)
+        target_sources(voxel PRIVATE src/app/MeshEditDemo.cpp)
         target_compile_definitions(voxel PRIVATE VOXEL_ENABLE_MESH_EDIT_DEMO)
     endif()
     target_include_directories(voxel PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")

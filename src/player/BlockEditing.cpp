@@ -3,7 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "BlockEditing.hpp"
-#include "World.hpp"
+#include "world/World.hpp"
 #include "PlayerView.hpp"
 #include <limits>
 #include <new>

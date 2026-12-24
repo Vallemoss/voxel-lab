@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
-#include "PlayerPhysics.hpp"
-#include "World.hpp"
+#include "player/PlayerPhysics.hpp"
+#include "world/World.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cmath>

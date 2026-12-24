@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
-#include "TerrainRegions.hpp"
-#include "Mesh.hpp"
+#include "terrain/TerrainRegions.hpp"
+#include "render/Mesh.hpp"
 #include <cassert>
 #include <cstdlib>
 #include <iostream>

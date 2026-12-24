@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
-#include "World.hpp"
-#include "Mesh.hpp"
+#include "world/World.hpp"
+#include "render/Mesh.hpp"
 #include <cassert>
 #include <iostream>
 #include <limits>

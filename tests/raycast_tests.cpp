@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
-#include "Raycast.hpp"
-#include "SceneSpace.hpp"
-#include "World.hpp"
+#include "player/Raycast.hpp"
+#include "render/SceneSpace.hpp"
+#include "world/World.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>

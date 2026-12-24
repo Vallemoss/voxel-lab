@@ -5,8 +5,8 @@
 #ifndef VOXEL_LAB_INPUT_HPP
 #define VOXEL_LAB_INPUT_HPP
 
-#include "BlockEditing.hpp"
-#include "PlayerPhysics.hpp"
+#include "player/BlockEditing.hpp"
+#include "player/PlayerPhysics.hpp"
 
 struct GLFWwindow;
 struct CameraState;

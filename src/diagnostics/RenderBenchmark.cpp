@@ -3,8 +3,8 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "RenderBenchmark.hpp"
-#include "Renderer.hpp"
-#include "Camera.hpp"
+#include "render/Renderer.hpp"
+#include "app/Camera.hpp"
 #include "BuildInfo.hpp"
 #include "GpuTimer.hpp"
 #include <GLFW/glfw3.h>

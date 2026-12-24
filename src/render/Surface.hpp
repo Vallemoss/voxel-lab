@@ -5,8 +5,8 @@
 #ifndef VOXEL_LAB_SURFACE_HPP
 #define VOXEL_LAB_SURFACE_HPP
 
-#include "Block.hpp"
-#include "Coordinates.hpp"
+#include "world/Block.hpp"
+#include "world/Coordinates.hpp"
 
 #include <cstddef>
 #include <vector>

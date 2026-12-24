@@ -7,8 +7,8 @@
 
 #include <glad/gl.h>
 #include "Mesh.hpp"
-#include "Performance.hpp"
-#include "Raycast.hpp"
+#include "diagnostics/Performance.hpp"
+#include "player/Raycast.hpp"
 
 struct CameraState;
 

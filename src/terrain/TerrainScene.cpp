@@ -4,7 +4,7 @@
 
 #include "TerrainScene.hpp"
 #include "TerrainChunk.hpp"
-#include "PlayerPhysics.hpp"
+#include "player/PlayerPhysics.hpp"
 #include <new>
 
 namespace {

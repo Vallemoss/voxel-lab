@@ -6,7 +6,7 @@
 #define VOXEL_LAB_TERRAIN_REGIONS_HPP
 
 #include "TerrainChunk.hpp"
-#include "World.hpp"
+#include "world/World.hpp"
 
 #include <cstddef>
 #include <map>

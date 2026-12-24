@@ -5,7 +5,7 @@
 #ifndef VOXEL_LAB_PLAYER_TEST_SCENE_HPP
 #define VOXEL_LAB_PLAYER_TEST_SCENE_HPP
 
-#include "World.hpp"
+#include "world/World.hpp"
 
 constexpr int PlayerSceneHalfSize = 16;
 constexpr int PlayerSceneFloorY = 8;

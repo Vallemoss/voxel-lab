@@ -3,7 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "Mesh.hpp"
-#include "World.hpp"
+#include "world/World.hpp"
 
 #include <limits>
 

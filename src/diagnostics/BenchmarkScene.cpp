@@ -3,8 +3,8 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "BenchmarkScene.hpp"
-#include "PlayerTestScene.hpp"
-#include "World.hpp"
+#include "player/PlayerTestScene.hpp"
+#include "world/World.hpp"
 
 namespace {
 const BenchmarkSceneSpec arena{"arena", "player_arena_v1", {32,36,40}, {0,0,0},

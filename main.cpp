@@ -8,23 +8,23 @@
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 
-#include "src/Camera.hpp"
-#include "src/Input.hpp"
-#include "src/Renderer.hpp"
-#include "src/World.hpp"
-#include "src/Performance.hpp"
-#include "src/Raycast.hpp"
-#include "src/BlockEditing.hpp"
-#include "src/SceneSpace.hpp"
-#include "src/PlayerMovement.hpp"
-#include "src/PlayerPhysics.hpp"
-#include "src/PlayerTestScene.hpp"
-#include "src/TerrainStream.hpp"
-#include "src/PlayerView.hpp"
-#include "src/RenderBenchmark.hpp"
-#include "src/BenchmarkScene.hpp"
+#include "src/app/Camera.hpp"
+#include "src/app/Input.hpp"
+#include "src/render/Renderer.hpp"
+#include "src/world/World.hpp"
+#include "src/diagnostics/Performance.hpp"
+#include "src/player/Raycast.hpp"
+#include "src/player/BlockEditing.hpp"
+#include "src/render/SceneSpace.hpp"
+#include "src/player/PlayerMovement.hpp"
+#include "src/player/PlayerPhysics.hpp"
+#include "src/player/PlayerTestScene.hpp"
+#include "src/terrain/TerrainStream.hpp"
+#include "src/player/PlayerView.hpp"
+#include "src/diagnostics/RenderBenchmark.hpp"
+#include "src/diagnostics/BenchmarkScene.hpp"
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
-#include "src/MeshEditDemo.hpp"
+#include "src/app/MeshEditDemo.hpp"
 #endif
 
 namespace {
