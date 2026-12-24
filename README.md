@@ -12,7 +12,7 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face and frustum culling, 28 CPU tests and an optional OpenGL integration test.
 
-Checkpoint 3.42 caches six neighbor views for each surface extraction. [Measurements and method](https://github.com/Vallemoss/voxel-lab/wiki/Mesh-Performance).
+Checkpoint 3.43 uses row masks to skip air and fully enclosed blocks during meshing. [Measurements and method](https://github.com/Vallemoss/voxel-lab/wiki/Mesh-Performance).
 
 Terrain shifts are staged across frames. Edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 

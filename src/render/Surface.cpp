@@ -6,6 +6,8 @@
 #include "world/World.hpp"
 
 #include <array>
+#include <bit>
+#include <cstdint>
 #include <limits>
 
 namespace {
@@ -57,16 +59,31 @@ ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosi
             neighbors[i] = findRegionChunk(*adjacent, key);
     }
     result.status = SurfaceStatus::Ready;
+    // X is contiguous in Chunk. Padding on Y/Z leaves seam cells for the neighbor checks.
+    using Row = std::uint32_t;
+    static_assert(ChunkSize < std::numeric_limits<Row>::digits);
+    Row rows[ChunkSize + 2][ChunkSize + 2]{};
+    std::size_t cell = 0;
+    for (int y = 1; y <= ChunkSize; ++y) {
+        for (int z = 1; z <= ChunkSize; ++z) {
+            Row bits = 0;
+            for (int x = 0; x < ChunkSize; ++x)
+                bits |= Row(isOpaqueFullCube(chunk->blocks[cell++])) << x;
+            rows[y][z] = bits;
+            result.solidBlocks += std::popcount(bits);
+        }
+    }
     for (int y = 0; y < ChunkSize; ++y) {
         for (int z = 0; z < ChunkSize; ++z) {
-            for (int x = 0; x < ChunkSize; ++x) {
+            const Row bits = rows[y+1][z+1];
+            const Row enclosed = (bits << 1) & (bits >> 1) & rows[y][z+1] & rows[y+2][z+1]
+                               & rows[y+1][z] & rows[y+1][z+2];
+            // Visit candidates in the original increasing X order.
+            for (Row remaining = bits & ~enclosed; remaining; remaining &= remaining - 1) {
+                const int x = std::countr_zero(remaining);
                 const GridPosition position = {static_cast<int>(originX + x),
                     static_cast<int>(originY + y), static_cast<int>(originZ + z)};
                 const auto owner = getChunkBlock(*chunk, x, y, z);
-                if (!isOpaqueFullCube(owner)) {
-                    continue;
-                }
-                ++result.solidBlocks;
                 for (const FaceStep& step : FaceSteps) {
                     const long long nx = static_cast<long long>(position.x) + step.offset.x;
                     const long long ny = static_cast<long long>(position.y) + step.offset.y;
