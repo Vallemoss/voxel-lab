@@ -12,6 +12,7 @@
 #include "src/app/Input.hpp"
 #include "src/app/TerrainLoading.hpp"
 #include "src/render/Renderer.hpp"
+#include "src/render/StatsOverlay.hpp"
 #include "src/world/World.hpp"
 #include "src/diagnostics/Performance.hpp"
 #include "src/player/Raycast.hpp"
@@ -197,7 +198,7 @@ int main(int argc,char* argv[]) {
     PlayerPhysicsState physics;
     InputState input;
     attachInput(window, input);
-    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset; F10 toggles visual interpolation" << '\n';
+    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset; F3 toggles stats; F10 toggles visual interpolation" << '\n';
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
     MeshEditDemoState meshDemo;
@@ -211,6 +212,9 @@ int main(int argc,char* argv[]) {
 
     // Separate camera timing from measured presentation intervals
     PerformanceState performance;
+    FrameStatistics displayedStats;
+    StatsOverlay overlay;
+    bool refreshOverlay = true;
     double previousTime = glfwGetTime();
     double previousFrameEnd = 0.0;
     bool hasFrameBaseline = false;
@@ -232,6 +236,8 @@ int main(int argc,char* argv[]) {
         if (!updateInput(window, input, camera, elapsedSeconds, frameBufferWidth, frameBufferHeight)) {
             if (!performancePaused) {
                 resetPerformanceWindow(performance);
+                displayedStats = {};
+                refreshOverlay = true;
                 glfwSetWindowTitle(window, "Voxel Lab | paused");
                 performancePaused = true;
             }
@@ -374,6 +380,16 @@ int main(int argc,char* argv[]) {
                 << counters.meshesSubmitted << "; culled " << counters.meshesCulled
                 << " | frustum " << (renderer.frustumCullingEnabled ? "on" : "off") << '\n';
         }
+        if (input.showStats) {
+            if (refreshOverlay && !overlay.refresh(makeStatsPanel(displayedStats, player.feet))) {
+                std::cerr << "Statistics display unavailable\n";
+                input.showStats = false;
+            }
+            refreshOverlay = false;
+            if (input.showStats) overlay.draw(frameBufferWidth, frameBufferHeight);
+        } else {
+            refreshOverlay = true;
+        }
         glfwSwapBuffers(window);
         const double frameEnd = glfwGetTime();
 
@@ -383,6 +399,8 @@ int main(int argc,char* argv[]) {
             if (performanceReportReady(performance)) {
                 std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection) + " | place " + (input.placementType == BlockType::Grass ? "Grass" : "Dirt") + " | interp " + (input.interpolationEnabled ? "on" : "off");
                 if (terrain && streamStatus == StreamStatus::CacheFull) title += " | edited region cache full";
+                displayedStats = performance.window;
+                refreshOverlay = true;
                 glfwSetWindowTitle(window, title.c_str());
                 resetPerformanceWindow(performance);
             }
@@ -395,6 +413,7 @@ int main(int argc,char* argv[]) {
 
     // Shutdown: release GPU resources before destroying the context
     loading.cancel();
+    overlay.release();
     detachInput(window, input);
     shutdownRenderer(renderer);
     glfwDestroyWindow(window);

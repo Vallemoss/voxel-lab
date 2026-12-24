@@ -24,6 +24,8 @@ struct InputState {
     double frameSeconds = 0.0; // Raw active time; the physics clock owns overload clamping
     bool jumpRequested = false;
     bool jumpKeyWasDown = false;
+    bool showStats = false;
+    bool statsWasDown = false;
     bool interpolationEnabled = true;
     bool interpolationKeyWasDown = false;
     bool resetRequested = false;

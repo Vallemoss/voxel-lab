@@ -5,6 +5,7 @@
 #include "app/TerrainLoading.hpp"
 #include "render/Renderer.hpp"
 #include "render/PackedVertex.hpp"
+#include "render/StatsOverlay.hpp"
 #include "app/Camera.hpp"
 #include "terrain/TerrainStream.hpp"
 #include "player/Collision.hpp"
@@ -126,6 +127,28 @@ int main(int argc, char** argv) {
     camera.yawDegrees = glm::degrees(std::atan2(direction.z, direction.x));
     camera.pitchDegrees = glm::degrees(std::asin(direction.y));
     const auto intact = image(renderer, camera);
+    StatsOverlay overlay;
+    FrameStatistics stats{30, 0.5, 0.02, {}};
+    stats.lastFrame.drawCalls = 17;
+    stats.lastFrame.indicesSubmitted = 6 * 12345;
+    const auto panel = makeStatsPanel(stats, {-12.4, 17, 9.8});
+    assert(overlay.refresh(makeStatsPanel({}, {})));
+    assert(overlay.refresh(panel));
+    overlay.draw(320,180);
+    auto screen = intact;
+    glReadPixels(0, 0, 320, 180, GL_RGBA, GL_UNSIGNED_BYTE, screen.data());
+    const auto rect = statsPanelArea(320,180);
+    assert(rect.scale == 1 && screen != intact);
+    for (int y = 0; y < 180; ++y) for (int x = 0; x < 320; ++x) {
+        const int i = (y*320+x)*4;
+        const int u = x-rect.x, v = panel.height-1-(y-rect.y);
+        const bool inside = u >= 0 && u < panel.width && v >= 0 && v < panel.height;
+        for (int c = 0; c < 3; ++c)
+            assert(screen[i+c] == (inside ? panel.pixels[v*panel.width+u][c] : intact[i+c]));
+    }
+    assert(glGetError() == GL_NO_ERROR);
+    overlay.release();
+    assert(image(renderer, camera) == intact);
     TerrainLoading loading;
     // A newly empty chunk must retire its old buffer without a geometry slot.
     assert(setBlock(world, 1, 40, 1, BlockType::Dirt));
@@ -190,6 +213,12 @@ int main(int argc, char** argv) {
         for (const auto* frame : {&intact, &edited})
             output.write(reinterpret_cast<const char*>(frame->data()), frame->size());
         output.close();
+        const auto preview = std::string(argv[2]) + ".panel";
+        assert(!std::filesystem::exists(preview));
+        std::ofstream pixels(preview, std::ios::binary);
+        pixels.write(reinterpret_cast<const char*>(screen.data()), screen.size());
+        pixels.close();
+        assert(pixels);
         assert(output);
     }
     // A fixed camera must see the previous frame until the window is committed.

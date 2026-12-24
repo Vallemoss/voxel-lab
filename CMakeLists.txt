@@ -96,7 +96,7 @@ target_compile_options(voxel_benchmark_scene PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_benchmark_scene PUBLIC voxel_world)
 
 # Diagnostics data and formatting: independent of graphics
-add_library(voxel_diagnostics STATIC src/diagnostics/Performance.cpp)
+add_library(voxel_diagnostics STATIC src/diagnostics/Performance.cpp src/diagnostics/StatsPanel.cpp)
 target_include_directories(voxel_diagnostics PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_diagnostics PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -151,6 +151,7 @@ if(VOXEL_BUILD_GAME)
     # Game executable
     add_executable(voxel
         main.cpp
+        src/render/StatsOverlay.cpp
         src/app/Camera.cpp
         src/app/Input.cpp
         src/app/TerrainLoading.cpp
@@ -182,6 +183,7 @@ if(VOXEL_BUILD_GAME)
     if(BUILD_TESTING)
         add_executable(terrain_gpu_tests EXCLUDE_FROM_ALL
             tests/terrain_gpu_tests.cpp
+            src/render/StatsOverlay.cpp
             src/app/Camera.cpp
             src/app/TerrainLoading.cpp
             src/render/Renderer.cpp
@@ -360,4 +362,11 @@ if(BUILD_TESTING)
         add_test(NAME exploration_comparison COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/compare_exploration_tests.py")
     endif()
+endif()
+
+if(BUILD_TESTING)
+    add_executable(stats_panel_tests tests/stats_panel_tests.cpp)
+    target_compile_options(stats_panel_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(stats_panel_tests PRIVATE voxel_diagnostics)
+    add_test(NAME stats_panel_data COMMAND stats_panel_tests)
 endif()
