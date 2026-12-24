@@ -4,6 +4,8 @@
 
 #include "Terrain.hpp"
 #include <cstdint>
+#include <algorithm>
+#include <array>
 
 namespace {
 struct LatticeAxis {
@@ -12,10 +14,10 @@ struct LatticeAxis {
 };
 
 // Floor division keeps the local coordinate nonnegative on both sides of zero.
-LatticeAxis splitAxis(int coordinate) {
+LatticeAxis splitAxis(int coordinate, int spacing = TerrainLatticeSpacing) {
     const auto wide=static_cast<std::int64_t>(coordinate);
-    LatticeAxis result{wide/TerrainLatticeSpacing,wide%TerrainLatticeSpacing};
-    if (result.local<0) {--result.cell;result.local+=TerrainLatticeSpacing;}
+    LatticeAxis result{wide/spacing,wide%spacing};
+    if (result.local<0) {--result.cell;result.local+=spacing;}
     return result;
 }
 
@@ -34,10 +36,51 @@ std::uint32_t cornerValue(std::uint32_t seed,std::int64_t x,std::int64_t z) {
 std::int64_t smoothWeight(std::int64_t local) {
     return local*local*(3*TerrainLatticeSpacing-2*local);
 }
+// A fixed-point octave has the same 0..255 range at every lattice spacing.
+int octave(std::uint32_t seed, int x, int z, int spacing) {
+    const auto u = splitAxis(x, spacing), v = splitAxis(z, spacing);
+    const auto scale = std::int64_t(spacing)*spacing*spacing;
+    const auto weight = [spacing](std::int64_t p) { return p*p*(3*spacing - 2*p); };
+    const auto wx = weight(u.local), wz = weight(v.local);
+    const auto row = [&](std::int64_t j) {
+        return cornerValue(seed,u.cell,j)*(scale-wx) + cornerValue(seed,u.cell+1,j)*wx;
+    };
+    return static_cast<int>((row(v.cell)*(scale-wz) + row(v.cell+1)*wz)/(scale*scale));
+}
+
+int relief(std::uint32_t seed, int x, int z) {
+    struct Layer { int spacing, weight; std::uint32_t salt; };
+    constexpr std::array<Layer,4> layers{{
+        {64,6,0xb715u}, {32,4,0xf5a1u}, {16,2,0x35bdu}, {8,1,0xa4c3u}
+    }};
+    int sum = 0, weights = 0;
+    for (auto layer : layers) {
+        int n = octave(seed ^ layer.salt, x, z, layer.spacing);
+        // Fold the middle octave around its midpoint to form long crests.
+        if (layer.spacing == 32) n = 2*std::min(n,255-n);
+        sum += n*layer.weight;
+        weights += layer.weight;
+    }
+    return sum/weights;
+}
 } // namespace
 
+TerrainSettings terrainPreset(TerrainProfile profile, std::uint32_t seed) {
+    if (profile == TerrainProfile::Classic) return {seed,8,20,profile};
+    return {seed,4,30,profile};
+}
+
+const char* terrainName(TerrainProfile profile) {
+    switch (profile) {
+        case TerrainProfile::Classic: return "classic";
+        case TerrainProfile::Uplands: return "uplands";
+    }
+    return "invalid";
+}
+
 bool validTerrainSettings(const TerrainSettings& settings) {
-    return settings.minimumSurfaceY>=0
+    return (settings.profile == TerrainProfile::Classic || settings.profile == TerrainProfile::Uplands)
+        && settings.minimumSurfaceY>=0
         && settings.maximumSurfaceY>=settings.minimumSurfaceY
         && settings.maximumSurfaceY<=TerrainMaximumSurfaceY;
 }
@@ -46,6 +89,11 @@ bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height
     if (!validTerrainSettings(settings)) return false;
     if (settings.minimumSurfaceY==settings.maximumSurfaceY) {
         height=settings.minimumSurfaceY;return true;
+    }
+    if (settings.profile != TerrainProfile::Classic) {
+        const int span = settings.maximumSurfaceY - settings.minimumSurfaceY;
+        height = settings.minimumSurfaceY + (relief(settings.seed,x,z)*span + 127)/255;
+        return true;
     }
     const auto axisX=splitAxis(x),axisZ=splitAxis(z);
     constexpr std::int64_t scale=TerrainLatticeSpacing*TerrainLatticeSpacing*TerrainLatticeSpacing;

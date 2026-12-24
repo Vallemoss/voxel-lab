@@ -6,6 +6,7 @@
 #define VOXEL_LAB_BENCHMARK_HPP
 
 #include "Performance.hpp"
+#include "terrain/Terrain.hpp"
 #include "BenchmarkScene.hpp"
 #include <filesystem>
 #include <optional>
@@ -19,6 +20,8 @@ struct BenchmarkCommand {
     bool valid=false;
     bool enabled=false;
     bool help=false;
+    std::optional<TerrainProfile> world;
+    std::optional<std::uint32_t> seed;
     BenchmarkCase scene=BenchmarkCase::Overview;
     BenchmarkScene workload=BenchmarkScene::Arena;
     int swapInterval=1;

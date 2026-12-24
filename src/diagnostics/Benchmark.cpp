@@ -5,6 +5,7 @@
 #include "Benchmark.hpp"
 #include "GpuTiming.hpp"
 #include <chrono>
+#include <charconv>
 #include <algorithm>
 #include <limits>
 #include <cmath>
@@ -68,6 +69,21 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
         if (arg=="--help") {
             if (argc!=2) return invalidCommand("--help must be used alone");
             result.help=true;
+        } else if (arg=="--world") {
+            if (result.world || ++i>=argc || !argv[i]) return invalidCommand("expected one world profile");
+            const std::string_view name(argv[i]);
+            if (name=="classic") result.world = TerrainProfile::Classic;
+            else if (name=="uplands") result.world = TerrainProfile::Uplands;
+            else return invalidCommand("unknown world profile");
+        } else if (arg=="--seed") {
+            if (result.seed || ++i>=argc || !argv[i]) return invalidCommand("expected one seed");
+            const std::string_view value(argv[i]);
+            std::uint32_t seed = 0;
+            const auto end = value.data() + value.size();
+            const auto parsed = std::from_chars(value.data(), end, seed);
+            if (parsed.ec != std::errc{} || parsed.ptr != end)
+                return invalidCommand("seed must be an unsigned decimal integer up to 4294967295");
+            result.seed = seed;
         } else if (arg=="--benchmark") {
             if (result.enabled || i+1>=argc || argv[i+1]==nullptr) return invalidCommand("expected one benchmark case");
             const std::string_view name(argv[++i]);
@@ -96,6 +112,7 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
             haveSwapFlag=true;result.swapInterval=0;
         } else return invalidCommand("unknown command-line argument");
     }
+    if (result.enabled && (result.world || result.seed)) return invalidCommand("fixed benchmarks reject world options");
     if (haveHostFlag && !result.enabled) return invalidCommand("--host-timing requires --benchmark");
     if (haveGpuFlag && !result.enabled) return invalidCommand("--gpu-timing requires --benchmark");
     if (haveSceneFlag && !result.enabled) return invalidCommand("--benchmark-scene requires --benchmark");

@@ -11,9 +11,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
-- 30 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
+- 31 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.52 adds paired charts and a per-run breakdown of the longest frame. [Route comparisons](https://github.com/Vallemoss/voxel-lab/wiki/Exploration-Comparisons) and [mesh measurements](https://github.com/Vallemoss/voxel-lab/wiki/Mesh-Performance) include the test conditions and raw data.
+Checkpoint 3.53 introduces a seeded uplands profile and retains the original landscape as a control. [World profiles](https://github.com/Vallemoss/voxel-lab/wiki/World-Generation) documents the settings, limitations and measurements.
 
 Terrain shifts are staged across frames. Edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -35,6 +35,10 @@ ctest --test-dir build/debug --output-on-failure --no-tests=error
 ```
 
 Run each command after the previous one succeeds. Start the executable from the project root so its relative asset paths resolve. [Release, data-only and development-demo commands](https://github.com/Vallemoss/voxel-lab/wiki/Getting-Started) and controlled render capture commands are documented in the wiki. Captures are stored locally under the Git-ignored benchmark-results/ directory.
+
+## World generation
+
+Use `.\build\release\voxel.exe --world uplands --seed 1337` to launch the experimental landscape. The default remains `classic`. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
 
 ## Controls
 

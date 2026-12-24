@@ -14,12 +14,17 @@ inline constexpr std::uint32_t TerrainAlgorithmVersion=1;
 inline constexpr int TerrainLatticeSpacing=16;
 inline constexpr int TerrainMaximumSurfaceY=31;
 
+enum class TerrainProfile : std::uint32_t { Classic = 1, Uplands = 2 };
+
 struct TerrainSettings {
     std::uint32_t seed=1337;
     int minimumSurfaceY=8;
     int maximumSurfaceY=20;
+    TerrainProfile profile = TerrainProfile::Classic;
 };
 
+TerrainSettings terrainPreset(TerrainProfile profile, std::uint32_t seed);
+const char* terrainName(TerrainProfile profile);
 bool validTerrainSettings(const TerrainSettings& settings);
 // Global integer coordinates; no World allocation or mutable random state.
 bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height);

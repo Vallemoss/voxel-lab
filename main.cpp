@@ -80,9 +80,15 @@ int main(int argc,char* argv[]) {
         std::cerr << "Invalid arguments: " << command.error << '\n';return 2;
     }
     if (command.help) {
-        std::cout << "Usage: voxel.exe [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
+        std::cout << "Usage: voxel.exe [--world classic|uplands] [--seed N] [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
     }
 
+#ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
+    if (command.world || command.seed) {
+        std::cerr << "The mesh demo uses a fixed world\n";
+        return 2;
+    }
+#endif
     const auto* workloadSpec=benchmarkSceneSpec(command.workload);
     if (workloadSpec==nullptr) {std::cerr<<"Invalid benchmark scene"<<'\n';return 2;}
 
@@ -133,7 +139,8 @@ int main(int argc,char* argv[]) {
 #else
     const bool terrainGameplay = !command.enabled;
 #endif
-    const TerrainSettings terrainSettings{};
+    const auto terrainSettings = terrainPreset(command.world.value_or(TerrainProfile::Classic),
+                                               command.seed.value_or(1337));
     World fixtureWorld;
     TerrainStream stream(terrainSettings);
     TerrainStream* terrain = terrainGameplay ? &stream : nullptr;
@@ -159,7 +166,8 @@ int main(int argc,char* argv[]) {
     }
     if (command.enabled) std::cout << "Benchmark scene: " << workloadSpec->sceneId << "; blocks: " << countBlocks(world) << '\n';
     else if (terrainGameplay) std::cout << "Streaming terrain: " << 2 * TerrainRegionSide << 'x' << 2 * TerrainRegionSide
-        << "; seed: " << terrainSettings.seed << "; generator: " << TerrainAlgorithmVersion
+        << "; seed: " << terrainSettings.seed << "; profile: " << terrainName(terrainSettings.profile)
+        << "; generator: " << static_cast<unsigned>(terrainSettings.profile)
         << "; blocks: " << countBlocks(world) << '\n';
     else std::cout << "Player arena: " << 2 * PlayerSceneHalfSize << 'x' << 2 * PlayerSceneHalfSize
         << "; floor center Y: " << PlayerSceneFloorY << "; blocks: " << countBlocks(world) << '\n';
