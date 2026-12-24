@@ -7,12 +7,13 @@
 
 #include <glad/gl.h>
 #include "Mesh.hpp"
+#include "world/WorldChanges.hpp"
 #include "diagnostics/Performance.hpp"
 #include "player/Raycast.hpp"
 
 struct CameraState;
 
-// Passive handle records; RendererState alone owns and releases these objects
+// Passive handle records owned by a staged batch or the live renderer
 struct GpuChunkMesh {
     GridPosition chunk;
     std::array<float, 3> translation{};
@@ -33,6 +34,22 @@ struct MeshUpdateStats {
     std::size_t uploadedMeshes = 0;
     std::size_t removedMeshes = 0;
 };
+
+// A staged batch owns its uploads until commit or cancellation, with a current GL context.
+struct MeshBatch {
+    MeshUpdateStats stats;
+    std::vector<GpuChunkMesh> pending;
+    std::vector<ChunkKey> keys;
+    std::size_t cursor = 0;
+
+    MeshBatch() = default;
+    MeshBatch(const MeshBatch&) = delete;
+    MeshBatch& operator=(const MeshBatch&) = delete;
+    ~MeshBatch();
+    void clear() noexcept;
+};
+
+enum class MeshProgress { Pending, Ready, Failed };
 
 struct RendererState {
     GLuint shaderProgram = 0;
@@ -61,6 +78,10 @@ struct RendererState {
 
 // Fresh state, current context and loaded GLAD; include all present chunks
 bool initializeRenderer(RendererState& renderer, World& world);
+// The target World stays immutable until commit. Missing keys consume only the key budget.
+MeshProgress prepareMeshes(RendererState& renderer, const World& world, MeshBatch& batch,
+                           std::size_t maxChunks, std::size_t maxKeys);
+MeshUpdateStats commitMeshes(RendererState& renderer, World& world, MeshBatch& batch) noexcept;
 // Stage replacements before committing; failure preserves old meshes and pending changes
 bool synchronizeMeshes(RendererState& renderer, World& world, MeshUpdateStats& stats);
 RenderCounters drawFrame(const RendererState& renderer, const CameraState& camera, const RaycastResult& selection, int frameBufferWidth, int frameBufferHeight);

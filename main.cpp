@@ -10,6 +10,7 @@
 
 #include "src/app/Camera.hpp"
 #include "src/app/Input.hpp"
+#include "src/app/TerrainLoading.hpp"
 #include "src/render/Renderer.hpp"
 #include "src/world/World.hpp"
 #include "src/diagnostics/Performance.hpp"
@@ -202,6 +203,7 @@ int main(int argc,char* argv[]) {
     MeshEditDemoState meshDemo;
     std::cout << "Mesh demo: F5 top block; F6 boundary block; F7 region; F8 reset fixture" << '\n';
 #endif
+    TerrainLoading loading;
     StreamStatus streamStatus = StreamStatus::Stable;
     bool applicationFailed = false;
     bool selectionPrintWasDown = false;
@@ -256,6 +258,7 @@ int main(int argc,char* argv[]) {
 
         // Fixed-step body physics follows development edits; reset never teleports into a solid
         if (input.resetRequested) {
+            loading.cancel();
             if (resetPlayerPose(world, player, camera, terrain)) physics = {};
             else std::cerr << "Reset rejected: spawn volume is blocked or unavailable" << '\n';
             pausePlayerPhysics(physics);
@@ -265,6 +268,7 @@ int main(int argc,char* argv[]) {
             input.jumpRequested && !input.resetRequested, input.resetRequested ? 0.0 : input.frameSeconds);
         if (simulation.status != PlayerPhysicsStatus::Completed
             && simulation.motion.status == PlayerMoveStatus::InitialBlocked) {
+            loading.cancel();
             std::cerr << "Current player volume became blocked or unknown; trying the safe spawn" << '\n';
             if (resetPlayerPose(world, player, camera, terrain)) {
                 physics = {};
@@ -278,9 +282,10 @@ int main(int argc,char* argv[]) {
         }
         // Shift from the confirmed body before sampling the visual eye or accepting edits.
         if (terrain) {
-            const auto status = followTerrainPlayer(stream, player);
+            const auto status = advanceTerrainLoading(loading, stream, renderer, player);
             if (status == StreamStatus::Updated) invalidatePlayerHistory(physics);
-            if (status != streamStatus && status != StreamStatus::Stable && status != StreamStatus::Updated)
+            if (status != streamStatus && status != StreamStatus::Stable && status != StreamStatus::Updated
+                && status != StreamStatus::Preparing && status != StreamStatus::Ready)
                 std::cerr << "Terrain shift deferred: " << streamStatusName(status) << '\n';
             streamStatus = status;
         }
@@ -300,7 +305,11 @@ int main(int argc,char* argv[]) {
                 {editDirection.x, editDirection.y, editDirection.z}, input.placementType);
             std::cout << formatEditResult(edit) << '\n';
             // Reverting the last edit in a region can free a cache slot.
-            if (terrain && edit.status == EditStatus::Applied) stream.blockedTarget.reset();
+            if (terrain && edit.status == EditStatus::Applied) {
+                loading.cancel();
+                stream.blockedTarget.reset();
+                streamStatus = StreamStatus::Stable;
+            }
             if (edit.status == EditStatus::AllocationFailed) {
                 applicationFailed = true;
                 break;
@@ -343,7 +352,9 @@ int main(int argc,char* argv[]) {
                 std::cout << "Terrain regions X: " << stream.center.x - 1 << ".." << stream.center.x
                     << " | Z: " << stream.center.z - 1 << ".." << stream.center.z
                     << " | active: " << countRegions(world) << " | cached: " << stream.regions.inactive.size()
-                    << " | status: " << streamStatusName(streamStatus) << '\n';
+                    << " | status: " << streamStatusName(streamStatus)
+                    << " | staged keys: " << loading.meshes.cursor << '/' << loading.meshes.keys.size()
+                    << " | staged chunks: " << loading.meshes.stats.rebuiltChunks << '\n';
             }
             for (const auto& mesh:renderer.meshes) {
                 Bounds3 rendered;
@@ -383,6 +394,7 @@ int main(int argc,char* argv[]) {
     std::cout << "Performance summary (active sampled intervals): " << formatPerformanceTitle(performance.session) << " | samples " << performance.session.sampleCount << '\n';
 
     // Shutdown: release GPU resources before destroying the context
+    loading.cancel();
     detachInput(window, input);
     shutdownRenderer(renderer);
     glfwDestroyWindow(window);

@@ -1,0 +1,197 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#include "app/TerrainLoading.hpp"
+#include "render/Renderer.hpp"
+#include "app/Camera.hpp"
+#include "terrain/TerrainStream.hpp"
+#include "player/Collision.hpp"
+#include <GLFW/glfw3.h>
+#include <cassert>
+#include <cmath>
+#include <cstring>
+#include <iostream>
+
+#ifdef NDEBUG
+#error "GPU streaming tests require active assertions"
+#endif
+
+namespace {
+// Compare staged uploads with a fresh CPU extraction, including each material range.
+void verifyBuffers(const World& world, const RendererState& renderer) {
+    std::size_t expectedMeshes = 0;
+    for (const auto& [key, region] : world.regions) {
+        (void)key;
+        for (int z = 0; z < RegionDepth; ++z) {
+            for (int y = 0; y < RegionHeight; ++y) {
+                for (int x = 0; x < RegionWidth; ++x) {
+                    const GridPosition chunk{region.position.x * RegionWidth + x,
+                                             region.position.y * RegionHeight + y,
+                                             region.position.z * RegionDepth + z};
+                    const auto cpu = buildChunkMesh(world, chunk);
+                    if (cpu.indices.empty()) {
+                        continue;
+                    }
+                    ++expectedMeshes;
+                    const GpuChunkMesh* gpu = nullptr;
+                    for (const auto& candidate : renderer.meshes) {
+                        if (samePosition(candidate.chunk, chunk)) {
+                            gpu = &candidate;
+                        }
+                    }
+                    assert(gpu && gpu->vertexCount == cpu.vertices.size() &&
+                           gpu->representedBlocks == cpu.representedBlocks);
+                    glBindVertexArray(gpu->vao);
+                    glBindBuffer(GL_ARRAY_BUFFER, gpu->vbo);
+                    GLint bytes = 0;
+                    glGetBufferParameteriv(GL_ARRAY_BUFFER, GL_BUFFER_SIZE, &bytes);
+                    assert(static_cast<std::size_t>(bytes) == cpu.vertices.size() * sizeof(MeshVertex));
+                    std::vector<MeshVertex> vertices(cpu.vertices.size());
+                    glGetBufferSubData(GL_ARRAY_BUFFER, 0, bytes, vertices.data());
+                    assert(std::memcmp(vertices.data(), cpu.vertices.data(), bytes) == 0);
+                    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu->ebo);
+                    glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &bytes);
+                    assert(static_cast<std::size_t>(bytes) == cpu.indices.size() * sizeof(std::uint32_t));
+                    std::vector<std::uint32_t> indices(cpu.indices.size());
+                    glGetBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, bytes, indices.data());
+                    assert(indices == cpu.indices);
+                    for (std::size_t m = 0; m < BlockMaterialCount; ++m) {
+                        assert(gpu->materials[m].firstIndex == cpu.materials[m].firstIndex &&
+                               gpu->materials[m].indexCount == cpu.materials[m].indexCount);
+                    }
+                }
+            }
+        }
+    }
+    assert(renderer.meshes.size() == expectedMeshes);
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    assert(glGetError() == GL_NO_ERROR);
+}
+
+std::vector<unsigned char> image(const RendererState& renderer, const CameraState& camera) {
+    drawFrame(renderer, camera, {}, 320, 180);
+    glFinish();
+    std::vector<unsigned char> result(320 * 180 * 4);
+    glReadBuffer(GL_BACK);
+    glReadPixels(0, 0, 320, 180, GL_RGBA, GL_UNSIGNED_BYTE, result.data());
+    assert(glGetError() == GL_NO_ERROR);
+    return result;
+}
+void sync(RendererState& renderer, World& world) {
+    MeshUpdateStats updates;
+    assert(synchronizeMeshes(renderer, world, updates));
+    verifyBuffers(world, renderer);
+    assert(world.changes.chunks.empty());
+}
+} // namespace
+
+int main() {
+    if (!glfwInit()) {
+        return 1;
+    }
+    glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+    glfwWindowHint(GLFW_DEPTH_BITS, 24);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    auto* window = glfwCreateWindow(320, 180, "Voxel Lab streaming test", nullptr, nullptr);
+    assert(window);
+    glfwMakeContextCurrent(window);
+    assert(gladLoadGL(glfwGetProcAddress));
+    glfwSwapInterval(0);
+    std::cout << "GPU: " << glGetString(GL_RENDERER) << '\n';
+
+    TerrainStream stream;
+    PlayerBody player;
+    auto& world = stream.regions.active;
+    assert(resetTerrainStream(stream, player) == StreamStatus::Updated);
+    RendererState renderer;
+    assert(initializeRenderer(renderer, world));
+    verifyBuffers(world, renderer);
+    CameraState camera;
+    camera.position = {0, 24, 12};
+    const auto direction = glm::normalize(glm::vec3(0, 8, 0) - camera.position);
+    camera.yawDegrees = glm::degrees(std::atan2(direction.z, direction.x));
+    camera.pitchDegrees = glm::degrees(std::asin(direction.y));
+    const auto intact = image(renderer, camera);
+    TerrainLoading loading;
+    // Stop at the first real upload and verify that cancellation releases its buffer.
+    auto partial = [&]() {
+        player.feet = {18, 25, 0};
+        for (int i = 0; loading.meshes.pending.empty(); ++i) {
+            assert(i < 60);
+            const auto status = advanceTerrainLoading(loading, stream, renderer, player);
+            assert(status == StreamStatus::Preparing || status == StreamStatus::Ready);
+            assert(image(renderer, camera) == intact);
+        }
+        assert(stream.center.x == 0 && !world.changes.chunks.size());
+        auto id = loading.meshes.pending.front().vbo;
+        assert(glIsBuffer(id));
+        return id;
+    };
+    // Reverse direction, change the destination, reset, then edit mid-transition.
+    auto old = partial();
+    player.feet = {0, 25, 0};
+    assert(advanceTerrainLoading(loading, stream, renderer, player) == StreamStatus::Stable);
+    assert(!loading.job && !glIsBuffer(old));
+    old = partial();
+    player.feet = {18, 25, 18};
+    assert(advanceTerrainLoading(loading, stream, renderer, player) == StreamStatus::Preparing);
+    assert(!glIsBuffer(old) && loading.job->target.z == 1);
+    loading.cancel();
+    old = partial();
+    loading.cancel();
+    assert(!glIsBuffer(old));
+    assert(resetTerrainStream(stream, player) == StreamStatus::Updated);
+    old = partial();
+    assert(setBlock(world, 0, 17, 0, BlockType::Dirt));
+    loading.cancel();
+    assert(!glIsBuffer(old));
+    assert(!world.changes.chunks.empty());
+    sync(renderer, world);
+    const auto edited = image(renderer, camera);
+    assert(edited != intact);
+    // A fixed camera must see the previous frame until the window is committed.
+    for (const auto target :
+         std::vector<CollisionVector>{{18, 25, 0}, {50, 25, 18}, {82, 25, 50}, {114, 25, 82}, {146, 25, 114}}) {
+        player.feet = target;
+        const auto previous = image(renderer, camera);
+        const auto center = stream.center;
+        int frames = 0;
+        for (;;) {
+            const auto rebuilt = loading.meshes.stats.rebuiltChunks;
+            const auto cursor = loading.meshes.cursor;
+            const auto status = advanceTerrainLoading(loading, stream, renderer, player);
+            ++frames;
+            assert(frames < 100);
+            if (status == StreamStatus::Updated) {
+                break;
+            }
+            assert(status == StreamStatus::Preparing || status == StreamStatus::Ready);
+            assert(loading.meshes.stats.rebuiltChunks - rebuilt <= TerrainMeshBudget);
+            assert(loading.meshes.cursor - cursor <= TerrainKeyBudget);
+            assert(samePosition(stream.center, center));
+            assert(image(renderer, camera) == previous);
+        }
+        assert(!loading.job && loading.meshes.pending.empty() && world.changes.chunks.empty());
+        verifyBuffers(world, renderer);
+        std::cout << "transition frames: " << frames << '\n';
+        std::cout << "center " << stream.center.x << "," << stream.center.z << " | cached "
+                  << stream.regions.inactive.size() << " | meshes " << renderer.meshes.size() << '\n';
+    }
+    assert(queryBlock(world, 0, 17, 0).status == BlockQueryStatus::RegionMissing);
+    assert(resetTerrainStream(stream, player) == StreamStatus::Updated);
+    sync(renderer, world);
+    assert(player.feet[1] == 17.5);
+    assert(image(renderer, camera) == edited);
+    assert(setBlock(world, 0, 17, 0, BlockType::Air));
+    sync(renderer, world);
+    assert(image(renderer, camera) == intact);
+    shutdownRenderer(renderer);
+    assert(glGetError() == GL_NO_ERROR);
+    glfwDestroyWindow(window);
+    glfwTerminate();
+    std::cout << "Stream GPU probe passed: mesh bytes, edited spawn and framebuffer restoration\n";
+}

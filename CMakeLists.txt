@@ -148,6 +148,7 @@ if(VOXEL_BUILD_GAME)
         main.cpp
         src/app/Camera.cpp
         src/app/Input.cpp
+        src/app/TerrainLoading.cpp
         src/render/Renderer.cpp
         src/diagnostics/RenderBenchmark.cpp
         src/diagnostics/GpuTimer.cpp
@@ -160,6 +161,20 @@ if(VOXEL_BUILD_GAME)
     target_compile_definitions(voxel PRIVATE GLFW_INCLUDE_NONE)
     target_compile_options(voxel PRIVATE -Wall -Wextra -Wpedantic)
     target_link_libraries(voxel PRIVATE voxel_terrain_stream voxel_world voxel_mesh voxel_visibility voxel_diagnostics voxel_benchmark voxel_benchmark_scene voxel_glad voxel_stb glfw glm::glm)
+
+    # Opt-in integration test: requires a desktop OpenGL context and the project's assets.
+    if(BUILD_TESTING)
+        add_executable(terrain_gpu_tests EXCLUDE_FROM_ALL
+            tests/terrain_gpu_tests.cpp
+            src/app/Camera.cpp
+            src/app/TerrainLoading.cpp
+            src/render/Renderer.cpp
+        )
+        target_compile_definitions(terrain_gpu_tests PRIVATE GLFW_INCLUDE_NONE)
+        target_compile_options(terrain_gpu_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+        target_link_libraries(terrain_gpu_tests PRIVATE voxel_terrain_stream voxel_mesh
+            voxel_visibility voxel_diagnostics voxel_glad voxel_stb glfw glm::glm)
+    endif()
 endif()
 
 # Data tests: keep assert active even when Release defines NDEBUG
@@ -289,4 +304,10 @@ if(BUILD_TESTING)
     target_link_libraries(terrain_stream_tests PRIVATE voxel_terrain_stream voxel_mesh)
     add_test(NAME terrain_stream_data COMMAND terrain_stream_tests)
     set_tests_properties(terrain_stream_data PROPERTIES TIMEOUT 30)
+
+    add_executable(terrain_transition_tests tests/terrain_transition_tests.cpp)
+    target_compile_options(terrain_transition_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(terrain_transition_tests PRIVATE voxel_terrain_stream)
+    add_test(NAME terrain_transition_data COMMAND terrain_transition_tests)
+    set_tests_properties(terrain_transition_data PROPERTIES TIMEOUT 30)
 endif()

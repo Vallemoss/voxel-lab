@@ -389,44 +389,55 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     }
 }
 
-// Single-threaded batch: prepare all replacements, then acknowledge all changes
-bool synchronizeMeshes(RendererState& renderer, World& world, MeshUpdateStats& stats) {
-    stats = {};
-    stats.queuedChunks = world.changes.chunks.size();
-    if (world.changes.chunks.empty()) return true;
-    if (renderer.shaderProgram == 0 || !checkGlErrors("before mesh synchronization")) return false;
+MeshBatch::~MeshBatch() {
+    clear();
+}
 
-    std::vector<GpuChunkMesh> pending;
-    MeshUpdateStats committed;
-    committed.queuedChunks = stats.queuedChunks;
+void MeshBatch::clear() noexcept {
+    for (auto& mesh : pending) releaseMesh(mesh);
+    pending.clear();
+    keys.clear();
+    cursor = 0;
+    stats = {};
+}
+
+MeshProgress prepareMeshes(RendererState& renderer, const World& world, MeshBatch& batch,
+                           std::size_t maxChunks, std::size_t maxKeys) {
+    if (!maxChunks || !maxKeys || renderer.shaderProgram == 0 || !checkGlErrors("before mesh synchronization"))
+        return MeshProgress::Failed;
     try {
-        // Reserve every commit-time slot before creating any replacement GL objects
-        pending.reserve(stats.queuedChunks);
-        renderer.meshes.reserve(renderer.meshes.size() + stats.queuedChunks);
-        for (const ChunkKey& key : world.changes.chunks) {
+        if (batch.keys.empty()) {
+            const auto& keys = world.changes.chunks;
+            batch.keys.assign(keys.begin(), keys.end());
+            batch.stats.queuedChunks = keys.size();
+            batch.pending.reserve(keys.size());
+            renderer.meshes.reserve(renderer.meshes.size() + keys.size());
+        }
+        std::size_t rebuilt = 0;
+        const auto first = batch.cursor;
+        while (batch.cursor < batch.keys.size() && batch.cursor - first < maxKeys && rebuilt < maxChunks) {
+            const auto& key = batch.keys[batch.cursor++];
             const ChunkMeshData mesh = buildChunkMesh(world, {key[0], key[1], key[2]});
             if (mesh.status == SurfaceStatus::RegionMissing) continue;
-            if (mesh.status != SurfaceStatus::Ready) {
-                std::cerr << "Changed chunk is outside the mesh coordinate domain" << '\n';
-                for (GpuChunkMesh& staged : pending) releaseMesh(staged);
-                return false;
-            }
-            ++committed.rebuiltChunks;
+            if (mesh.status != SurfaceStatus::Ready) return MeshProgress::Failed;
+            ++rebuilt;
+            ++batch.stats.rebuiltChunks;
             if (mesh.indices.empty()) continue;
-            pending.emplace_back();
-            placeMesh(pending.back(), key);
-            if (!uploadMesh(pending.back(), mesh)) {
-                for (GpuChunkMesh& staged : pending) releaseMesh(staged);
-                return false;
-            }
-            ++committed.uploadedMeshes;
+            batch.pending.emplace_back();
+            placeMesh(batch.pending.back(), key);
+            if (!uploadMesh(batch.pending.back(), mesh)) return MeshProgress::Failed;
+            ++batch.stats.uploadedMeshes;
         }
+        return batch.cursor == batch.keys.size() ? MeshProgress::Ready : MeshProgress::Pending;
     } catch (const std::bad_alloc&) {
         std::cerr << "CPU allocation failed while staging changed chunk meshes" << '\n';
-        for (GpuChunkMesh& staged : pending) releaseMesh(staged);
-        return false;
+        return MeshProgress::Failed;
     }
+}
 
+MeshUpdateStats commitMeshes(RendererState& renderer, World& world, MeshBatch& batch) noexcept {
+    auto committed = batch.stats;
+    auto& pending = batch.pending;
     // No allocations remain: retire affected handles, transfer ownership, then acknowledge
     static_assert(std::is_nothrow_move_constructible_v<GpuChunkMesh>
         && std::is_nothrow_move_assignable_v<GpuChunkMesh>
@@ -446,7 +457,18 @@ bool synchronizeMeshes(RendererState& renderer, World& world, MeshUpdateStats& s
     for (const GpuChunkMesh& mesh : pending) renderer.meshes.push_back(mesh);
     pending.clear(); // Ownership has transferred; passive records do not delete GL objects
     world.changes.chunks.clear();
-    stats = committed;
+    batch.clear();
+    return committed;
+}
+
+// Local edits, initial upload, reset and development fixtures keep immediate synchronization.
+bool synchronizeMeshes(RendererState& renderer, World& world, MeshUpdateStats& stats) {
+    stats = {};
+    const auto count = world.changes.chunks.size();
+    if (!count) return true;
+    MeshBatch batch;
+    if (prepareMeshes(renderer, world, batch, count, count) != MeshProgress::Ready) return false;
+    stats = commitMeshes(renderer, world, batch);
     return true;
 }
 

@@ -5,12 +5,12 @@
 #include "TerrainStream.hpp"
 #include "TerrainScene.hpp"
 
-#include <cmath>
+#include <limits>
 #include <new>
 
 namespace {
 static_assert(RegionWidth == RegionDepth && WorldRegionLimit >= 8 && TerrainInactiveRegionLimit >= 8);
-using RegionMap = decltype(TerrainRegionSet::inactive);
+using Phase = TerrainTransition::Phase;
 using RegionStatus = TerrainRegionStatus;
 
 bool inside(const GridPosition& center, const GridPosition& region) {
@@ -28,103 +28,102 @@ StreamStatus failure(RegionStatus status) {
     return StreamStatus::InvalidTerrain;
 }
 
-// Try old entries first. Recheck the outgoing batch only if the old cache has too many edits.
-StreamStatus trimCache(TerrainRegionSet& next, std::size_t otherCount) {
-    auto it = next.inactive.begin();
-    while (next.inactive.size() + otherCount > TerrainInactiveRegionLimit && it != next.inactive.end()) {
+// Snapshot once. Departing nodes stay separate until cached destinations are restored.
+StreamStatus step(const TerrainStream& stream, TerrainTransition& job) {
+    auto& next = job.next;
+    if (job.phase == Phase::Complete) {
+        return StreamStatus::Ready;
+    }
+    if (job.phase == Phase::Snapshot) {
+        constexpr int bound = std::numeric_limits<int>::max() / TerrainRegionSide;
+        if (job.target.y != 0 || job.target.x < -bound || job.target.x > bound || job.target.z < -bound ||
+            job.target.z > bound) {
+            return StreamStatus::InvalidTerrain;
+        }
+        next.active.regions = stream.regions.active.regions;
+        next.active.changes = stream.regions.active.changes;
+        for (const auto& [key, region] : stream.regions.active.regions) {
+            if (inside(job.target, region.position)) {
+                continue;
+            }
+            const auto status = deactivateTerrainRegion(next, region.position);
+            if (status != RegionStatus::Deactivated) {
+                return failure(status);
+            }
+        }
+        job.outgoing.swap(next.inactive);
+        next.inactive = stream.regions.inactive;
+        job.phase = Phase::Activate;
+        return StreamStatus::Preparing;
+    }
+    // Y varies first, then X and Z. Retained regions need no generation.
+    while (job.slot < 8) {
+        const int i = job.slot++;
+        const GridPosition position{job.target.x - 1 + (i / 2) % 2, i % 2, job.target.z - 1 + i / 4};
+        const auto status = activateTerrainRegion(next, position);
+        if (status == RegionStatus::AlreadyActive) {
+            continue;
+        }
+        if (status != RegionStatus::Generated && status != RegionStatus::Restored) {
+            return failure(status);
+        }
+        return StreamStatus::Preparing;
+    }
+
+    if (job.phase == Phase::Activate) {
+        job.phase = Phase::TrimOld;
+    }
+    while (next.inactive.size() + job.outgoing.size() > TerrainInactiveRegionLimit) {
+        auto it = job.lastChecked ? next.inactive.upper_bound(*job.lastChecked) : next.inactive.begin();
+        if (it == next.inactive.end()) {
+            if (job.phase == Phase::TrimOutgoing) {
+                return StreamStatus::CacheFull;
+            }
+            job.outgoing.swap(next.inactive);
+            job.lastChecked.reset();
+            job.phase = Phase::TrimOutgoing;
+            continue;
+        }
+        job.lastChecked = it->first;
         const auto position = it->second.position;
-        ++it;
         const auto status = discardUnchangedTerrainRegion(next, position);
         if (status != RegionStatus::DiscardedUnchanged && status != RegionStatus::EditedRegion) {
             return failure(status);
         }
+        return StreamStatus::Preparing;
     }
-    return StreamStatus::Updated;
+    next.inactive.merge(job.outgoing);
+    if (!job.outgoing.empty()) {
+        return StreamStatus::InvalidTerrain;
+    }
+    job.phase = Phase::Complete;
+    return StreamStatus::Ready;
 }
 
-// Only a shift stages copies. The live World stays available until every operation succeeds.
-StreamStatus stageWindow(const TerrainRegionSet& live, const GridPosition& center, TerrainRegionSet& next) {
-    next.active.regions = live.active.regions;
-    next.active.changes = live.active.changes;
-    for (const auto& [key, region] : live.active.regions) {
-        if (inside(center, region.position)) {
-            continue;
-        }
-        const auto status = deactivateTerrainRegion(next, region.position);
-        if (status != RegionStatus::Deactivated) {
-            return failure(status);
-        }
-    }
-
-    // Separate outgoing nodes so even a full cache can exchange edited regions.
-    RegionMap outgoing;
-    outgoing.swap(next.inactive);
-    next.inactive = live.inactive;
-    for (int z = center.z - 1; z <= center.z; ++z) {
-        for (int x = center.x - 1; x <= center.x; ++x) {
-            for (int y = 0; y <= 1; ++y) {
-                const auto status = activateTerrainRegion(next, {x, y, z});
-                if (status != RegionStatus::AlreadyActive && status != RegionStatus::Generated &&
-                    status != RegionStatus::Restored) {
-                    return failure(status);
-                }
-            }
-        }
-    }
-
-    auto status = trimCache(next, outgoing.size());
-    if (status != StreamStatus::Updated) {
-        return status;
-    }
-    if (next.inactive.size() + outgoing.size() > TerrainInactiveRegionLimit) {
-        outgoing.swap(next.inactive);
-        status = trimCache(next, outgoing.size());
-        if (status != StreamStatus::Updated) {
-            return status;
-        }
-    }
-    if (next.inactive.size() + outgoing.size() > TerrainInactiveRegionLimit) {
-        return StreamStatus::CacheFull;
-    }
-    next.inactive.merge(outgoing);
-    return outgoing.empty() ? StreamStatus::Updated : StreamStatus::InvalidTerrain;
-}
-
+// Startup, explicit resets and the synchronous reference share the same state machine.
 StreamStatus changeWindow(TerrainStream& stream, const GridPosition& center, const PlayerBody& player,
                           PlayerBody* spawn) {
-    try {
-        TerrainRegionSet next(stream.regions.settings);
-        const auto result = stageWindow(stream.regions, center, next);
-        if (result != StreamStatus::Updated) {
-            return result;
-        }
-
-        PlayerBody candidate = player;
-        if (spawn) {
-            if (trySpawnTerrainPlayer(next.active, candidate).status != TerrainSpawnStatus::Placed) {
-                return StreamStatus::NoSpawn;
-            }
-        } else {
-            Aabb bounds;
-            if (!playerBounds(player, bounds) ||
-                queryWorldBox(next.active, bounds).status != CollisionStatus::Clear) {
-                return StreamStatus::UnsafePlayer;
-            }
-        }
-
-        // Preserve the World reference held by the game loop.
-        stream.regions.active.regions.swap(next.active.regions);
-        stream.regions.active.changes.chunks.swap(next.active.changes.chunks);
-        stream.regions.inactive.swap(next.inactive);
-        stream.center = center;
-        stream.blockedTarget.reset();
-        if (spawn) {
-            *spawn = candidate;
-        }
-        return StreamStatus::Updated;
-    } catch (const std::bad_alloc&) {
-        return StreamStatus::AllocationFailed;
+    TerrainTransition job(stream, center);
+    StreamStatus status;
+    do {
+        status = prepareTerrainStep(stream, job);
+    } while (status == StreamStatus::Preparing);
+    if (status != StreamStatus::Ready) {
+        return status;
     }
+    PlayerBody candidate = player;
+    if (spawn) {
+        if (trySpawnTerrainPlayer(job.next.active, candidate).status != TerrainSpawnStatus::Placed) {
+            return StreamStatus::NoSpawn;
+        }
+    } else if (!terrainBodyFits(job.next.active, player)) {
+        return StreamStatus::UnsafePlayer;
+    }
+    publishTerrain(stream, job);
+    if (spawn) {
+        *spawn = candidate;
+    }
+    return StreamStatus::Updated;
 }
 
 int followAxis(int center, double feet) {
@@ -140,6 +139,27 @@ int followAxis(int center, double feet) {
 }
 } // namespace
 
+StreamStatus prepareTerrainStep(const TerrainStream& stream, TerrainTransition& job) {
+    try {
+        return step(stream, job);
+    } catch (const std::bad_alloc&) {
+        return StreamStatus::AllocationFailed;
+    }
+}
+
+bool terrainBodyFits(const World& world, const PlayerBody& player) {
+    Aabb bounds;
+    return playerBounds(player, bounds) && queryWorldBox(world, bounds).status == CollisionStatus::Clear;
+}
+
+void publishTerrain(TerrainStream& stream, TerrainTransition& job) noexcept {
+    stream.regions.active.regions.swap(job.next.active.regions);
+    stream.regions.active.changes.chunks.swap(job.next.active.changes.chunks);
+    stream.regions.inactive.swap(job.next.inactive);
+    stream.center = job.target;
+    stream.blockedTarget.reset();
+}
+
 StreamStatus resetTerrainStream(TerrainStream& stream, PlayerBody& player) {
     if (stream.regions.active.regions.empty() || !samePosition(stream.center, {})) {
         return changeWindow(stream, {}, player, &player);
@@ -151,13 +171,12 @@ StreamStatus resetTerrainStream(TerrainStream& stream, PlayerBody& player) {
     return StreamStatus::Updated;
 }
 
-StreamStatus followTerrainPlayer(TerrainStream& stream, const PlayerBody& player) {
+StreamStatus terrainDestination(TerrainStream& stream, const PlayerBody& player, GridPosition& target) {
     Aabb bounds;
     if (stream.regions.active.regions.empty() || !playerBounds(player, bounds)) {
         return StreamStatus::UnsafePlayer;
     }
-    const GridPosition target{followAxis(stream.center.x, player.feet[0]), 0,
-                              followAxis(stream.center.z, player.feet[2])};
+    target = {followAxis(stream.center.x, player.feet[0]), 0, followAxis(stream.center.z, player.feet[2])};
     if (samePosition(target, stream.center)) {
         stream.blockedTarget.reset();
         return StreamStatus::Stable;
@@ -168,6 +187,15 @@ StreamStatus followTerrainPlayer(TerrainStream& stream, const PlayerBody& player
     if (queryWorldBox(stream.regions.active, bounds).status != CollisionStatus::Clear) {
         return StreamStatus::UnsafePlayer;
     }
+    return StreamStatus::Preparing;
+}
+
+StreamStatus followTerrainPlayer(TerrainStream& stream, const PlayerBody& player) {
+    GridPosition target;
+    const auto status = terrainDestination(stream, player, target);
+    if (status != StreamStatus::Preparing) {
+        return status;
+    }
     const auto result = changeWindow(stream, target, player, nullptr);
     if (result == StreamStatus::CacheFull) {
         stream.blockedTarget = target;
@@ -177,6 +205,10 @@ StreamStatus followTerrainPlayer(TerrainStream& stream, const PlayerBody& player
 
 const char* streamStatusName(StreamStatus status) {
     switch (status) {
+    case StreamStatus::Preparing:
+        return "preparing terrain";
+    case StreamStatus::Ready:
+        return "preparing meshes";
     case StreamStatus::Stable:
         return "stable";
     case StreamStatus::Updated:
@@ -189,6 +221,8 @@ const char* streamStatusName(StreamStatus status) {
         return "unsafe player volume";
     case StreamStatus::NoSpawn:
         return "no safe spawn";
+    case StreamStatus::MeshFailed:
+        return "mesh staging failed";
     case StreamStatus::AllocationFailed:
         return "allocation failed";
     default:

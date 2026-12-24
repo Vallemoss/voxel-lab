@@ -10,9 +10,11 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
-- Player-driven terrain streaming, safe spawn, back-face and frustum culling, and 25 CPU tests.
+- Player-driven terrain streaming, safe spawn, back-face and frustum culling, 26 CPU tests and an optional OpenGL integration test.
 
-Checkpoint 3.35 moves a [64 × 64 area of terrain](https://github.com/Vallemoss/voxel-lab/wiki/World-and-Regions) with the player. Eight regions stay active and up to eight more remain cached in RAM. If a shift would lose edits, the current area stays loaded. Changes last until the game closes.
+Checkpoint 3.36 prepares [terrain shifts](https://github.com/Vallemoss/voxel-lab/wiki/World-and-Regions) over several frames. The current 64 × 64 area stays playable until the replacement terrain and GPU meshes are ready. Eight regions stay active and up to eight more remain cached in RAM. A shift that would lose edits is refused. Edits last until the game closes.
+
+The [source tree](https://github.com/Vallemoss/voxel-lab/wiki/Architecture) groups application code, diagnostics, player systems, rendering, terrain and world data in separate directories.
 
 No controlled comparison with Minecraft Java Edition has been made.
 
@@ -33,7 +35,7 @@ Run each command after the previous one succeeds. Start the executable from the 
 
 ## Controls
 
-Left click captures the cursor without editing. With capture active: WASD walks horizontally, Space requests one grounded jump per fresh press, the mouse looks, left click breaks and right click places. Shift has no movement action. Use 1/2 for Grass/Dirt, Escape to release, R for a collision-checked pose reset and F9 for physical/visual, mesh-bound and culling diagnostics; F10 toggles interpolation. On procedural terrain, F9 also reports region ranges and cache occupancy. R requests a safe return to the origin and preserves edits. The reset can fail if the cache cannot retain all edits or the spawn area is blocked. Holding an edit button or Space does not repeat the action; gravity continues with a free cursor while the window is active.
+Left click captures the cursor without editing. With capture active: WASD walks horizontally, Space requests one grounded jump per fresh press, the mouse looks, left click breaks and right click places. Shift has no movement action. Use 1/2 for Grass/Dirt, Escape to release, R for a collision-checked pose reset and F9 for physical/visual, mesh-bound and culling diagnostics; F10 toggles interpolation. On procedural terrain, F9 also reports region ranges, cache occupancy and staging progress. R requests a safe return to the origin and preserves edits. The reset can fail if the cache cannot retain all edits or the spawn area is blocked. Holding an edit button or Space does not repeat the action; gravity continues with a free cursor while the window is active.
 
 ## Documentation
 
