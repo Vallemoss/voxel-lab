@@ -8,6 +8,10 @@
 
 int main() {
     assert(statsPanelArea(0, 0).scale == 0);
+    assert(statsPanelArea(320, 180, true).scale == 1);
+    assert(statsPanelArea(960, 540, true).scale == 2);
+    assert(statsPanelArea(1920, 1080, true).scale == 3);
+    assert(statsPanelArea(3840, 2160, true).scale == 4);
     assert(statsPanelArea(160, 120).scale == 0);
     for (int width : {176, 320, 960, 1920, 3840}) {
         for (int height : {122, 180, 540, 1080, 2160}) {

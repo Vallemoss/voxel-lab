@@ -26,6 +26,8 @@ struct InputState {
     bool jumpKeyWasDown = false;
     bool showStats = false;
     bool statsWasDown = false;
+    bool largeStats = false;
+    bool sizeWasDown = false;
     bool interpolationEnabled = true;
     bool interpolationKeyWasDown = false;
     bool resetRequested = false;

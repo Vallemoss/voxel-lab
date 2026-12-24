@@ -69,10 +69,10 @@ std::string number(double value, int decimals) {
 }
 } // namespace
 
-PanelArea statsPanelArea(int width, int height) {
+PanelArea statsPanelArea(int width, int height, bool large) {
     // Keep the center clear even in small windows.
     if (width < StatsPanel::width + 12 || height < 2 * (StatsPanel::height + 12)) return {};
-    const int scale = std::min({std::clamp(height / 480, 1, 3), width / (StatsPanel::width+12),
+    const int scale = std::min({std::clamp(height / 480, 1, 3) + int(large), width / (StatsPanel::width+12),
                                 height / (2*(StatsPanel::height+12))});
     return {width - scale*(StatsPanel::width+6), 6*scale, scale};
 }

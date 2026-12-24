@@ -39,8 +39,8 @@ bool StatsOverlay::refresh(const StatsPanel& panel) {
     return true;
 }
 
-void StatsOverlay::draw(int width, int height) const {
-    const auto rect = statsPanelArea(width, height);
+void StatsOverlay::draw(int width, int height, bool large) const {
+    const auto rect = statsPanelArea(width, height, large);
     if (!buffer || !rect.scale) return;
     // The game draws to a single-sample default framebuffer with scissoring off.
     glBindFramebuffer(GL_READ_FRAMEBUFFER, buffer);

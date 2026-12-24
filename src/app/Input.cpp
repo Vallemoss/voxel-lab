@@ -66,6 +66,12 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     const bool statsDown = glfwGetKey(window, GLFW_KEY_F3) == GLFW_PRESS;
     if (statsDown && !input.statsWasDown) input.showStats = !input.showStats;
     input.statsWasDown = statsDown;
+    const bool sizeDown = glfwGetKey(window, GLFW_KEY_F4) == GLFW_PRESS;
+    if (sizeDown && !input.sizeWasDown) {
+        input.largeStats = !input.largeStats;
+        input.showStats = true;
+    }
+    input.sizeWasDown = sizeDown;
     const bool interpolationDown = glfwGetKey(window, GLFW_KEY_F10) == GLFW_PRESS;
     if (interpolationDown && !input.interpolationKeyWasDown) input.interpolationEnabled = !input.interpolationEnabled;
     input.interpolationKeyWasDown = interpolationDown;
@@ -166,6 +172,7 @@ bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, dou
         input.resetKeyWasDown = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
         input.jumpKeyWasDown = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
         input.statsWasDown = glfwGetKey(window, GLFW_KEY_F3) == GLFW_PRESS;
+        input.sizeWasDown = glfwGetKey(window, GLFW_KEY_F4) == GLFW_PRESS;
         input.interpolationKeyWasDown = glfwGetKey(window, GLFW_KEY_F10) == GLFW_PRESS;
     }
     input.wasActive = true;

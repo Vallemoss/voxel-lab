@@ -12,7 +12,7 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face and frustum culling, 30 CPU tests plus a Python comparison test when available and an optional OpenGL integration test.
 
-Checkpoint 3.50 adds a compact lower-right performance panel toggled with F3. [Measurements and method](https://github.com/Vallemoss/voxel-lab/wiki/Mesh-Performance).
+Checkpoint 3.51 adds larger statistics text with F4 and repeatable measurements of both display sizes. [Measurements and method](https://github.com/Vallemoss/voxel-lab/wiki/Mesh-Performance).
 
 Terrain shifts are staged across frames. Edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -37,7 +37,7 @@ Run each command after the previous one succeeds. Start the executable from the 
 
 ## Controls
 
-Left click captures the cursor without editing. With capture active: WASD walks horizontally, Space requests one grounded jump per fresh press, the mouse looks, left click breaks and right click places. Shift has no movement action. Use 1/2 for Grass/Dirt, Escape to release, R for a collision-checked pose reset F3 to toggle the lower-right stats panel, and F9 for physical/visual, mesh-bound and culling diagnostics; F10 toggles interpolation. On procedural terrain, F9 also reports region ranges, cache occupancy and staging progress. R requests a safe return to the origin and preserves edits. The reset can fail if the cache cannot retain all edits or the spawn area is blocked. Holding an edit button or Space does not repeat the action; gravity continues with a free cursor while the window is active.
+Left click captures the cursor without editing. With capture active: WASD walks horizontally, Space requests one grounded jump per fresh press, the mouse looks, left click breaks and right click places. Shift has no movement action. Use 1/2 for Grass/Dirt, Escape to release, R for a collision-checked pose reset F3 to toggle the lower-right stats panel, F4 to switch its size, and F9 for physical/visual, mesh-bound and culling diagnostics; F10 toggles interpolation. On procedural terrain, F9 also reports region ranges, cache occupancy and staging progress. R requests a safe return to the origin and preserves edits. The reset can fail if the cache cannot retain all edits or the spawn area is blocked. Holding an edit button or Space does not repeat the action; gravity continues with a free cursor while the window is active.
 
 ## Documentation
 

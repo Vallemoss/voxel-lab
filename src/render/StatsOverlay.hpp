@@ -16,7 +16,7 @@ public:
     StatsOverlay(const StatsOverlay&) = delete;
     StatsOverlay& operator=(const StatsOverlay&) = delete;
     bool refresh(const StatsPanel& panel);
-    void draw(int width, int height) const;
+    void draw(int width, int height, bool large = false) const;
     void release();
 };
 #endif

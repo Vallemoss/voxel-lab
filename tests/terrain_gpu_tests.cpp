@@ -11,6 +11,7 @@
 #include "player/Collision.hpp"
 #include <GLFW/glfw3.h>
 #include <cassert>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <iostream>
@@ -95,10 +96,69 @@ void sync(RendererState& renderer, World& world) {
     verifyBuffers(world, renderer);
     assert(world.changes.chunks.empty());
 }
+// Steady-state host timings. The world and camera stay fixed across modes.
+void panelBenchmark(GLFWwindow* window, const RendererState& renderer, const CameraState& camera,
+                    const char* preview) {
+    using Clock = std::chrono::steady_clock;
+    constexpr int width = 960, height = 540, frames = 60;
+    glfwSetWindowSize(window, width, height);
+    glfwPollEvents();
+    glfwSwapBuffers(window);
+    int w = 0, h = 0;
+    glfwGetFramebufferSize(window, &w, &h);
+    assert(w == width && h == height);
+    StatsOverlay overlay;
+    FrameStatistics stats{30, 0.5, 0.02, {}};
+    stats.lastFrame = drawFrame(renderer, camera, {}, w, h);
+    const std::array<double,3> feet{-12.4, 17, 9.8};
+    const auto panel = makeStatsPanel(stats, feet);
+    assert(overlay.refresh(panel));
+    overlay.draw(w, h, true);
+    std::vector<unsigned char> pixels(w*h*4);
+    glReadBuffer(GL_BACK);
+    glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+    const auto area = statsPanelArea(w, h, true);
+    assert(area.scale == 2);
+    for (int y = 0; y < panel.height*area.scale; ++y)
+        for (int x = 0; x < panel.width*area.scale; ++x) {
+            const int dst = ((area.y+y)*w + area.x+x)*4;
+            const int src = (panel.height-1-y/area.scale)*panel.width + x/area.scale;
+            for (int c = 0; c < 3; ++c) assert(pixels[dst+c] == panel.pixels[src][c]);
+        }
+    if (preview) {
+        assert(!std::filesystem::exists(preview));
+        std::ofstream file(preview, std::ios::binary);
+        file.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
+        file.close();
+        assert(file);
+    }
+    for (int round = 0; round <= 9; ++round) {
+        for (int j = 0; j < 3; ++j) {
+            const int mode = (j+round)%3;
+            glFinish();
+            const auto start = Clock::now();
+            for (int i = 0; i < frames; ++i) {
+                glfwPollEvents();
+                stats.lastFrame = drawFrame(renderer, camera, {}, w, h);
+                if (mode) {
+                    if (i%30 == 0) assert(overlay.refresh(makeStatsPanel(stats, feet)));
+                    overlay.draw(w, h, mode == 2);
+                }
+                glfwSwapBuffers(window);
+            }
+            glFinish();
+            const double elapsed = std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+            assert(glGetError() == GL_NO_ERROR);
+            if (round) std::cout << "panel," << round << ',' << mode << ',' << elapsed/frames << '\n';
+        }
+    }
+    overlay.release();
+}
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 1 && (argc != 3 || std::string_view(argv[1]) != "--frames")) return 2;
+    const bool measure = argc >= 2 && std::string_view(argv[1]) == "--panel-benchmark";
+    if (argc > 3 || (!measure && argc != 1 && (argc != 3 || std::string_view(argv[1]) != "--frames"))) return 2;
     if (!glfwInit()) {
         return 1;
     }
@@ -126,6 +186,13 @@ int main(int argc, char** argv) {
     const auto direction = glm::normalize(glm::vec3(0, 8, 0) - camera.position);
     camera.yawDegrees = glm::degrees(std::atan2(direction.z, direction.x));
     camera.pitchDegrees = glm::degrees(std::asin(direction.y));
+    if (measure) {
+        panelBenchmark(window, renderer, camera, argc == 3 ? argv[2] : nullptr);
+        shutdownRenderer(renderer);
+        glfwDestroyWindow(window);
+        glfwTerminate();
+        return 0;
+    }
     const auto intact = image(renderer, camera);
     StatsOverlay overlay;
     FrameStatistics stats{30, 0.5, 0.02, {}};

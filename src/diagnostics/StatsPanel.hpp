@@ -20,7 +20,7 @@ struct PanelArea {
     int x, y, scale;
 };
 
-PanelArea statsPanelArea(int width, int height);
+PanelArea statsPanelArea(int width, int height, bool large = false);
 StatsPanel makeStatsPanel(const FrameStatistics& stats, const std::array<double, 3>& feet);
 
 #endif
