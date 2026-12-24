@@ -51,4 +51,8 @@ TerrainRegionStatus deactivateTerrainRegion(TerrainRegionSet& regions, const Gri
 // Only inactive data identical to this set's original generation may be discarded.
 TerrainRegionStatus discardUnchangedTerrainRegion(TerrainRegionSet& regions, const GridPosition& position);
 
+// Timed variants preserve the ordinary API and its function-pointer signatures.
+TerrainRegionStatus activateTerrainRegionTimed(TerrainRegionSet&, const GridPosition&, double* generation);
+TerrainRegionStatus discardUnchangedTerrainRegionTimed(TerrainRegionSet&, const GridPosition&, double* generation);
+
 #endif

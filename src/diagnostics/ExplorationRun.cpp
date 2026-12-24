@@ -55,6 +55,8 @@ struct Row {
     int workStage;
     std::size_t cached, draws, meshes;
     Memory mem;
+    LoadingTimings timing;
+    double swap;
 };
 struct Shift {
     int start, end;
@@ -142,7 +144,8 @@ int run(bool hidden, bool vsync, bool hills) {
             const bool pending = loading.job.has_value();
             const int workStage = pending ? static_cast<int>(loading.job->phase) : -1;
             const bool meshWork = pending && loading.job->phase == TerrainTransition::Phase::Complete;
-            const auto phase = advanceTerrainLoading(loading, stream, renderer, player);
+            LoadingTimings timing;
+            const auto phase = advanceTerrainLoading(loading, stream, renderer, player, &timing);
             const auto c = Clock::now();
             if (phase != StreamStatus::Stable && phase != StreamStatus::Preparing &&
                 phase != StreamStatus::Ready && phase != StreamStatus::Updated) {
@@ -181,6 +184,7 @@ int run(bool hidden, bool vsync, bool hills) {
                 status = "graphics_failed";
                 break;
             }
+            const auto swapStart=Clock::now();
             glfwSwapBuffers(window);
             const auto end = Clock::now();
             if (f >= 0) {
@@ -188,7 +192,7 @@ int run(bool hidden, bool vsync, bool hills) {
                                 player.feet[0], player.feet[1], stream.center.x, static_cast<int>(phase),
                                 meshWork, physics.grounded, simulation.jumped, workStage,
                                 stream.regions.inactive.size(), counters.drawCalls, renderer.meshes.size(),
-                                mem});
+                                mem,timing,duration(swapStart,end)});
             }
             previous = end;
             if (hills && route.arrived && physics.grounded && !loading.job && stream.center.x == 0) {
@@ -226,7 +230,7 @@ int run(bool hidden, bool vsync, bool hills) {
         csv << std::setprecision(17);
         csv << "sample,interval_s,physics_s,loading_s,draw_s,x,y,center_x,phase,mesh_work,grounded,jumped,work_"
                "stage,cached_regions,draws,meshes,"
-               "working_set_bytes,private_commit_bytes\n";
+               "working_set_bytes,private_commit_bytes,terrain_step_s,generation_s,mesh_build_s,upload_s,publication_s,swap_s,rebuilt_chunks,uploaded_meshes,upload_bytes\n";
         std::vector<double> intervals;
         intervals.reserve(rows.size());
         std::size_t maxWorking = 0, maxPrivate = 0, memorySamples = 0;
@@ -244,7 +248,9 @@ int run(bool hidden, bool vsync, bool hills) {
             if (r.mem.valid) {
                 csv << r.mem.privateBytes;
             }
-            csv << '\n';
+            csv << ',' << r.timing.terrainStep << ',' << r.timing.generation << ',' << r.timing.meshBuild
+                << ',' << r.timing.upload << ',' << r.timing.publication << ',' << r.swap
+                << ',' << r.timing.rebuilt << ',' << r.timing.uploaded << ',' << r.timing.uploadBytes << '\n';
             if (r.mem.valid) {
                 ++memorySamples;
             }
@@ -268,7 +274,7 @@ int run(bool hidden, bool vsync, bool hills) {
         std::ofstream report(directory / "summary.txt");
         report.imbue(std::locale::classic());
         report << std::setprecision(17);
-        report << "format=exploration_v2\nroute="
+        report << "format=exploration_v3\nroute="
                << (hills ? "hills_jump_edits_x144_return_v1" : "flat_x144_return_v1") << "\nstatus=" << status
                << "\nbuild=" << VoxelBuildConfiguration
                << "\nsource_revision_at_configure=" << VoxelSourceRevisionAtConfigure
@@ -283,7 +289,7 @@ int run(bool hidden, bool vsync, bool hills) {
                << "\nsampled_peak_working_set_bytes=" << maxWorking
                << "\nsampled_peak_private_commit_bytes=" << maxPrivate << "\nmemory_samples=" << memorySamples
                << "\nmemory_period_updates=60\nmesh_budget=" << TerrainMeshBudget
-               << "\nkey_budget=" << TerrainKeyBudget << '\n';
+               << "\ntiming_scope=host_wall_nested_generation\nkey_budget=" << TerrainKeyBudget << '\n';
         if (const auto stats = summarizeIntervals(intervals)) {
             report << "fps=" << stats->fps << "\nmean_ms=" << stats->meanMs << "\np50_ms=" << stats->p50Ms
                    << "\np95_ms=" << stats->p95Ms << "\np99_ms=" << stats->p99Ms << "\nmax_ms=" << stats->maxMs

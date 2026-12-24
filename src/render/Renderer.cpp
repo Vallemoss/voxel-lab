@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "Renderer.hpp"
+#include "diagnostics/LoadingTimings.hpp"
 #include "Frustum.hpp"
 #include "app/Camera.hpp"
 #include "world/World.hpp"
@@ -402,7 +403,7 @@ void MeshBatch::clear() noexcept {
 }
 
 MeshProgress prepareMeshes(RendererState& renderer, const World& world, MeshBatch& batch,
-                           std::size_t maxChunks, std::size_t maxKeys) {
+                           std::size_t maxChunks, std::size_t maxKeys, LoadingTimings* timings) {
     if (!maxChunks || !maxKeys || renderer.shaderProgram == 0 || !checkGlErrors("before mesh synchronization"))
         return MeshProgress::Failed;
     try {
@@ -417,15 +418,26 @@ MeshProgress prepareMeshes(RendererState& renderer, const World& world, MeshBatc
         const auto first = batch.cursor;
         while (batch.cursor < batch.keys.size() && batch.cursor - first < maxKeys && rebuilt < maxChunks) {
             const auto& key = batch.keys[batch.cursor++];
-            const ChunkMeshData mesh = buildChunkMesh(world, {key[0], key[1], key[2]});
+            const ChunkMeshData mesh = [&] {
+                ScopedHostTime timer(timings?&timings->meshBuild:nullptr);
+                return buildChunkMesh(world, {key[0],key[1],key[2]});
+            }();
             if (mesh.status == SurfaceStatus::RegionMissing) continue;
             if (mesh.status != SurfaceStatus::Ready) return MeshProgress::Failed;
             ++rebuilt;
+            if(timings) ++timings->rebuilt;
             ++batch.stats.rebuiltChunks;
             if (mesh.indices.empty()) continue;
             batch.pending.emplace_back();
             placeMesh(batch.pending.back(), key);
-            if (!uploadMesh(batch.pending.back(), mesh)) return MeshProgress::Failed;
+            {
+                ScopedHostTime timer(timings?&timings->upload:nullptr);
+                if (!uploadMesh(batch.pending.back(), mesh)) return MeshProgress::Failed;
+            }
+            if(timings) {
+                ++timings->uploaded;
+                timings->uploadBytes+=mesh.vertices.size()*sizeof(MeshVertex)+mesh.indices.size()*sizeof(std::uint32_t);
+            }
             ++batch.stats.uploadedMeshes;
         }
         return batch.cursor == batch.keys.size() ? MeshProgress::Ready : MeshProgress::Pending;

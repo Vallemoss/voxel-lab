@@ -12,6 +12,7 @@
 #include "player/Raycast.hpp"
 
 struct CameraState;
+struct LoadingTimings;
 
 // Passive handle records owned by a staged batch or the live renderer
 struct GpuChunkMesh {
@@ -80,7 +81,7 @@ struct RendererState {
 bool initializeRenderer(RendererState& renderer, World& world);
 // The target World stays immutable until commit. Missing keys consume only the key budget.
 MeshProgress prepareMeshes(RendererState& renderer, const World& world, MeshBatch& batch,
-                           std::size_t maxChunks, std::size_t maxKeys);
+                           std::size_t maxChunks, std::size_t maxKeys, LoadingTimings* timings=nullptr);
 MeshUpdateStats commitMeshes(RendererState& renderer, World& world, MeshBatch& batch) noexcept;
 // Stage replacements before committing; failure preserves old meshes and pending changes
 bool synchronizeMeshes(RendererState& renderer, World& world, MeshUpdateStats& stats);

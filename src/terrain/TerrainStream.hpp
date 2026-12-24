@@ -50,7 +50,7 @@ struct TerrainTransition {
 
 // Each step stages the snapshot, activates one region or checks one eviction candidate.
 StreamStatus terrainDestination(TerrainStream& stream, const PlayerBody& player, GridPosition& target);
-StreamStatus prepareTerrainStep(const TerrainStream& stream, TerrainTransition& transition);
+StreamStatus prepareTerrainStep(const TerrainStream& stream, TerrainTransition& transition, double* generation=nullptr);
 bool terrainBodyFits(const World& world, const PlayerBody& player);
 // Final non-allocating swap after validation. The caller owns mesh synchronization.
 void publishTerrain(TerrainStream& stream, TerrainTransition& transition) noexcept;

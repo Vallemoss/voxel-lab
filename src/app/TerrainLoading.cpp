@@ -10,7 +10,7 @@ void TerrainLoading::cancel() noexcept {
 }
 
 StreamStatus advanceTerrainLoading(TerrainLoading& loading, TerrainStream& stream, RendererState& renderer,
-                                   const PlayerBody& player) {
+                                   const PlayerBody& player, LoadingTimings* timings) {
     GridPosition target;
     const auto request = terrainDestination(stream, player, target);
     if (request != StreamStatus::Preparing || !stream.regions.active.changes.chunks.empty()) {
@@ -27,7 +27,8 @@ StreamStatus advanceTerrainLoading(TerrainLoading& loading, TerrainStream& strea
     }
     auto& job = *loading.job;
     if (job.phase != TerrainTransition::Phase::Complete) {
-        const auto result = prepareTerrainStep(stream, job);
+        ScopedHostTime timer(timings?&timings->terrainStep:nullptr);
+        const auto result = prepareTerrainStep(stream, job,timings?&timings->generation:nullptr);
         if (result == StreamStatus::CacheFull) {
             stream.blockedTarget = target;
         }
@@ -39,7 +40,7 @@ StreamStatus advanceTerrainLoading(TerrainLoading& loading, TerrainStream& strea
 
     // Only the candidate sees partial uploads. Drawing and collision still use the old window.
     const auto progress =
-        prepareMeshes(renderer, job.next.active, loading.meshes, TerrainMeshBudget, TerrainKeyBudget);
+        prepareMeshes(renderer, job.next.active, loading.meshes, TerrainMeshBudget, TerrainKeyBudget,timings);
     if (progress == MeshProgress::Pending) {
         return StreamStatus::Ready;
     }
@@ -53,6 +54,7 @@ StreamStatus advanceTerrainLoading(TerrainLoading& loading, TerrainStream& strea
     }
 
     // No draw, simulation tick or allocating operation between these two commits.
+    ScopedHostTime timer(timings?&timings->publication:nullptr);
     commitMeshes(renderer, job.next.active, loading.meshes);
     publishTerrain(stream, job);
     loading.job.reset();

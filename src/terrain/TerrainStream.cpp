@@ -29,7 +29,7 @@ StreamStatus failure(RegionStatus status) {
 }
 
 // Snapshot once. Departing nodes stay separate until cached destinations are restored.
-StreamStatus step(const TerrainStream& stream, TerrainTransition& job) {
+StreamStatus step(const TerrainStream& stream, TerrainTransition& job, double* generation) {
     auto& next = job.next;
     if (job.phase == Phase::Complete) {
         return StreamStatus::Ready;
@@ -60,7 +60,7 @@ StreamStatus step(const TerrainStream& stream, TerrainTransition& job) {
     while (job.slot < 8) {
         const int i = job.slot++;
         const GridPosition position{job.target.x - 1 + (i / 2) % 2, i % 2, job.target.z - 1 + i / 4};
-        const auto status = activateTerrainRegion(next, position);
+        const auto status = activateTerrainRegionTimed(next, position, generation);
         if (status == RegionStatus::AlreadyActive) {
             continue;
         }
@@ -86,7 +86,7 @@ StreamStatus step(const TerrainStream& stream, TerrainTransition& job) {
         }
         job.lastChecked = it->first;
         const auto position = it->second.position;
-        const auto status = discardUnchangedTerrainRegion(next, position);
+        const auto status = discardUnchangedTerrainRegionTimed(next, position, generation);
         if (status != RegionStatus::DiscardedUnchanged && status != RegionStatus::EditedRegion) {
             return failure(status);
         }
@@ -139,9 +139,9 @@ int followAxis(int center, double feet) {
 }
 } // namespace
 
-StreamStatus prepareTerrainStep(const TerrainStream& stream, TerrainTransition& job) {
+StreamStatus prepareTerrainStep(const TerrainStream& stream, TerrainTransition& job, double* generation) {
     try {
-        return step(stream, job);
+        return step(stream, job, generation);
     } catch (const std::bad_alloc&) {
         return StreamStatus::AllocationFailed;
     }

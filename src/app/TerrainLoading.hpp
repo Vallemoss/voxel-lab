@@ -6,6 +6,7 @@
 #define VOXEL_LAB_TERRAIN_LOADING_HPP
 
 #include "terrain/TerrainStream.hpp"
+#include "diagnostics/LoadingTimings.hpp"
 #include "render/Renderer.hpp"
 
 // Work limits per active gameplay frame, independent of the simulation tick count.
@@ -21,6 +22,6 @@ struct TerrainLoading {
 };
 
 StreamStatus advanceTerrainLoading(TerrainLoading& loading, TerrainStream& stream, RendererState& renderer,
-                                   const PlayerBody& player);
+                                   const PlayerBody& player, LoadingTimings* timings=nullptr);
 
 #endif

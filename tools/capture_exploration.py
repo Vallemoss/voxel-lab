@@ -47,12 +47,32 @@ def verify(directory):
         readings = [int(row[column]) for row in frames if row[column]]
         assert len(readings) == int(summary["memory_samples"])
         assert max(readings, default=0) == int(summary[key])
+    detailed = summary.get("format") == "exploration_v3"
+    components = ("terrain_step_s", "mesh_build_s", "upload_s", "publication_s")
+    if detailed:
+        for row in frames:
+            total = sum(float(row[key]) for key in components)
+            assert all(math.isfinite(float(row[key])) and float(row[key]) >= 0
+                       for key in components + ("generation_s", "swap_s"))
+            assert 0 <= float(row["generation_s"]) <= float(row["terrain_step_s"]) + 1e-6
+            assert total <= float(row["loading_s"]) + 1e-6
+            assert float(row["swap_s"]) <= float(row["interval_s"]) + 1e-6
+            assert (float(row["physics_s"]) + float(row["loading_s"]) +
+                    float(row["draw_s"]) + float(row["swap_s"])) <= float(row["interval_s"]) + 1e-6
+            assert 0 <= int(row["uploaded_meshes"]) <= int(row["rebuilt_chunks"]) <= int(summary["mesh_budget"])
+            assert (int(row["upload_bytes"]) > 0) == (int(row["uploaded_meshes"]) > 0)
+        assert any(float(row["generation_s"]) > 0 for row in frames)
+        assert any(int(row["uploaded_meshes"]) > 0 for row in frames)
     worst = max(frames, key=lambda row: float(row["interval_s"]))
     return {
         "directory": directory.name, "summary": summary, "transitions": transitions,
         "jump_frames": sum(int(row.get("jumped", 0)) for row in frames),
         "max_loading_ms": 1000 * max(float(row["loading_s"]) for row in frames),
         "worst_frame": worst,
+        "host_totals_ms": {key: 1000 * sum(float(row[key]) for row in frames)
+                           for key in components + ("generation_s", "swap_s")} if detailed else {},
+        "component_peaks": {key: max(frames, key=lambda row: float(row[key]))
+                            for key in components + ("generation_s", "swap_s")} if detailed else {},
         "median_transition_ms": 1000 * statistics.median(float(x["wall_seconds"]) for x in transitions),
     }
 
@@ -84,7 +104,7 @@ def main():
         record = verify(report)
         records.append(record)
         print(f"Run {index + 1}/{args.runs}: {report.name} verified", flush=True)
-    identity = ("route", "build", "source_revision_at_configure", "source_tree_at_configure",
+    identity = ("format", "route", "build", "source_revision_at_configure", "source_tree_at_configure",
                 "hidden", "requested_swap_interval", "framebuffer", "mesh_budget", "key_budget")
     assert all(all(record["summary"][key] == records[0]["summary"][key] for key in identity)
                for record in records)

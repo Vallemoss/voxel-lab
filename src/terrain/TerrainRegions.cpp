@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "TerrainRegions.hpp"
+#include "diagnostics/LoadingTimings.hpp"
 #include <cstdint>
 #include <limits>
 #include <new>
@@ -69,7 +70,8 @@ bool prepareChanges(const World& world, const GridPosition& position, WorldChang
 }
 
 // The caller has validated the entire block range of this region.
-bool generateRegion(const TerrainSettings& settings, const GridPosition& position, Region& candidate) {
+bool generateRegion(const TerrainSettings& settings, const GridPosition& position, Region& candidate, double* generation) {
+    ScopedHostTime timer(generation);
     candidate.position = position;
     // Region storage advances along X first, then Z, then Y.
     std::size_t index = 0;
@@ -103,7 +105,7 @@ bool sameContent(const Region& first, const Region& second) {
 }
 } // namespace
 
-TerrainRegionStatus activateTerrainRegion(TerrainRegionSet& regions, const GridPosition& position) {
+TerrainRegionStatus activateTerrainRegionTimed(TerrainRegionSet& regions, const GridPosition& position, double* generation) {
     if (const auto error = validationError(regions, position)) {
         return *error;
     }
@@ -135,7 +137,7 @@ TerrainRegionStatus activateTerrainRegion(TerrainRegionSet& regions, const GridP
         // Construct a large region in a private map node, not on the stack or in active storage.
         RegionMap prepared;
         auto entry = prepared.try_emplace(key).first;
-        if (!generateRegion(regions.settings, position, entry->second)) {
+        if (!generateRegion(regions.settings, position, entry->second,generation)) {
             return TerrainRegionStatus::CoordinateOutOfRange;
         }
         auto node = prepared.extract(entry);
@@ -179,7 +181,7 @@ TerrainRegionStatus deactivateTerrainRegion(TerrainRegionSet& regions, const Gri
     }
 }
 
-TerrainRegionStatus discardUnchangedTerrainRegion(TerrainRegionSet& regions, const GridPosition& position) {
+TerrainRegionStatus discardUnchangedTerrainRegionTimed(TerrainRegionSet& regions, const GridPosition& position, double* generation) {
     if (const auto error = validationError(regions, position)) {
         return *error;
     }
@@ -191,7 +193,7 @@ TerrainRegionStatus discardUnchangedTerrainRegion(TerrainRegionSet& regions, con
     try {
         RegionMap prepared;
         auto entry = prepared.try_emplace(key).first;
-        if (!generateRegion(regions.settings, position, entry->second)) {
+        if (!generateRegion(regions.settings, position, entry->second,generation)) {
             return TerrainRegionStatus::CoordinateOutOfRange;
         }
         if (!sameContent(found->second, entry->second)) {
@@ -202,4 +204,11 @@ TerrainRegionStatus discardUnchangedTerrainRegion(TerrainRegionSet& regions, con
     } catch (const std::bad_alloc&) {
         return TerrainRegionStatus::AllocationFailed;
     }
+}
+
+TerrainRegionStatus activateTerrainRegion(TerrainRegionSet& regions, const GridPosition& position) {
+    return activateTerrainRegionTimed(regions,position,nullptr);
+}
+TerrainRegionStatus discardUnchangedTerrainRegion(TerrainRegionSet& regions, const GridPosition& position) {
+    return discardUnchangedTerrainRegionTimed(regions,position,nullptr);
 }

@@ -122,7 +122,11 @@ int main() {
         player.feet = {18, 25, 0};
         for (int i = 0; loading.meshes.pending.empty(); ++i) {
             assert(i < 60);
-            const auto status = advanceTerrainLoading(loading, stream, renderer, player);
+            LoadingTimings timing;
+            const auto status = advanceTerrainLoading(loading, stream, renderer, player, &timing);
+            assert(timing.generation <= timing.terrainStep);
+            assert(timing.uploaded <= timing.rebuilt && timing.rebuilt <= TerrainMeshBudget);
+            assert((timing.uploadBytes > 0) == (timing.uploaded > 0));
             assert(status == StreamStatus::Preparing || status == StreamStatus::Ready);
             assert(image(renderer, camera) == intact);
         }
@@ -163,7 +167,11 @@ int main() {
         for (;;) {
             const auto rebuilt = loading.meshes.stats.rebuiltChunks;
             const auto cursor = loading.meshes.cursor;
-            const auto status = advanceTerrainLoading(loading, stream, renderer, player);
+            LoadingTimings timing;
+            const auto status = advanceTerrainLoading(loading, stream, renderer, player, &timing);
+            assert(timing.generation <= timing.terrainStep);
+            assert(timing.uploaded <= timing.rebuilt && timing.rebuilt <= TerrainMeshBudget);
+            assert((timing.uploadBytes > 0) == (timing.uploaded > 0));
             ++frames;
             assert(frames < 100);
             if (status == StreamStatus::Updated) {
