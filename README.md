@@ -10,9 +10,10 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
-- Player-driven terrain streaming, safe spawn, back-face and frustum culling, 30 CPU tests plus a Python comparison test when available and an optional OpenGL integration test.
+- Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
+- 30 CPU tests plus a Python comparison test when available, a comparison test when Python is available and an optional OpenGL integration test.
 
-Checkpoint 3.51 adds larger statistics text with F4 and repeatable measurements of both display sizes. [Measurements and method](https://github.com/Vallemoss/voxel-lab/wiki/Mesh-Performance).
+Checkpoint 3.52 adds paired charts and a per-run breakdown of the longest frame. [Route comparisons](https://github.com/Vallemoss/voxel-lab/wiki/Exploration-Comparisons) and [mesh measurements](https://github.com/Vallemoss/voxel-lab/wiki/Mesh-Performance) include the test conditions and raw data.
 
 Terrain shifts are staged across frames. Edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -37,7 +38,17 @@ Run each command after the previous one succeeds. Start the executable from the 
 
 ## Controls
 
-Left click captures the cursor without editing. With capture active: WASD walks horizontally, Space requests one grounded jump per fresh press, the mouse looks, left click breaks and right click places. Shift has no movement action. Use 1/2 for Grass/Dirt, Escape to release, R for a collision-checked pose reset F3 to toggle the lower-right stats panel, F4 to switch its size, and F9 for physical/visual, mesh-bound and culling diagnostics; F10 toggles interpolation. On procedural terrain, F9 also reports region ranges, cache occupancy and staging progress. R requests a safe return to the origin and preserves edits. The reset can fail if the cache cannot retain all edits or the spawn area is blocked. Holding an edit button or Space does not repeat the action; gravity continues with a free cursor while the window is active.
+Click once to capture the cursor. That click does not edit the world. Gravity continues while the window is active, even with the cursor released.
+
+| Input | Action |
+| --- | --- |
+| WASD, mouse, Space | Walk, look around and jump from the ground. |
+| Left / right click | Break or place one block per press while captured. |
+| 1 / 2 | Select grass or dirt. |
+| Escape | Release the cursor. |
+| R | Request a safe reset to the origin. A blocked spawn or a full cache of edits can prevent a reset. |
+| F3 / F4 | Toggle the lower-right statistics panel or change its size. |
+| F9 / F10 | Print detailed diagnostics or toggle visual interpolation. |
 
 ## Documentation
 

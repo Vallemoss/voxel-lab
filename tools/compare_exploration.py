@@ -20,15 +20,28 @@ def positive(value):
     return value
 
 
+def select_series(data, route):
+    if route in data:
+        return data[route]
+    if "walks" in data or (route == "flat" and any(
+            not run["summary"]["route"].startswith("flat_") for run in data["runs"])):
+        raise ValueError("Requested route is unavailable")
+    return data
+
+
 def describe(series):
     if "walks" in series:
         series = series["walks"]
     if series["format"] != "exploration_series_v1" or len(series["runs"]) < 3:
         raise ValueError("Use at least three verified exploration runs")
     records = []
+    directories = set()
     identities = set()
     for run in series["runs"]:
         s = run["summary"]
+        if run["directory"] in directories:
+            raise ValueError("Repeated capture in a series")
+        directories.add(run["directory"])
         if s["status"] != "completed" or s["source_tree_at_configure"] != "clean":
             raise ValueError("Require completed captures with clean sources")
         if s["format"] not in ("exploration_v3", "exploration_v4"):
@@ -85,14 +98,87 @@ def compare(first, second):
     return "\n".join(lines)
 
 
+def chart(first, second):
+    """Transparent, theme-aware SVG. Each metric has its own zero-based scale."""
+    a, _, tags, left = describe(first)
+    b, _, other, right = describe(second)
+    if tags != other:
+        raise ValueError("Different capture settings")
+    items = list(left[0])
+    height = 110 + len(items) * 62
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="820" height="{height}" viewBox="0 0 820 {height}" role="img">',
+        '<title>Exploration medians by revision</title>',
+        '<desc>Paired bars use independent scales per row. Only FPS favors larger values.</desc>',
+        '<style>text{font:15px system-ui,sans-serif;fill:#334155}.title{font-size:21px;font-weight:650}'
+        '.value{font:15px monospace}@media(prefers-color-scheme:dark){text{fill:#dbeafe}}</style>',
+        '<text x="10" y="26" class="title">Exploration medians</text>',
+        '<text x="10" y="51">Each pair starts at zero. Compare only within a row. Higher is better for FPS.</text>'
+    ]
+    colors = ("#d48529", "#12978f")
+    for i, (rev, records) in enumerate(((a, left), (b, right))):
+        x = 10 + 270*i
+        svg.append(f'<rect x="{x}" y="70" width="13" height="13" fill="{colors[i]}"/>')
+        svg.append(f'<text x="{x+21}" y="82">{rev[:8]} ({len(records)} runs)</text>')
+    for index, name in enumerate(items):
+        y = 102 + 62*index
+        values = [median(r[name] for r in runs) for runs in (left, right)]
+        svg.append(f'<text x="10" y="{y+24}">{name}</text>')
+        for i, value in enumerate(values):
+            length = 384 * (value / max(values))
+            row = y + i*21
+            svg.append(f'<rect x="230" y="{row}" width="{length:.2f}" height="14" rx="2" fill="{colors[i]}"/>')
+            svg.append(f'<text x="626" y="{row+13}" class="value">{value:,.3f}</text>')
+        delta = values[1]/values[0] - 1
+        svg.append(f'<text x="810" text-anchor="end" y="{y+24}" class="value">{delta:+.1%}</text>')
+    return "\n".join(svg + ["</svg>"])
+
+
+def peak_context(series):
+    """Attribute the worst frame within each run to measured host intervals."""
+    describe(series)
+    runs = series.get("walks", series)["runs"]
+    output = ["| Run | Sample | Frame ms | Physics | Loading | Draw | Swap | Other |",
+              "|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for i, run in enumerate(runs, 1):
+        row = run["worst_frame"]
+        duration = positive(row["interval_s"])
+        if not math.isclose(duration*1000, float(run["summary"]["max_ms"]), abs_tol=1e-6):
+            raise ValueError("Peak does not match the frame summary")
+        spans = [float(row[key]) for key in ("physics_s", "loading_s", "draw_s", "swap_s")]
+        if any(not math.isfinite(x) or x < 0 for x in spans) or sum(spans) > duration+1e-6:
+            raise ValueError("Invalid host scopes")
+        sample = int(row["sample"])
+        if not 0 <= sample < int(run["summary"]["samples"]):
+            raise ValueError("Invalid peak sample")
+        values = [duration, *spans, max(0.0, duration-sum(spans))]
+        output.append(f"| {i} | {sample} | " + " | ".join(f"{x*1000:.4f}" for x in values) + " |")
+    return "\n".join(output)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path)
+    parser.add_argument("--flat", action="store_true", help="Read the flat route in a combined archive")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--svg", type=Path, help="Write a paired chart to a new SVG file")
+    modes.add_argument("--peaks", action="store_true", help="Include the worst host intervals per run")
     args = parser.parse_args()
     try:
-        print(compare(*(json.loads(f.read_text(encoding="utf8")) for f in (args.before, args.after))))
-    except (OSError, ValueError, KeyError, TypeError, OverflowError) as error:
+        route = "flat" if args.flat else "walks"
+        before, after = (select_series(json.loads(f.read_text(encoding="utf8")), route)
+                         for f in (args.before, args.after))
+        report = compare(before, after)
+        if args.svg:
+            graphic = chart(before, after)
+            with args.svg.open("x", encoding="utf8") as stream:
+                print(graphic, file=stream)
+        if args.peaks:
+            for label, series in (("Before", before), ("After", after)):
+                report += f"\n\n### {label} peak intervals (ms)\n\n" + peak_context(series)
+        print(report)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as error:
         parser.error(str(error))
 
 

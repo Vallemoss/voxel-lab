@@ -7,7 +7,8 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from compare_exploration import compare, IDENTITY
+from compare_exploration import chart, compare, IDENTITY, peak_context, select_series
+from xml.etree import ElementTree
 
 
 def sample():
@@ -18,7 +19,7 @@ def sample():
     record = dict(summary=summary, median_transition_ms=12,
                   transitions=[dict(request_sample=i*3, commit_sample=i*3+2) for i in range(8)],
                   host_totals_ms=dict(mesh_build_s=20, upload_s=10))
-    return dict(format="exploration_series_v1", runs=[copy.deepcopy(record) for _ in range(3)])
+    return dict(format="exploration_series_v1", runs=[dict(copy.deepcopy(record), directory=str(i)) for i in range(3)])
 
 
 class ComparisonTests(unittest.TestCase):
@@ -40,6 +41,37 @@ class ComparisonTests(unittest.TestCase):
                 run["summary"][key] = "other"
             with self.assertRaisesRegex(ValueError, key):
                 compare(sample(), after)
+
+    def test_combined_archive_and_duplicates(self):
+        data = sample()
+        self.assertIs(select_series({"flat": data}, "flat"), data)
+        with self.assertRaises(ValueError):
+            select_series({"walks": data}, "flat")
+        data["runs"][1] = data["runs"][0]
+        with self.assertRaisesRegex(ValueError, "Repeated"):
+            compare(sample(), data)
+
+    def test_chart(self):
+        data = sample()
+        root = ElementTree.fromstring(chart(data, data))
+        bars = root.findall("{http://www.w3.org/2000/svg}rect")
+        self.assertEqual(len(bars), 16)
+        self.assertTrue(all(float(rect.get("width")) == 384 for rect in bars[2:]))
+        data["runs"][0]["summary"]["route"] = "other"
+        with self.assertRaises(ValueError):
+            chart(sample(), data)
+
+    def test_peak_intervals(self):
+        data = sample()
+        for run in data["runs"]:
+            run["worst_frame"] = dict(sample=9, interval_s=0.021, physics_s=0.001,
+                                      loading_s=0.002, draw_s=0.003, swap_s=0.014)
+        self.assertEqual(peak_context(data).count("14.0000 | 1.0000"), 3)
+        for name, val in (("interval_s", 0.025), ("sample", 32), ("swap_s", 0.023), ("physics_s", -1)):
+            invalid = copy.deepcopy(data)
+            invalid["runs"][1]["worst_frame"][name] = val
+            with self.assertRaises(ValueError):
+                peak_context(invalid)
 
     def test_reject_invalid_runs(self):
         for field, value in (("fps","nan"), ("p99_ms","0"), ("source_tree_at_configure","dirty"),
