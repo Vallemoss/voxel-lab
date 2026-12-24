@@ -44,6 +44,12 @@ add_library(voxel_terrain STATIC src/Terrain.cpp src/TerrainChunk.cpp)
 target_include_directories(voxel_terrain PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_terrain PRIVATE -Wall -Wextra -Wpedantic)
 
+# Explicit active/inactive terrain ownership; graphics-independent lifecycle
+add_library(voxel_terrain_regions STATIC src/TerrainRegions.cpp)
+target_include_directories(voxel_terrain_regions PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_options(voxel_terrain_regions PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(voxel_terrain_regions PUBLIC voxel_terrain voxel_world)
+
 # Bounded terrain construction and safe CPU spawn queries
 add_library(voxel_terrain_scene STATIC src/TerrainScene.cpp)
 target_include_directories(voxel_terrain_scene PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -266,4 +272,10 @@ if(BUILD_TESTING)
     target_link_libraries(terrain_chunk_tests PRIVATE voxel_terrain voxel_world)
     add_test(NAME terrain_chunk_data COMMAND terrain_chunk_tests)
     set_tests_properties(terrain_chunk_data PROPERTIES TIMEOUT 30)
+
+    add_executable(terrain_regions_tests tests/terrain_regions_tests.cpp)
+    target_compile_options(terrain_regions_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(terrain_regions_tests PRIVATE voxel_terrain_regions voxel_mesh)
+    add_test(NAME terrain_regions_data COMMAND terrain_regions_tests)
+    set_tests_properties(terrain_regions_data PROPERTIES TIMEOUT 30)
 endif()
