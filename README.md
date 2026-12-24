@@ -11,7 +11,7 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
-- 30 CPU tests plus a Python comparison test when available, a comparison test when Python is available and an optional OpenGL integration test.
+- 30 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
 
 Checkpoint 3.52 adds paired charts and a per-run breakdown of the longest frame. [Route comparisons](https://github.com/Vallemoss/voxel-lab/wiki/Exploration-Comparisons) and [mesh measurements](https://github.com/Vallemoss/voxel-lab/wiki/Mesh-Performance) include the test conditions and raw data.
 
