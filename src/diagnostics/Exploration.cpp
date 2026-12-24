@@ -34,3 +34,17 @@ std::optional<IntervalSummary> summarizeIntervals(std::vector<double> seconds) {
     return IntervalSummary{n / total,       1000 * total / n,      percentile(.5), percentile(.95),
                            percentile(.99), 1000 * seconds.back(), slow / tail};
 }
+
+double ExplorationRoute::velocity(double x) {
+    if (arrived) {
+        return 0;
+    }
+    if (!returning && std::abs(x - 144.0) < 1e-7) {
+        returning = true;
+    }
+    if (returning && std::abs(x) < 1e-7) {
+        arrived = true;
+        return 0;
+    }
+    return std::clamp(((returning ? 0.0 : 144.0) - x) / ExplorationStep, -3.0, 3.0);
+}

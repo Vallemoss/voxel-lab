@@ -49,9 +49,10 @@ Memory memory() {
     return {};
 }
 struct Row {
-    double interval, physics, loading, draw, x;
+    double interval, physics, loading, draw, x, y;
     int center, phase;
-    bool meshWork;
+    bool meshWork, grounded, jumped;
+    int workStage;
     std::size_t cached, draws, meshes;
     Memory mem;
 };
@@ -59,7 +60,7 @@ struct Shift {
     int start, end;
     double seconds;
 };
-int run(bool hidden, bool vsync) {
+int run(bool hidden, bool vsync, bool hills) {
     glfwWindowHint(GLFW_VISIBLE, hidden ? GLFW_FALSE : GLFW_TRUE);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
@@ -77,7 +78,7 @@ int run(bool hidden, bool vsync) {
     glfwSwapInterval(vsync ? 1 : 0);
     int width = 0, height = 0;
     glfwGetFramebufferSize(window, &width, &height);
-    TerrainStream stream({1337, 0, 0});
+    TerrainStream stream(hills ? TerrainSettings{} : TerrainSettings{1337, 0, 0});
     PlayerBody player;
     PlayerPhysicsState physics;
     RendererState renderer;
@@ -89,8 +90,23 @@ int run(bool hidden, bool vsync) {
             !initializeRenderer(renderer, world)) {
             throw std::runtime_error("startup");
         }
+        int markerY = 0;
+        sampleTerrainHeight(stream.regions.settings, 0, 3, markerY);
+        if (hills) {
+            if (!setBlock(world, 0, markerY + 1, 3, BlockType::Dirt) ||
+                !setBlock(world, 0, 0, 4, BlockType::Air)) {
+                throw std::runtime_error("edit setup");
+            }
+            MeshUpdateStats initial;
+            if (!synchronizeMeshes(renderer, world, initial)) {
+                throw std::runtime_error("edit meshes");
+            }
+        }
+        ExplorationRoute route;
+        const int frameLimit = hills ? ExplorationHillsFrameLimit : ExplorationFrames;
+        bool routeFinished = false;
         std::vector<Row> rows;
-        rows.reserve(ExplorationFrames);
+        rows.reserve(frameLimit);
         std::vector<Shift> shifts;
         shifts.reserve(16);
         CameraState camera;
@@ -101,7 +117,7 @@ int run(bool hidden, bool vsync) {
         int shiftStart = -1;
         Clock::time_point shiftTime{};
         Clock::time_point previous{};
-        for (int f = -120; f < ExplorationFrames; ++f) {
+        for (int f = -120; f < frameLimit; ++f) {
             glfwPollEvents();
             int w = 0, h = 0;
             glfwGetFramebufferSize(window, &w, &h);
@@ -111,15 +127,20 @@ int run(bool hidden, bool vsync) {
                 break;
             }
             const auto a = Clock::now();
-            const auto simulation = advancePlayerPhysics(world, player, physics, {explorationVelocity(f), 0, 0},
-                                                         false, ExplorationStep);
-            if (simulation.status != PlayerPhysicsStatus::Completed || !physics.grounded ||
-                simulation.motion.blocked[0]) {
+            const double velocity = f < 0   ? 0.0
+                                    : hills ? route.velocity(player.feet[0])
+                                            : explorationVelocity(f);
+            const auto simulation =
+                advancePlayerPhysics(world, player, physics, {velocity, 0, 0},
+                                     hills && f >= 0 && !route.arrived && physics.grounded, ExplorationStep);
+            if (simulation.status != PlayerPhysicsStatus::Completed ||
+                (!hills && (!physics.grounded || simulation.motion.blocked[0]))) {
                 status = "physics_failed";
                 break;
             }
             const auto b = Clock::now();
             const bool pending = loading.job.has_value();
+            const int workStage = pending ? static_cast<int>(loading.job->phase) : -1;
             const bool meshWork = pending && loading.job->phase == TerrainTransition::Phase::Complete;
             const auto phase = advanceTerrainLoading(loading, stream, renderer, player);
             const auto c = Clock::now();
@@ -147,7 +168,7 @@ int run(bool hidden, bool vsync) {
             const auto eye = worldToRenderPoint(view.eye);
             camera.position = {static_cast<float>(eye[0]), static_cast<float>(eye[1]),
                                static_cast<float>(eye[2])};
-            camera.yawDegrees = f < ExplorationLegFrames ? 0 : 180;
+            camera.yawDegrees = (hills ? !route.returning : f < ExplorationLegFrames) ? 0 : 180;
             if (f % 60 == 0) {
                 mem = memory();
             } else {
@@ -164,15 +185,27 @@ int run(bool hidden, bool vsync) {
             const auto end = Clock::now();
             if (f >= 0) {
                 rows.push_back({duration(previous, end), duration(a, b), duration(b, c), duration(d, e),
-                                player.feet[0], stream.center.x, static_cast<int>(phase), meshWork,
+                                player.feet[0], player.feet[1], stream.center.x, static_cast<int>(phase),
+                                meshWork, physics.grounded, simulation.jumped, workStage,
                                 stream.regions.inactive.size(), counters.drawCalls, renderer.meshes.size(),
                                 mem});
             }
             previous = end;
+            if (hills && route.arrived && physics.grounded && !loading.job && stream.center.x == 0) {
+                routeFinished = true;
+                break;
+            }
         }
-        if (rows.size() == ExplorationFrames &&
-            (shifts.size() != 8 || loading.job || std::abs(player.feet[0]) > 1e-6 || stream.center.x != 0)) {
-            status = "route_failed";
+        if (std::string_view(status) == "completed") {
+            if ((!hills && rows.size() != ExplorationFrames) || (hills && !routeFinished) ||
+                shifts.size() != 8 || loading.job || std::abs(player.feet[0]) > 1e-6 || stream.center.x != 0) {
+                status = "route_failed";
+            }
+            if (hills && (queryBlock(world, 0, markerY + 1, 3).type != BlockType::Dirt ||
+                          queryBlock(world, 0, 0, 4).status != BlockQueryStatus::Available ||
+                          queryBlock(world, 0, 0, 4).type != BlockType::Air)) {
+                status = "edit_restoration_failed";
+            }
         }
         std::filesystem::path directory;
         const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
@@ -191,16 +224,18 @@ int run(bool hidden, bool vsync) {
         std::ofstream csv(directory / "frames.csv");
         csv.imbue(std::locale::classic());
         csv << std::setprecision(17);
-        csv << "sample,interval_s,physics_s,loading_s,draw_s,x,center_x,phase,mesh_work,cached_regions,draws,meshes,"
+        csv << "sample,interval_s,physics_s,loading_s,draw_s,x,y,center_x,phase,mesh_work,grounded,jumped,work_"
+               "stage,cached_regions,draws,meshes,"
                "working_set_bytes,private_commit_bytes\n";
         std::vector<double> intervals;
         intervals.reserve(rows.size());
-        std::size_t maxWorking = 0, maxPrivate = 0, memorySamples=0;
+        std::size_t maxWorking = 0, maxPrivate = 0, memorySamples = 0;
         for (std::size_t i = 0; i < rows.size(); ++i) {
             const auto &r = rows[i];
             intervals.push_back(r.interval);
             csv << i << ',' << r.interval << ',' << r.physics << ',' << r.loading << ',' << r.draw << ',' << r.x
-                << ',' << r.center << ',' << r.phase << ',' << r.meshWork << ',' << r.cached << ',' << r.draws << ',' << r.meshes
+                << ',' << r.y << ',' << r.center << ',' << r.phase << ',' << r.meshWork << ',' << r.grounded
+                << ',' << r.jumped << ',' << r.workStage << ',' << r.cached << ',' << r.draws << ',' << r.meshes
                 << ',';
             if (r.mem.valid) {
                 csv << r.mem.working;
@@ -210,7 +245,9 @@ int run(bool hidden, bool vsync) {
                 csv << r.mem.privateBytes;
             }
             csv << '\n';
-            if(r.mem.valid) ++memorySamples;
+            if (r.mem.valid) {
+                ++memorySamples;
+            }
             maxWorking = std::max(maxWorking, r.mem.working);
             maxPrivate = std::max(maxPrivate, r.mem.privateBytes);
         }
@@ -231,16 +268,21 @@ int run(bool hidden, bool vsync) {
         std::ofstream report(directory / "summary.txt");
         report.imbue(std::locale::classic());
         report << std::setprecision(17);
-        report << "format=exploration_v1\nroute=flat_x144_return_v1\nstatus=" << status
+        report << "format=exploration_v2\nroute="
+               << (hills ? "hills_jump_edits_x144_return_v1" : "flat_x144_return_v1") << "\nstatus=" << status
                << "\nbuild=" << VoxelBuildConfiguration
                << "\nsource_revision_at_configure=" << VoxelSourceRevisionAtConfigure
                << "\nsource_tree_at_configure=" << VoxelSourceTreeAtConfigure << "\nhidden=" << hidden
                << "\nrequested_swap_interval=" << vsync << "\nframebuffer=" << width << 'x' << height
                << "\nrenderer=" << glGetString(GL_RENDERER) << "\nsimulation_step_s=" << ExplorationStep
+               << "\nminimum_surface_y=" << stream.regions.settings.minimumSurfaceY
+               << "\nmaximum_surface_y=" << stream.regions.settings.maximumSurfaceY
+               << "\nseed=1337\nexpected_edits=" << (hills ? 2 : 0)
+               << "\nsimulated_capture_seconds=" << rows.size() * ExplorationStep
                << "\nwarmup_updates=120\nsamples=" << rows.size() << "\ntransitions=" << shifts.size()
                << "\nsampled_peak_working_set_bytes=" << maxWorking
-               << "\nsampled_peak_private_commit_bytes=" << maxPrivate
-               << "\nmemory_samples=" << memorySamples << "\nmemory_period_updates=60\nmesh_budget=" << TerrainMeshBudget
+               << "\nsampled_peak_private_commit_bytes=" << maxPrivate << "\nmemory_samples=" << memorySamples
+               << "\nmemory_period_updates=60\nmesh_budget=" << TerrainMeshBudget
                << "\nkey_budget=" << TerrainKeyBudget << '\n';
         if (const auto stats = summarizeIntervals(intervals)) {
             report << "fps=" << stats->fps << "\nmean_ms=" << stats->meanMs << "\np50_ms=" << stats->p50Ms
@@ -265,22 +307,31 @@ int run(bool hidden, bool vsync) {
 } // namespace
 
 int main(int argc, char **argv) {
-    bool hidden = false, vsync = true;
+    bool hidden = false, vsync = true, hills = false, scenarioSet = false;
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
         if (arg == "--hidden" && !hidden) {
             hidden = true;
         } else if (arg == "--no-vsync" && vsync) {
             vsync = false;
+        } else if (arg == "--scenario" && !scenarioSet && i + 1 < argc) {
+            scenarioSet = true;
+            const std::string_view name = argv[++i];
+            if (name == "hills") {
+                hills = true;
+            } else if (name != "flat") {
+                std::cerr << "Invalid scenario\n";
+                return 2;
+            }
         } else {
-            std::cerr << "Usage: exploration_benchmark [--hidden] [--no-vsync]\n";
+            std::cerr << "Usage: exploration_benchmark [--hidden] [--no-vsync] [--scenario flat|hills]\n";
             return 2;
         }
     }
     if (!glfwInit()) {
         return 1;
     }
-    const int result = run(hidden, vsync);
+    const int result = run(hidden, vsync, hills);
     glfwTerminate();
     return result;
 }

@@ -13,6 +13,14 @@ inline constexpr double ExplorationStep = 1.0 / 60.0;
 // Constant-speed route, 96 simulated seconds, independent of presentation cadence.
 double explorationVelocity(int frame);
 
+// Hills route follows physical X, so collision delays do not shorten the excursion.
+struct ExplorationRoute {
+    bool returning = false;
+    bool arrived = false;
+    double velocity(double x);
+};
+inline constexpr int ExplorationHillsFrameLimit = 12000;
+
 struct IntervalSummary {
     double fps = 0, meanMs = 0, p50Ms = 0, p95Ms = 0, p99Ms = 0, maxMs = 0, low1Fps = 0;
 };

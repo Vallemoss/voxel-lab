@@ -34,5 +34,11 @@ int main() {
         }
     }
     assert(std::abs(distance) < 1e-8);
+    ExplorationRoute route;
+    assert(route.velocity(0) == 3 && !route.returning);
+    assert(std::abs(route.velocity(143.99) - .6) < 1e-9);
+    assert(route.velocity(144) == -3 && route.returning);
+    assert(route.velocity(0) == 0 && route.arrived);
+    assert(route.velocity(100) == 0);
     assert(explorationVelocity(-1) == 0 && explorationVelocity(ExplorationFrames) == 0);
 }
