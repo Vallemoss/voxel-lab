@@ -42,9 +42,10 @@ ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosi
         result.status = SurfaceStatus::CoordinateOutOfRange;
         return result;
     }
-    if (findRegion(world, splitChunkPosition(chunkPosition).region) == nullptr) {
-        return result;
-    }
+    const auto* region = findRegion(world, splitChunkPosition(chunkPosition).region);
+    if (!region) return result;
+    const Chunk* chunk = findRegionChunk(*region, chunkPosition);
+    if (!chunk) return result;
 
     result.status = SurfaceStatus::Ready;
     for (int y = 0; y < ChunkSize; ++y) {
@@ -52,8 +53,8 @@ ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosi
             for (int x = 0; x < ChunkSize; ++x) {
                 const GridPosition position = {static_cast<int>(originX + x),
                     static_cast<int>(originY + y), static_cast<int>(originZ + z)};
-                const BlockQuery owner = queryBlock(world, position.x, position.y, position.z);
-                if (owner.status != BlockQueryStatus::Available || !isOpaqueFullCube(owner.type)) {
+                const auto owner = getChunkBlock(*chunk, x, y, z);
+                if (!isOpaqueFullCube(owner)) {
                     continue;
                 }
                 ++result.solidBlocks;
@@ -61,7 +62,12 @@ ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosi
                     const long long nx = static_cast<long long>(position.x) + step.offset.x;
                     const long long ny = static_cast<long long>(position.y) + step.offset.y;
                     const long long nz = static_cast<long long>(position.z) + step.offset.z;
-                    if (!fitsBlockCoordinate(nx) || !fitsBlockCoordinate(ny) || !fitsBlockCoordinate(nz)) {
+                    const int lx = x + step.offset.x;
+                    const int ly = y + step.offset.y;
+                    const int lz = z + step.offset.z;
+                    if (isInsideChunk(lx, ly, lz)) {
+                        if (isOpaqueFullCube(getChunkBlock(*chunk, lx, ly, lz))) continue;
+                    } else if (!fitsBlockCoordinate(nx) || !fitsBlockCoordinate(ny) || !fitsBlockCoordinate(nz)) {
                         // Close the edge of the current int-addressable domain
                         ++result.coordinateBoundaryFaces;
                     } else {
@@ -72,7 +78,7 @@ ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosi
                             continue;
                         }
                     }
-                    result.faces.push_back({position, step.direction, owner.type});
+                    result.faces.push_back({position, step.direction, owner});
                 }
             }
         }

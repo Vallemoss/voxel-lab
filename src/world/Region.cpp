@@ -13,6 +13,12 @@ std::size_t regionIndex(const GridPosition& localChunk) {
 
 } // namespace
 
+const Chunk* findRegionChunk(const Region& region, const GridPosition& chunkPosition) {
+    const auto address = splitChunkPosition(chunkPosition);
+    if (!samePosition(address.region, region.position)) return nullptr;
+    return &region.chunks[regionIndex(address.localChunk)];
+}
+
 BlockType getRegionBlock(const Region& region, int x, int y, int z) {
     const ChunkAddress blockAddress = splitBlockPosition({x, y, z});
     const RegionAddress regionAddress = splitChunkPosition(blockAddress.chunk);

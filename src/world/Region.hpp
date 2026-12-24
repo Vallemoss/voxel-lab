@@ -22,6 +22,9 @@ struct Region {
     std::array<Chunk, RegionChunkCount> chunks{};
 };
 
+// Return a read-only view while the owning region remains alive and unchanged.
+const Chunk* findRegionChunk(const Region& region, const GridPosition& chunkPosition);
+
 // Public block coordinates are global; array indices remain local
 BlockType getRegionBlock(const Region& region, int x, int y, int z);
 bool setRegionBlock(Region& region, int x, int y, int z, BlockType type);
