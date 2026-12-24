@@ -10,9 +10,11 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
-- Player-driven terrain streaming, safe spawn, back-face and frustum culling, 27 CPU tests and an optional OpenGL integration test.
+- Player-driven terrain streaming, safe spawn, back-face and frustum culling, 28 CPU tests and an optional OpenGL integration test.
 
-Checkpoint 3.39 adds [host timing inside terrain loading](https://github.com/Vallemoss/voxel-lab/wiki/Performance-Diagnostics) to distinguish region preparation, generation, CPU mesh construction, OpenGL uploads and publication. The exploration report also measures swap duration. Run `python tools/capture_exploration.py --scenario hills --runs 3` from the project root for a verified series. Captures are stored under `benchmark-results/`. Terrain shifts remain staged across frames and edits last until the game closes.
+Checkpoint 3.40 establishes a CPU mesh benchmark and independent checks for face order and chunk seams. [Measurements and method](https://github.com/Vallemoss/voxel-lab/wiki/Mesh-Performance).
+
+Terrain shifts are staged across frames. Edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
 The [source tree](https://github.com/Vallemoss/voxel-lab/wiki/Architecture) groups application code, diagnostics, player systems, rendering, terrain and world data in separate directories.
 
