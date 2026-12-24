@@ -4,7 +4,6 @@
 
 #include <iostream>
 #include <string>
-#include <memory>
 #include <exception>
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
@@ -20,7 +19,7 @@
 #include "src/PlayerMovement.hpp"
 #include "src/PlayerPhysics.hpp"
 #include "src/PlayerTestScene.hpp"
-#include "src/TerrainScene.hpp"
+#include "src/TerrainStream.hpp"
 #include "src/PlayerView.hpp"
 #include "src/RenderBenchmark.hpp"
 #include "src/BenchmarkScene.hpp"
@@ -38,12 +37,16 @@ bool syncCameraPosition(CameraState& camera, const PlayerBody& player) {
     return true;
 }
 
-bool resetPlayerPose(const World& world, PlayerBody& player, CameraState& camera, bool terrainGameplay) {
+bool resetPlayerPose(const World& world, PlayerBody& player, CameraState& camera, TerrainStream* terrain) {
     CameraState proposedCamera = camera;
     PlayerBody proposedPlayer = player;
     resetCameraPose(proposedCamera);
-    if (terrainGameplay) {
-        if (trySpawnTerrainPlayer(world, proposedPlayer).status != TerrainSpawnStatus::Placed) return false;
+    if (terrain) {
+        const auto result = resetTerrainStream(*terrain, proposedPlayer);
+        if (result != StreamStatus::Updated) {
+            std::cerr << "Terrain reset failed: " << streamStatusName(result) << '\n';
+            return false;
+        }
     } else {
         const auto eye = renderToWorldPoint({proposedCamera.position.x, proposedCamera.position.y, proposedCamera.position.z});
         if (tryPlacePlayerAtEye(world, proposedPlayer, eye).status != CollisionStatus::Clear) return false;
@@ -130,12 +133,15 @@ int main(int argc,char* argv[]) {
 #endif
     const TerrainSettings terrainSettings{};
     World fixtureWorld;
-    std::unique_ptr<World> terrainOwner;
+    TerrainStream stream(terrainSettings);
+    TerrainStream* terrain = terrainGameplay ? &stream : nullptr;
+    World& world = terrain ? stream.regions.active : fixtureWorld;
+    CameraState camera;
+    PlayerBody player;
     bool worldReady = false;
     try {
         if (terrainGameplay) {
-            terrainOwner = createTerrainWorld(terrainSettings);
-            worldReady = terrainOwner != nullptr;
+            worldReady = resetPlayerPose(world, player, camera, terrain);
         } else {
             worldReady = command.enabled ? initializeBenchmarkScene(fixtureWorld,command.workload)
                 : initializePlayerTestWorld(fixtureWorld);
@@ -149,9 +155,8 @@ int main(int argc,char* argv[]) {
         glfwTerminate();
         return 1;
     }
-    World& world = terrainGameplay ? *terrainOwner : fixtureWorld;
     if (command.enabled) std::cout << "Benchmark scene: " << workloadSpec->sceneId << "; blocks: " << countBlocks(world) << '\n';
-    else if (terrainGameplay) std::cout << "Terrain: " << 2 * TerrainSceneHalfSize << 'x' << 2 * TerrainSceneHalfSize
+    else if (terrainGameplay) std::cout << "Streaming terrain: " << 2 * TerrainRegionSide << 'x' << 2 * TerrainRegionSide
         << "; seed: " << terrainSettings.seed << "; generator: " << TerrainAlgorithmVersion
         << "; blocks: " << countBlocks(world) << '\n';
     else std::cout << "Player arena: " << 2 * PlayerSceneHalfSize << 'x' << 2 * PlayerSceneHalfSize
@@ -181,9 +186,7 @@ int main(int argc,char* argv[]) {
         return result;
     }
 
-    CameraState camera;
-    PlayerBody player;
-    if (!resetPlayerPose(world, player, camera, terrainGameplay)) {
+    if (!terrain && !resetPlayerPose(world, player, camera, nullptr)) {
         std::cerr << "Failed to place the player in a known free spawn volume" << '\n';
         shutdownRenderer(renderer);
         glfwDestroyWindow(window);
@@ -199,6 +202,7 @@ int main(int argc,char* argv[]) {
     MeshEditDemoState meshDemo;
     std::cout << "Mesh demo: F5 top block; F6 boundary block; F7 region; F8 reset fixture" << '\n';
 #endif
+    StreamStatus streamStatus = StreamStatus::Stable;
     bool applicationFailed = false;
     bool selectionPrintWasDown = false;
     std::cout << "Selection: center aim; reach " << BlockSelectionReach << "; F9 prints the current result" << '\n';
@@ -252,7 +256,7 @@ int main(int argc,char* argv[]) {
 
         // Fixed-step body physics follows development edits; reset never teleports into a solid
         if (input.resetRequested) {
-            if (resetPlayerPose(world, player, camera, terrainGameplay)) physics = {};
+            if (resetPlayerPose(world, player, camera, terrain)) physics = {};
             else std::cerr << "Reset rejected: spawn volume is blocked or unavailable" << '\n';
             pausePlayerPhysics(physics);
         }
@@ -262,7 +266,7 @@ int main(int argc,char* argv[]) {
         if (simulation.status != PlayerPhysicsStatus::Completed
             && simulation.motion.status == PlayerMoveStatus::InitialBlocked) {
             std::cerr << "Current player volume became blocked or unknown; trying the safe spawn" << '\n';
-            if (resetPlayerPose(world, player, camera, terrainGameplay)) {
+            if (resetPlayerPose(world, player, camera, terrain)) {
                 physics = {};
                 simulation = advancePlayerPhysics(world, player, physics, {}, false, 0.0);
             }
@@ -271,6 +275,14 @@ int main(int argc,char* argv[]) {
             std::cerr << "Failed to update player physics safely" << '\n';
             applicationFailed = true;
             break;
+        }
+        // Shift from the confirmed body before sampling the visual eye or accepting edits.
+        if (terrain) {
+            const auto status = followTerrainPlayer(stream, player);
+            if (status == StreamStatus::Updated) invalidatePlayerHistory(physics);
+            if (status != streamStatus && status != StreamStatus::Stable && status != StreamStatus::Updated)
+                std::cerr << "Terrain shift deferred: " << streamStatusName(status) << '\n';
+            streamStatus = status;
         }
         const auto& motion = simulation.motion;
         // Freeze one visual origin for this frame; edits protect both physical and displayed volumes
@@ -287,6 +299,8 @@ int main(int argc,char* argv[]) {
             const EditResult edit = applyPlayerViewEdit(world, player, physics, input.interpolationEnabled, input.editAction,
                 {editDirection.x, editDirection.y, editDirection.z}, input.placementType);
             std::cout << formatEditResult(edit) << '\n';
+            // Reverting the last edit in a region can free a cache slot.
+            if (terrain && edit.status == EditStatus::Applied) stream.blockedTarget.reset();
             if (edit.status == EditStatus::AllocationFailed) {
                 applicationFailed = true;
                 break;
@@ -325,6 +339,12 @@ int main(int argc,char* argv[]) {
             std::cout << "View feet: " << view.body.feet[0] << ',' << view.body.feet[1] << ',' << view.body.feet[2]
                 << " | alpha: " << view.alpha << " | mode: " << playerViewModeName(view.mode)
                 << " | view queries: " << view.queriedCells << '\n';
+            if (terrain) {
+                std::cout << "Terrain regions X: " << stream.center.x - 1 << ".." << stream.center.x
+                    << " | Z: " << stream.center.z - 1 << ".." << stream.center.z
+                    << " | active: " << countRegions(world) << " | cached: " << stream.regions.inactive.size()
+                    << " | status: " << streamStatusName(streamStatus) << '\n';
+            }
             for (const auto& mesh:renderer.meshes) {
                 Bounds3 rendered;
                 if (!translateBounds(mesh.localBounds,{mesh.translation[0],mesh.translation[1],mesh.translation[2]},rendered)) continue;
@@ -350,7 +370,8 @@ int main(int argc,char* argv[]) {
         if (hasFrameBaseline) {
             recordFrameSample(performance, frameEnd - previousFrameEnd, counters);
             if (performanceReportReady(performance)) {
-                const std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection) + " | place " + (input.placementType == BlockType::Grass ? "Grass" : "Dirt") + " | interp " + (input.interpolationEnabled ? "on" : "off");
+                std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection) + " | place " + (input.placementType == BlockType::Grass ? "Grass" : "Dirt") + " | interp " + (input.interpolationEnabled ? "on" : "off");
+                if (terrain && streamStatus == StreamStatus::CacheFull) title += " | edited region cache full";
                 glfwSetWindowTitle(window, title.c_str());
                 resetPerformanceWindow(performance);
             }

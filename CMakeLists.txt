@@ -56,6 +56,11 @@ target_include_directories(voxel_terrain_scene PUBLIC "${CMAKE_CURRENT_SOURCE_DI
 target_compile_options(voxel_terrain_scene PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_terrain_scene PUBLIC voxel_terrain voxel_world)
 
+# Player-driven region selection and safe origin reset
+add_library(voxel_terrain_stream STATIC src/TerrainStream.cpp)
+target_compile_options(voxel_terrain_stream PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(voxel_terrain_stream PUBLIC voxel_terrain_regions voxel_terrain_scene)
+
 # Inclusive geometry bounds, independent of graphics and physical collision rules
 add_library(voxel_bounds STATIC src/Bounds.cpp)
 target_include_directories(voxel_bounds PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -154,7 +159,7 @@ if(VOXEL_BUILD_GAME)
     target_include_directories(voxel PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
     target_compile_definitions(voxel PRIVATE GLFW_INCLUDE_NONE)
     target_compile_options(voxel PRIVATE -Wall -Wextra -Wpedantic)
-    target_link_libraries(voxel PRIVATE voxel_terrain_scene voxel_world voxel_mesh voxel_visibility voxel_diagnostics voxel_benchmark voxel_benchmark_scene voxel_glad voxel_stb glfw glm::glm)
+    target_link_libraries(voxel PRIVATE voxel_terrain_stream voxel_world voxel_mesh voxel_visibility voxel_diagnostics voxel_benchmark voxel_benchmark_scene voxel_glad voxel_stb glfw glm::glm)
 endif()
 
 # Data tests: keep assert active even when Release defines NDEBUG
@@ -278,4 +283,10 @@ if(BUILD_TESTING)
     target_link_libraries(terrain_regions_tests PRIVATE voxel_terrain_regions voxel_mesh)
     add_test(NAME terrain_regions_data COMMAND terrain_regions_tests)
     set_tests_properties(terrain_regions_data PROPERTIES TIMEOUT 30)
+
+    add_executable(terrain_stream_tests tests/terrain_stream_tests.cpp)
+    target_compile_options(terrain_stream_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(terrain_stream_tests PRIVATE voxel_terrain_stream voxel_mesh)
+    add_test(NAME terrain_stream_data COMMAND terrain_stream_tests)
+    set_tests_properties(terrain_stream_data PROPERTIES TIMEOUT 30)
 endif()
