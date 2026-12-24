@@ -5,6 +5,7 @@
 #include "Mesh.hpp"
 #include "world/World.hpp"
 
+#include <algorithm>
 #include <limits>
 
 namespace {
@@ -58,14 +59,24 @@ ChunkMeshData buildChunkMesh(const World& world, const GridPosition& chunkPositi
                 ++mesh.representedBlocks;
             }
             const auto firstVertex = static_cast<std::uint32_t>(mesh.vertices.size());
-            for (MeshVertex vertex : faceCorners(face.direction)) {
+            const auto corners = faceCorners(face.direction);
+            for (MeshVertex vertex : corners) {
                 vertex.x += static_cast<float>(local.x);
                 vertex.y += static_cast<float>(local.y);
                 vertex.z += static_cast<float>(local.z);
-                if (!includePoint(mesh.localBounds,{vertex.x,vertex.y,vertex.z})) {
-                    ChunkMeshData failed;failed.status=SurfaceStatus::CoordinateOutOfRange;return failed;
-                }
                 mesh.vertices.push_back(vertex);
+            }
+
+            // Opposite corners span an axis-aligned quad. All local coordinates are finite half-steps.
+            const auto& a = mesh.vertices[firstVertex];
+            const auto& b = mesh.vertices[firstVertex + 2];
+            const BoundsPoint low{std::min(a.x,b.x), std::min(a.y,b.y), std::min(a.z,b.z)};
+            const BoundsPoint high{std::max(a.x,b.x), std::max(a.y,b.y), std::max(a.z,b.z)};
+            auto& bounds = mesh.localBounds;
+            if (!bounds.present) bounds = {low, high, true};
+            else for (int axis = 0; axis < 3; ++axis) {
+                bounds.min[axis] = std::min(bounds.min[axis], low[axis]);
+                bounds.max[axis] = std::max(bounds.max[axis], high[axis]);
             }
             for (std::uint32_t offset : QuadIndices) mesh.indices.push_back(firstVertex + offset);
         }

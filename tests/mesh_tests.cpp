@@ -31,6 +31,11 @@ void validate(const ChunkMeshData& mesh) {
     assert(mesh.vertices.size() % 4 == 0 && mesh.indices.size() == mesh.vertices.size() / 4 * 6);
     const std::array<std::uint32_t, 6> offsets = {0, 1, 2, 2, 3, 0};
     const std::array<std::array<float, 2>, 4> uv = {{{0,0},{1,0},{1,1},{0,1}}};
+    Bounds3 expected;
+    for (const auto& vertex : mesh.vertices)
+        assert(includePoint(expected, {vertex.x, vertex.y, vertex.z}));
+    assert(expected.present == mesh.localBounds.present);
+    assert(expected.min == mesh.localBounds.min && expected.max == mesh.localBounds.max);
     std::size_t next = 0;
     for (const IndexRange& range : mesh.materials) {
         assert(range.firstIndex == next && range.indexCount % 6 == 0);

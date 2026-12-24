@@ -12,6 +12,9 @@
 #include <cmath>
 #include <cstring>
 #include <iostream>
+#include <fstream>
+#include <filesystem>
+#include <string_view>
 
 #ifdef NDEBUG
 #error "GPU streaming tests require active assertions"
@@ -87,7 +90,8 @@ void sync(RendererState& renderer, World& world) {
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc != 1 && (argc != 3 || std::string_view(argv[1]) != "--frames")) return 2;
     if (!glfwInit()) {
         return 1;
     }
@@ -157,6 +161,15 @@ int main() {
     sync(renderer, world);
     const auto edited = image(renderer, camera);
     assert(edited != intact);
+    // Optional same-machine comparison of complete RGBA frames across buffer layouts.
+    if (argc == 3) {
+        if (std::filesystem::exists(argv[2])) return 3;
+        std::ofstream output(argv[2], std::ios::binary);
+        for (const auto* frame : {&intact, &edited})
+            output.write(reinterpret_cast<const char*>(frame->data()), frame->size());
+        output.close();
+        assert(output);
+    }
     // A fixed camera must see the previous frame until the window is committed.
     for (const auto target :
          std::vector<CollisionVector>{{18, 25, 0}, {50, 25, 18}, {82, 25, 50}, {114, 25, 82}, {146, 25, 114}}) {
