@@ -10,9 +10,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
-- Player-driven terrain streaming, safe spawn, back-face and frustum culling, 26 CPU tests and an optional OpenGL integration test.
+- Player-driven terrain streaming, safe spawn, back-face and frustum culling, 27 CPU tests and an optional OpenGL integration test.
 
-Checkpoint 3.36 prepares [terrain shifts](https://github.com/Vallemoss/voxel-lab/wiki/World-and-Regions) over several frames. The current 64 × 64 area stays playable until the replacement terrain and GPU meshes are ready. Eight regions stay active and up to eight more remain cached in RAM. A shift that would lose edits is refused. Edits last until the game closes.
+Checkpoint 3.37 adds a [repeatable exploration capture](https://github.com/Vallemoss/voxel-lab/wiki/Performance-Diagnostics) with frame-time percentiles, transition latency and sampled process memory. Run `exploration_benchmark.exe` from a game build directory while keeping the project root as the working directory. Captures are stored under `benchmark-results/`. Terrain shifts remain staged across frames and edits last until the game closes.
 
 The [source tree](https://github.com/Vallemoss/voxel-lab/wiki/Architecture) groups application code, diagnostics, player systems, rendering, terrain and world data in separate directories.
 

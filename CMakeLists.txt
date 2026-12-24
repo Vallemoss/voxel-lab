@@ -56,6 +56,11 @@ target_include_directories(voxel_terrain_scene PUBLIC "${CMAKE_CURRENT_SOURCE_DI
 target_compile_options(voxel_terrain_scene PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_terrain_scene PUBLIC voxel_terrain voxel_world)
 
+# Capture statistics and route data without graphics dependencies
+add_library(voxel_exploration STATIC src/diagnostics/Exploration.cpp)
+target_include_directories(voxel_exploration PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_options(voxel_exploration PRIVATE -Wall -Wextra -Wpedantic)
+
 # Player-driven region selection and safe origin reset
 add_library(voxel_terrain_stream STATIC src/terrain/TerrainStream.cpp)
 target_compile_options(voxel_terrain_stream PRIVATE -Wall -Wextra -Wpedantic)
@@ -161,6 +166,17 @@ if(VOXEL_BUILD_GAME)
     target_compile_definitions(voxel PRIVATE GLFW_INCLUDE_NONE)
     target_compile_options(voxel PRIVATE -Wall -Wextra -Wpedantic)
     target_link_libraries(voxel PRIVATE voxel_terrain_stream voxel_world voxel_mesh voxel_visibility voxel_diagnostics voxel_benchmark voxel_benchmark_scene voxel_glad voxel_stb glfw glm::glm)
+
+    add_executable(exploration_benchmark src/diagnostics/ExplorationRun.cpp
+        src/app/Camera.cpp src/app/TerrainLoading.cpp src/render/Renderer.cpp)
+    target_include_directories(exploration_benchmark PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+    target_compile_definitions(exploration_benchmark PRIVATE GLFW_INCLUDE_NONE)
+    target_compile_options(exploration_benchmark PRIVATE -Wall -Wextra -Wpedantic)
+    target_link_libraries(exploration_benchmark PRIVATE voxel_exploration voxel_terrain_stream voxel_mesh
+        voxel_visibility voxel_diagnostics voxel_glad voxel_stb glfw glm::glm)
+    if(WIN32)
+        target_link_libraries(exploration_benchmark PRIVATE psapi)
+    endif()
 
     # Opt-in integration test: requires a desktop OpenGL context and the project's assets.
     if(BUILD_TESTING)
@@ -310,4 +326,9 @@ if(BUILD_TESTING)
     target_link_libraries(terrain_transition_tests PRIVATE voxel_terrain_stream)
     add_test(NAME terrain_transition_data COMMAND terrain_transition_tests)
     set_tests_properties(terrain_transition_data PROPERTIES TIMEOUT 30)
+
+    add_executable(exploration_tests tests/exploration_tests.cpp)
+    target_compile_options(exploration_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(exploration_tests PRIVATE voxel_exploration)
+    add_test(NAME exploration_data COMMAND exploration_tests)
 endif()
