@@ -74,6 +74,7 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
             const std::string_view name(argv[i]);
             if (name=="classic") result.world = TerrainProfile::Classic;
             else if (name=="uplands") result.world = TerrainProfile::Uplands;
+            else if (name=="strata") result.world = TerrainProfile::Strata;
             else return invalidCommand("unknown world profile");
         } else if (arg=="--seed") {
             if (result.seed || ++i>=argc || !argv[i]) return invalidCommand("expected one seed");

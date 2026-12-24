@@ -26,11 +26,6 @@ bool fitsBlockCoordinate(long long value) {
     return value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max();
 }
 
-// Only the two current full opaque block types participate in this extractor
-bool isOpaqueFullCube(BlockType type) {
-    return type == BlockType::Grass || type == BlockType::Dirt;
-}
-
 } // namespace
 
 ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosition) {

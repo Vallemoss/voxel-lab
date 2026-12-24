@@ -29,8 +29,7 @@ TerrainChunkStatus sampleTerrainChunk(const TerrainSettings& settings,
             return TerrainChunkStatus::InvalidSettings;
         for (int y=0;y<ChunkSize;++y) {
             const int globalY=origin.y+y;
-            const auto type=globalY<0 || globalY>height ? BlockType::Air
-                : globalY==height ? BlockType::Grass : BlockType::Dirt;
+            const auto type=terrainLayer(settings,{origin.x+x,globalY,origin.z+z},height);
             // Initial local storage only: X varies first, then Z, then Y.
             const auto index=static_cast<std::size_t>(x)+static_cast<std::size_t>(ChunkSize)
                 *(static_cast<std::size_t>(z)+static_cast<std::size_t>(ChunkSize)*y);

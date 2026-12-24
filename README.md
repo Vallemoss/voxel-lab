@@ -11,9 +11,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
-- 31 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
+- 32 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.53 introduces a seeded uplands profile and retains the original landscape as a control. [World profiles](https://github.com/Vallemoss/voxel-lab/wiki/World-Generation) documents the settings, limitations and measurements.
+Checkpoint 3.54 adds slate beneath two layers of soil in the strata profile. Key 3 selects slate for placement. [World profiles](https://github.com/Vallemoss/voxel-lab/wiki/World-Generation) documents the settings, limitations and measurements.
 
 Terrain shifts are staged across frames. Edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -38,7 +38,7 @@ Run each command after the previous one succeeds. Start the executable from the 
 
 ## World generation
 
-Use `.\build\release\voxel.exe --world uplands --seed 1337` to launch the experimental landscape. The default remains `classic`. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
+Use `.\build\release\voxel.exe --world uplands --seed 1337` to launch the experimental landscape. Use `--world strata` for layered rock. The default remains `classic`. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
 
 ## Controls
 
@@ -48,7 +48,7 @@ Click once to capture the cursor. That click does not edit the world. Gravity co
 | --- | --- |
 | WASD, mouse, Space | Walk, look around and jump from the ground. |
 | Left / right click | Break or place one block per press while captured. |
-| 1 / 2 | Select grass or dirt. |
+| 1 / 2 / 3 | Select grass, dirt or slate. |
 | Escape | Release the cursor. |
 | R | Request a safe reset to the origin. A blocked spawn or a full cache of edits can prevent a reset. |
 | F3 / F4 | Toggle the lower-right statistics panel or change its size. |

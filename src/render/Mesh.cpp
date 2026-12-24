@@ -11,7 +11,7 @@
 namespace {
 
 std::size_t faceMaterial(const ExposedFace& face) {
-    if (face.type == BlockType::Dirt) return DirtMaterial;
+    if (face.type == BlockType::Dirt || face.type == BlockType::Slate) return DirtMaterial;
     if (face.direction == FaceDirection::PositiveY) return GrassTopMaterial;
     if (face.direction == FaceDirection::NegativeY) return DirtMaterial;
     return GrassSideMaterial;
@@ -70,6 +70,7 @@ ChunkMeshData buildChunkMesh(const World& world, const GridPosition& chunkPositi
                 vertex.x += static_cast<float>(local.x);
                 vertex.y += static_cast<float>(local.y);
                 vertex.z += static_cast<float>(local.z);
+                vertex.slate = face.type == BlockType::Slate;
                 mesh.vertices.push_back(vertex);
             }
 

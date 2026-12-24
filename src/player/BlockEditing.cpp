@@ -18,7 +18,7 @@ bool unitFace(const GridPosition& normal) {
 }
 
 bool editableMaterial(BlockType type) {
-    return type == BlockType::Grass || type == BlockType::Dirt;
+    return isOpaqueFullCube(type);
 }
 
 bool containsCamera(const GridPosition& block, const RayVector& camera) {
@@ -63,12 +63,6 @@ const char* statusName(EditStatus status) {
         case EditStatus::AllocationFailed: return "CPU allocation failed before the write";
         default: return "World rejected the write";
     }
-}
-
-const char* materialName(BlockType type) {
-    if (type == BlockType::Grass) return "Grass";
-    if (type == BlockType::Dirt) return "Dirt";
-    return "Air";
 }
 
 } // namespace
@@ -202,7 +196,7 @@ std::string formatEditResult(const EditResult& result) {
     text << "Edit " << action << ": " << statusName(result.status);
     if (result.status == EditStatus::Applied) {
         text << " at " << result.position.x << ',' << result.position.y << ',' << result.position.z
-            << " (" << materialName(result.before) << " -> " << materialName(result.after) << ')';
+            << " (" << blockName(result.before) << " -> " << blockName(result.after) << ')';
     }
     return text.str();
 }

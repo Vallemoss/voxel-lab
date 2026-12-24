@@ -9,7 +9,22 @@
 enum class BlockType {
     Air = 0,
     Grass = 1,
-    Dirt = 2
+    Dirt = 2,
+    Slate = 3
 };
+
+constexpr bool isOpaqueFullCube(BlockType type) {
+    return type == BlockType::Grass || type == BlockType::Dirt || type == BlockType::Slate;
+}
+
+constexpr const char* blockName(BlockType type) {
+    switch (type) {
+        case BlockType::Air: return "Air";
+        case BlockType::Grass: return "Grass";
+        case BlockType::Dirt: return "Dirt";
+        case BlockType::Slate: return "Slate";
+    }
+    return "Unknown";
+}
 
 #endif

@@ -86,6 +86,8 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS) input.placementType = BlockType::Grass;
     if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS) input.placementType = BlockType::Dirt;
 
+    if (glfwGetKey(window, GLFW_KEY_3) == GLFW_PRESS) input.placementType = BlockType::Slate;
+
     // Capture/escape/reset transitions and two-button chords never request a world edit
     if (captureWasActive && input.mouseCaptured && !resetPressed && !(leftMouseDown && rightMouseDown)) {
         if (leftPressed) input.editAction = EditAction::Break;

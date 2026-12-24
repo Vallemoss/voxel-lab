@@ -59,7 +59,8 @@ void verifyBuffers(const World& world, const RendererState& renderer) {
                         const auto& v = vertices[i];
                         const auto& ref = cpu.vertices[i];
                         assert(v.x - 0.5f == ref.x && v.y - 0.5f == ref.y && v.z - 0.5f == ref.z);
-                        assert((v.uv & 1u) == ref.u && (v.uv >> 1) == ref.v);
+                        assert((v.uv & 1u) == ref.u && ((v.uv >> 1) & 1u) == ref.v);
+                        assert(bool(v.uv & 4u) == ref.slate);
                     }
                     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu->ebo);
                     glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &bytes);
@@ -194,6 +195,16 @@ int main(int argc, char** argv) {
         return 0;
     }
     const auto intact = image(renderer, camera);
+    assert(setBlock(world,0,17,0,BlockType::Slate));
+    sync(renderer, world);
+    const auto slateFrame = image(renderer,camera);
+    assert(slateFrame != intact);
+    assert(setBlock(world,0,17,0,BlockType::Dirt));
+    sync(renderer, world);
+    assert(image(renderer,camera) != slateFrame);
+    assert(setBlock(world,0,17,0,BlockType::Air));
+    sync(renderer, world);
+    assert(image(renderer,camera) == intact);
     StatsOverlay overlay;
     FrameStatistics stats{30, 0.5, 0.02, {}};
     stats.lastFrame.drawCalls = 17;

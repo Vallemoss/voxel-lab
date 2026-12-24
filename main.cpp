@@ -80,7 +80,7 @@ int main(int argc,char* argv[]) {
         std::cerr << "Invalid arguments: " << command.error << '\n';return 2;
     }
     if (command.help) {
-        std::cout << "Usage: voxel.exe [--world classic|uplands] [--seed N] [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
+        std::cout << "Usage: voxel.exe [--world classic|uplands|strata] [--seed N] [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
     }
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
@@ -206,7 +206,7 @@ int main(int argc,char* argv[]) {
     PlayerPhysicsState physics;
     InputState input;
     attachInput(window, input);
-    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset; F3 toggles stats; F4 changes stats size; F10 toggles visual interpolation" << '\n';
+    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; 3 Slate; WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset; F3 toggles stats; F4 changes stats size; F10 toggles visual interpolation" << '\n';
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
     MeshEditDemoState meshDemo;
@@ -405,7 +405,7 @@ int main(int argc,char* argv[]) {
         if (hasFrameBaseline) {
             recordFrameSample(performance, frameEnd - previousFrameEnd, counters);
             if (performanceReportReady(performance)) {
-                std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection) + " | place " + (input.placementType == BlockType::Grass ? "Grass" : "Dirt") + " | interp " + (input.interpolationEnabled ? "on" : "off");
+                std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection) + " | place " + blockName(input.placementType) + " | interp " + (input.interpolationEnabled ? "on" : "off");
                 if (terrain && streamStatus == StreamStatus::CacheFull) title += " | edited region cache full";
                 displayedStats = performance.window;
                 refreshOverlay = true;

@@ -74,12 +74,14 @@ const char* terrainName(TerrainProfile profile) {
     switch (profile) {
         case TerrainProfile::Classic: return "classic";
         case TerrainProfile::Uplands: return "uplands";
+        case TerrainProfile::Strata: return "strata";
     }
     return "invalid";
 }
 
 bool validTerrainSettings(const TerrainSettings& settings) {
-    return (settings.profile == TerrainProfile::Classic || settings.profile == TerrainProfile::Uplands)
+    return (settings.profile == TerrainProfile::Classic || settings.profile == TerrainProfile::Uplands
+            || settings.profile == TerrainProfile::Strata)
         && settings.minimumSurfaceY>=0
         && settings.maximumSurfaceY>=settings.minimumSurfaceY
         && settings.maximumSurfaceY<=TerrainMaximumSurfaceY;
@@ -110,10 +112,17 @@ bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height
     return true;
 }
 
+BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& position, int height) {
+    if (position.y < 0 || position.y > height) return BlockType::Air;
+    if (position.y == height) return BlockType::Grass;
+    if (settings.profile == TerrainProfile::Strata && position.y < height - 2)
+        return BlockType::Slate;
+    return BlockType::Dirt;
+}
+
 bool sampleTerrainBlock(const TerrainSettings& settings,const GridPosition& position,BlockType& type) {
     int height=0;
     if (!sampleTerrainHeight(settings,position.x,position.z,height)) return false;
-    if (position.y<0 || position.y>height) type=BlockType::Air;
-    else type=position.y==height?BlockType::Grass:BlockType::Dirt;
+    type=terrainLayer(settings,position,height);
     return true;
 }

@@ -54,7 +54,7 @@ int main() {
     for (int ry : {-1,0}) for (int rz : {-1,0}) for (int rx : {-1,0}) {
         assert(ensureRegion(world, {rx,ry,rz}));
         for (auto& chunk : world.regions.at({rx,ry,rz}).chunks)
-            for (auto& cell : chunk.blocks) cell = static_cast<BlockType>(random() % 3);
+            for (auto& cell : chunk.blocks) cell = static_cast<BlockType>(random() % 4);
     }
     for (int y = -2; y < 2; ++y) for (int z = -2; z < 2; ++z)
         for (int x = -2; x < 2; ++x) compare(world, {x,y,z});
