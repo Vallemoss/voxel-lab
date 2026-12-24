@@ -119,6 +119,20 @@ void testRepresentedBlocks() {
     assert(mesh.indices.size()==6*static_cast<std::size_t>(ChunkSize)*ChunkSize*6);
 }
 
+void testCheckerboardIndices() {
+    World world;
+    assert(ensureRegion(world, {}));
+    for (int y = 0; y < ChunkSize; ++y)
+        for (int z = 0; z < ChunkSize; ++z)
+            for (int x = 0; x < ChunkSize; ++x)
+                if ((x+y+z)%2) assert(setBlock(world,x,y,z,BlockType::Dirt));
+    const auto mesh = buildChunkMesh(world, {});
+    validate(mesh);
+    assert(mesh.vertices.size() == (ChunkCellCount/2)*24);
+    assert(mesh.indices.size() == (ChunkCellCount/2)*36);
+    assert(mesh.materials[DirtMaterial].indexCount == mesh.indices.size());
+}
+
 void testFixture() {
     World world;assert(initializeTestWorld(world));
     const std::array<GridPosition,4> chunks={{{-1,0,-1},{0,0,-1},{-1,0,0},{0,0,0}}};
@@ -140,6 +154,6 @@ void testFixture() {
 } // namespace
 
 int main() {
-    testEmptyAndMaterials();testLocalCoordinatesAndSeam();testRepresentedBlocks();testFixture();
+    testEmptyAndMaterials();testLocalCoordinatesAndSeam();testRepresentedBlocks();testCheckerboardIndices();testFixture();
     std::cout<<"Mesh tests passed; local geometry, UVs, outward winding, indices and materials"<<'\n';
 }

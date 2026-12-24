@@ -33,7 +33,9 @@ std::array<MeshVertex, 4> faceCorners(FaceDirection direction) {
 } // namespace
 
 ChunkMeshData buildChunkMesh(const World& world, const GridPosition& chunkPosition) {
-    static_assert(ChunkCellCount <= std::numeric_limits<std::uint32_t>::max() / 24, "Chunk vertices must fit the index type");
+    // Each axis has N*N lines, with at most N+1 interfaces per line, including seams.
+    constexpr std::size_t maxFaces = 3 * ChunkSize * ChunkSize * (ChunkSize + 1);
+    static_assert(4 * maxFaces - 1 <= std::numeric_limits<MeshIndex>::max());
     const ChunkSurface surface = buildChunkSurface(world, chunkPosition);
     ChunkMeshData mesh;
     mesh.status = surface.status;
@@ -42,6 +44,10 @@ ChunkMeshData buildChunkMesh(const World& world, const GridPosition& chunkPositi
     mesh.coordinateBoundaryFaces = surface.coordinateBoundaryFaces;
     if (mesh.status != SurfaceStatus::Ready) return mesh;
 
+    if (surface.faces.size() > maxFaces) {
+        mesh.status = SurfaceStatus::CoordinateOutOfRange;
+        return mesh;
+    }
     mesh.vertices.reserve(surface.faces.size() * 4);
     mesh.indices.reserve(surface.faces.size() * 6);
     std::array<bool, ChunkCellCount> represented{};
@@ -78,7 +84,7 @@ ChunkMeshData buildChunkMesh(const World& world, const GridPosition& chunkPositi
                 bounds.min[axis] = std::min(bounds.min[axis], low[axis]);
                 bounds.max[axis] = std::max(bounds.max[axis], high[axis]);
             }
-            for (std::uint32_t offset : QuadIndices) mesh.indices.push_back(firstVertex + offset);
+            for (std::uint32_t offset : QuadIndices) mesh.indices.push_back(static_cast<MeshIndex>(firstVertex + offset));
         }
         range.indexCount = mesh.indices.size() - range.firstIndex;
     }

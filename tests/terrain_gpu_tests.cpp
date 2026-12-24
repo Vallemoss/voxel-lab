@@ -55,8 +55,8 @@ void verifyBuffers(const World& world, const RendererState& renderer) {
                     assert(std::memcmp(vertices.data(), cpu.vertices.data(), bytes) == 0);
                     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu->ebo);
                     glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &bytes);
-                    assert(static_cast<std::size_t>(bytes) == cpu.indices.size() * sizeof(std::uint32_t));
-                    std::vector<std::uint32_t> indices(cpu.indices.size());
+                    assert(static_cast<std::size_t>(bytes) == cpu.indices.size() * sizeof(MeshIndex));
+                    std::vector<MeshIndex> indices(cpu.indices.size());
                     glGetBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, bytes, indices.data());
                     assert(indices == cpu.indices);
                     for (std::size_t m = 0; m < BlockMaterialCount; ++m) {

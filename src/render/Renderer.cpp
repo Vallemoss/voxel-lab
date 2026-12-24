@@ -152,10 +152,11 @@ bool checkGlErrors(const char* stage) {
 }
 
 bool uploadMesh(GpuChunkMesh& target, const ChunkMeshData& mesh) {
+    static_assert(sizeof(MeshIndex) == sizeof(GLushort));
     static_assert(std::is_standard_layout_v<MeshVertex>, "Vertex offsets require a standard-layout type");
     if (mesh.indices.size() > static_cast<std::size_t>(std::numeric_limits<GLsizei>::max())
         || mesh.vertices.size() > static_cast<std::size_t>(std::numeric_limits<GLsizeiptr>::max()) / sizeof(MeshVertex)
-        || mesh.indices.size() > static_cast<std::size_t>(std::numeric_limits<GLsizeiptr>::max()) / sizeof(std::uint32_t)) {
+        || mesh.indices.size() > static_cast<std::size_t>(std::numeric_limits<GLsizeiptr>::max()) / sizeof(MeshIndex)) {
         std::cerr << "Chunk mesh exceeds OpenGL buffer/count limits" << '\n';
         return false;
     }
@@ -173,7 +174,7 @@ bool uploadMesh(GpuChunkMesh& target, const ChunkMeshData& mesh) {
     glBindBuffer(GL_ARRAY_BUFFER, target.vbo);
     glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(mesh.vertices.size() * sizeof(MeshVertex)), mesh.vertices.data(), GL_STATIC_DRAW);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, target.ebo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(mesh.indices.size() * sizeof(std::uint32_t)), mesh.indices.data(), GL_STATIC_DRAW);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(mesh.indices.size() * sizeof(MeshIndex)), mesh.indices.data(), GL_STATIC_DRAW);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(MeshVertex), nullptr);
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(MeshVertex), reinterpret_cast<const void*>(offsetof(MeshVertex, u)));
@@ -436,7 +437,7 @@ MeshProgress prepareMeshes(RendererState& renderer, const World& world, MeshBatc
             }
             if(timings) {
                 ++timings->uploaded;
-                timings->uploadBytes+=mesh.vertices.size()*sizeof(MeshVertex)+mesh.indices.size()*sizeof(std::uint32_t);
+                timings->uploadBytes+=mesh.vertices.size()*sizeof(MeshVertex)+mesh.indices.size()*sizeof(MeshIndex);
             }
             ++batch.stats.uploadedMeshes;
         }
@@ -527,8 +528,8 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
             const IndexRange& range = mesh.materials[material];
             if (range.indexCount == 0) continue;
             glBindTexture(GL_TEXTURE_2D, renderer.blockTextures[material]);
-            const void* offset = range.firstIndex == 0 ? nullptr : reinterpret_cast<const void*>(range.firstIndex * sizeof(std::uint32_t));
-            glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(range.indexCount), GL_UNSIGNED_INT, offset);
+            const void* offset = range.firstIndex == 0 ? nullptr : reinterpret_cast<const void*>(range.firstIndex * sizeof(MeshIndex));
+            glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(range.indexCount), GL_UNSIGNED_SHORT, offset);
             recordIndexedDraw(counters, range.indexCount);
         }
     }

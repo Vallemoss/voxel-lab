@@ -18,6 +18,9 @@ constexpr std::size_t GrassTopMaterial = 1;
 constexpr std::size_t DirtMaterial = 2;
 constexpr std::size_t BlockMaterialCount = 3;
 
+// One quad per opaque/air interface, with four distinct vertices per face.
+using MeshIndex = std::uint16_t;
+
 struct MeshVertex {
     float x, y, z;
     float u, v;
@@ -33,7 +36,7 @@ struct ChunkMeshData {
     SurfaceStatus status = SurfaceStatus::RegionMissing;
     Bounds3 localBounds; // Tight geometry bounds, including flat meshes
     std::vector<MeshVertex> vertices;
-    std::vector<std::uint32_t> indices;
+    std::vector<MeshIndex> indices;
     std::array<IndexRange, BlockMaterialCount> materials{};
     std::size_t opaqueBlocks = 0;
     std::size_t representedBlocks = 0;
