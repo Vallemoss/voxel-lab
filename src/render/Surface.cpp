@@ -47,6 +47,15 @@ ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosi
     const Chunk* chunk = findRegionChunk(*region, chunkPosition);
     if (!chunk) return result;
 
+    // One stable view per face plane. A valid block origin bounds chunk +/- 1.
+    static_assert(ChunkSize > 1);
+    std::array<const Chunk*, FaceSteps.size()> neighbors{};
+    for (std::size_t i = 0; i < FaceSteps.size(); ++i) {
+        const auto delta = FaceSteps[i].offset;
+        const GridPosition key{chunkPosition.x + delta.x, chunkPosition.y + delta.y, chunkPosition.z + delta.z};
+        if (const auto* adjacent = findRegion(world, splitChunkPosition(key).region))
+            neighbors[i] = findRegionChunk(*adjacent, key);
+    }
     result.status = SurfaceStatus::Ready;
     for (int y = 0; y < ChunkSize; ++y) {
         for (int z = 0; z < ChunkSize; ++z) {
@@ -71,11 +80,13 @@ ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosi
                         // Close the edge of the current int-addressable domain
                         ++result.coordinateBoundaryFaces;
                     } else {
-                        const BlockQuery neighbor = queryBlock(world, static_cast<int>(nx), static_cast<int>(ny), static_cast<int>(nz));
-                        if (neighbor.status == BlockQueryStatus::RegionMissing) {
+                        const auto* neighbor = neighbors[static_cast<std::size_t>(step.direction)];
+                        if (!neighbor) {
                             ++result.missingNeighborFaces;
-                        } else if (isOpaqueFullCube(neighbor.type)) {
-                            continue;
+                        } else {
+                            // Only a single axis wraps, by exactly one cell.
+                            const auto wrap = [](int a) { return (a + ChunkSize) % ChunkSize; };
+                            if (isOpaqueFullCube(getChunkBlock(*neighbor, wrap(lx), wrap(ly), wrap(lz)))) continue;
                         }
                     }
                     result.faces.push_back({position, step.direction, owner});
