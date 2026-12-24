@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "Renderer.hpp"
+#include "PackedVertex.hpp"
 #include "diagnostics/LoadingTimings.hpp"
 #include "Frustum.hpp"
 #include "app/Camera.hpp"
@@ -153,15 +154,25 @@ bool checkGlErrors(const char* stage) {
 
 bool uploadMesh(GpuChunkMesh& target, const ChunkMeshData& mesh) {
     static_assert(sizeof(MeshIndex) == sizeof(GLushort));
-    static_assert(std::is_standard_layout_v<MeshVertex>, "Vertex offsets require a standard-layout type");
+    static_assert(std::is_standard_layout_v<PackedVertex>);
     if (mesh.indices.size() > static_cast<std::size_t>(std::numeric_limits<GLsizei>::max())
-        || mesh.vertices.size() > static_cast<std::size_t>(std::numeric_limits<GLsizeiptr>::max()) / sizeof(MeshVertex)
+        || mesh.vertices.size() > static_cast<std::size_t>(std::numeric_limits<GLsizeiptr>::max()) / sizeof(PackedVertex)
         || mesh.indices.size() > static_cast<std::size_t>(std::numeric_limits<GLsizeiptr>::max()) / sizeof(MeshIndex)) {
         std::cerr << "Chunk mesh exceeds OpenGL buffer/count limits" << '\n';
         return false;
     }
     if (!validBounds(mesh.localBounds)) {
         std::cerr << "Chunk mesh has invalid geometry bounds" << '\n';return false;
+    }
+    std::vector<PackedVertex> packed;
+    packed.reserve(mesh.vertices.size());
+    for (const auto& vertex : mesh.vertices) {
+        PackedVertex point{};
+        if (!packVertex(vertex, point)) {
+            std::cerr << "Mesh vertex cannot be encoded as a block corner\n";
+            return false;
+        }
+        packed.push_back(point);
     }
     glGenVertexArrays(1, &target.vao);
     glGenBuffers(1, &target.vbo);
@@ -172,13 +183,11 @@ bool uploadMesh(GpuChunkMesh& target, const ChunkMeshData& mesh) {
     }
     glBindVertexArray(target.vao);
     glBindBuffer(GL_ARRAY_BUFFER, target.vbo);
-    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(mesh.vertices.size() * sizeof(MeshVertex)), mesh.vertices.data(), GL_STATIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(mesh.vertices.size() * sizeof(PackedVertex)), packed.data(), GL_STATIC_DRAW);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, target.ebo);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(mesh.indices.size() * sizeof(MeshIndex)), mesh.indices.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(MeshVertex), nullptr);
+    glVertexAttribIPointer(0, 4, GL_UNSIGNED_BYTE, sizeof(PackedVertex), nullptr);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(MeshVertex), reinterpret_cast<const void*>(offsetof(MeshVertex, u)));
-    glEnableVertexAttribArray(1);
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     if (!checkGlErrors("chunk mesh upload")) return false;
@@ -286,8 +295,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         if (!checkGlErrors("before renderer setup")) return false;
         // Shader sources
         const char* vertexSource = R"GLSL(#version 330 core
-    layout(location = 0) in vec3 position;
-    layout(location = 1) in vec2 texCoord;
+    layout(location = 0) in uvec4 corner;
     out vec2 uv;
 
     uniform mat4 model;
@@ -295,8 +303,9 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     uniform mat4 projection;
 
     void main() {
+        vec3 position = vec3(corner.xyz) - vec3(0.5);
         gl_Position = projection * view * model * vec4(position, 1.0);
-        uv = texCoord;
+        uv = vec2(float(corner.w & 1u), float(corner.w >> 1u));
     }
     )GLSL";
 
@@ -437,7 +446,7 @@ MeshProgress prepareMeshes(RendererState& renderer, const World& world, MeshBatc
             }
             if(timings) {
                 ++timings->uploaded;
-                timings->uploadBytes+=mesh.vertices.size()*sizeof(MeshVertex)+mesh.indices.size()*sizeof(MeshIndex);
+                timings->uploadBytes+=mesh.vertices.size()*sizeof(PackedVertex)+mesh.indices.size()*sizeof(MeshIndex);
             }
             ++batch.stats.uploadedMeshes;
         }

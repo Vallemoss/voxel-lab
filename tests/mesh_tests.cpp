@@ -3,6 +3,8 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "render/Mesh.hpp"
+#include "render/PackedVertex.hpp"
+#include <limits>
 #include "world/World.hpp"
 
 #include <cassert>
@@ -154,6 +156,14 @@ void testFixture() {
 } // namespace
 
 int main() {
+    PackedVertex packed{};
+    for (int i = 0; i <= ChunkSize; ++i) for (int bits = 0; bits < 4; ++bits) {
+        assert(packVertex({i - 0.5f, -0.5f, ChunkSize - 0.5f, float(bits & 1), float(bits >> 1)}, packed));
+        assert(packed.x == i && packed.y == 0 && packed.z == ChunkSize && packed.uv == bits);
+    }
+    assert(!packVertex({0, -0.5f, -0.5f, 0, 0}, packed));
+    assert(!packVertex({-0.5f, -0.5f, -0.5f, 0.5f, 0}, packed));
+    assert(!packVertex({std::numeric_limits<float>::quiet_NaN(), -0.5f, -0.5f, 0, 1}, packed));
     testEmptyAndMaterials();testLocalCoordinatesAndSeam();testRepresentedBlocks();testCheckerboardIndices();testFixture();
     std::cout<<"Mesh tests passed; local geometry, UVs, outward winding, indices and materials"<<'\n';
 }

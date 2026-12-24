@@ -4,6 +4,7 @@
 
 #include "app/TerrainLoading.hpp"
 #include "render/Renderer.hpp"
+#include "render/PackedVertex.hpp"
 #include "app/Camera.hpp"
 #include "terrain/TerrainStream.hpp"
 #include "player/Collision.hpp"
@@ -49,10 +50,15 @@ void verifyBuffers(const World& world, const RendererState& renderer) {
                     glBindBuffer(GL_ARRAY_BUFFER, gpu->vbo);
                     GLint bytes = 0;
                     glGetBufferParameteriv(GL_ARRAY_BUFFER, GL_BUFFER_SIZE, &bytes);
-                    assert(static_cast<std::size_t>(bytes) == cpu.vertices.size() * sizeof(MeshVertex));
-                    std::vector<MeshVertex> vertices(cpu.vertices.size());
+                    assert(static_cast<std::size_t>(bytes) == cpu.vertices.size() * sizeof(PackedVertex));
+                    std::vector<PackedVertex> vertices(cpu.vertices.size());
                     glGetBufferSubData(GL_ARRAY_BUFFER, 0, bytes, vertices.data());
-                    assert(std::memcmp(vertices.data(), cpu.vertices.data(), bytes) == 0);
+                    for (std::size_t i = 0; i < vertices.size(); ++i) {
+                        const auto& v = vertices[i];
+                        const auto& ref = cpu.vertices[i];
+                        assert(v.x - 0.5f == ref.x && v.y - 0.5f == ref.y && v.z - 0.5f == ref.z);
+                        assert((v.uv & 1u) == ref.u && (v.uv >> 1) == ref.v);
+                    }
                     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu->ebo);
                     glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &bytes);
                     assert(static_cast<std::size_t>(bytes) == cpu.indices.size() * sizeof(MeshIndex));
