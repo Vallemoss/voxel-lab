@@ -21,6 +21,8 @@ struct RenderCounters {
     std::size_t meshesSubmitted = 0;
     std::size_t meshesCulled = 0;
     std::size_t nonIndexedTriangles = 0;
+    int viewDistanceChunks=0,horizonCoverageChunks=0;
+    std::size_t horizonResident=0,horizonPending=0,horizonTilesSubmitted=0,horizonTriangles=0,horizonGpuBytes=0;
 };
 
 struct FrameStatistics {

@@ -7,11 +7,14 @@
 #include "terrain/ViewDistance.hpp"
 #include <array>
 #include <map>
+#include <set>
 using HorizonKey=std::array<int,2>;
 struct HorizonRequest {HorizonKey key;int step;};
 struct HorizonTile {HorizonMesh mesh;std::uint64_t serial=0;};
 struct HorizonCache {
  TerrainSettings settings;
+ const TerrainRegionSet* source=nullptr;
+ std::set<HorizonKey> dirty;
  bool initialized=false;
  int centerX=0,centerZ=0,radius=DefaultViewChunks,coverage=-1;
  std::uint64_t serial=0;
@@ -22,4 +25,5 @@ struct HorizonCache {
 bool requestHorizon(HorizonCache&,const TerrainSettings&,int centerChunkX,int centerChunkZ,int radius);
 enum class HorizonProgress {Pending,Ready,Failed};
 HorizonProgress advanceHorizon(HorizonCache&,std::size_t tileBudget);
+void invalidateHorizon(HorizonCache&,const GridPosition& block);
 std::size_t horizonPayloadBytes(const HorizonCache&);

@@ -8,6 +8,7 @@
 #include "player/BlockEditing.hpp"
 #include "player/PlayerPhysics.hpp"
 #include "render/Environment.hpp"
+#include "terrain/ViewDistance.hpp"
 
 struct GLFWwindow;
 struct CameraState;
@@ -27,6 +28,8 @@ struct InputState {
     bool jumpKeyWasDown = false;
     bool effectsEnabled=true,dayCycleEnabled=true,lightingEnabled=true,fogEnabled=true,skyEnabled=true;
     std::array<bool,5> visualKeys{};
+    int viewDistance=DefaultViewChunks;
+    bool viewDistanceWasDown=false;
     bool showStats = false;
     bool statsWasDown = false;
     bool largeStats = false;

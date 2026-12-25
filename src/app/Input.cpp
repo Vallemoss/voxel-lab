@@ -70,6 +70,9 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
         if(down && !input.visualKeys[i])*visualValues[i]=!*visualValues[i];
         input.visualKeys[i]=down;
     }
+    const bool viewDown=glfwGetKey(window,GLFW_KEY_F12)==GLFW_PRESS;
+    if(viewDown&&!input.viewDistanceWasDown)input.viewDistance=nextViewDistance(input.viewDistance,glfwGetKey(window,GLFW_KEY_LEFT_SHIFT)==GLFW_PRESS||glfwGetKey(window,GLFW_KEY_RIGHT_SHIFT)==GLFW_PRESS);
+    input.viewDistanceWasDown=viewDown;
     const bool statsDown = glfwGetKey(window, GLFW_KEY_F3) == GLFW_PRESS;
     if (statsDown && !input.statsWasDown) input.showStats = !input.showStats;
     input.statsWasDown = statsDown;
@@ -180,6 +183,7 @@ bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, dou
         input.rightMouseWasDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
         input.resetKeyWasDown = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
         input.jumpKeyWasDown = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
+        input.viewDistanceWasDown=glfwGetKey(window,GLFW_KEY_F12)==GLFW_PRESS;
         input.statsWasDown = glfwGetKey(window, GLFW_KEY_F3) == GLFW_PRESS;
         input.sizeWasDown = glfwGetKey(window, GLFW_KEY_F4) == GLFW_PRESS;
         input.interpolationKeyWasDown = glfwGetKey(window, GLFW_KEY_F10) == GLFW_PRESS;

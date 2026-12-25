@@ -43,6 +43,9 @@ Glyph glyph(char c) {
     case 'X': return {17,17,10,4,10,17,17};
     case 'Y': return {17,17,10,4,4,4,4};
     case 'Z': return {31,1,2,4,8,16,31};
+    case 'V': return {17,17,17,17,17,10,4};
+    case 'I': return {14,4,4,4,4,4,14};
+    case 'T': return {31,4,4,4,4,4,4};
     case '-': return {0,0,0,14,0,0,0};
     case '.': return {0,0,0,0,0,6,6};
     default: return {};
@@ -100,5 +103,11 @@ StatsPanel makeStatsPanel(const FrameStatistics& stats, const std::array<double,
     field(158, 27, stats.sampleCount ? std::to_string(stats.lastFrame.indicesSubmitted / 6) : "--", 15, Value);
     text(panel, 7, 38, "DRAWS", Label);
     field(158, 38, stats.sampleCount ? std::to_string(stats.lastFrame.drawCalls) : "--", 15, Value);
+    if(stats.lastFrame.viewDistanceChunks){
+        text(panel,7,49,"VIEW",Label);field(62,49,std::to_string(stats.lastFrame.viewDistanceChunks),2,Value);
+        text(panel,80,49,"READY",Label);field(158,49,std::to_string(stats.lastFrame.horizonCoverageChunks),2,Value);
+        text(panel,7,60,"FAR",Label);field(79,60,std::to_string(stats.lastFrame.horizonTilesSubmitted),6,Value);
+        text(panel,90,60,"WAIT",Label);field(158,60,std::to_string(stats.lastFrame.horizonPending),6,Value);
+    }
     return panel;
 }

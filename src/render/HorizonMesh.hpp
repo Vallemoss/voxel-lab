@@ -7,6 +7,7 @@
 #include "Bounds.hpp"
 #include <vector>
 #include <cstdint>
+struct TerrainRegionSet;
 struct HorizonColumn {int height=0;BlockType type=BlockType::Air;};
 struct HorizonVertex {float x,y,z,u,v;std::uint32_t flags;};
 static_assert(sizeof(HorizonVertex)==24);
@@ -18,5 +19,5 @@ struct HorizonMesh {
  std::vector<std::uint16_t> indices;
  std::size_t columnsSampled=0;
 };
-bool sampleHorizonColumn(const TerrainSettings&,int x,int z,HorizonColumn&);
-HorizonMesh buildHorizonMesh(const TerrainSettings&,int chunkX,int chunkZ,int step);
+bool sampleHorizonColumn(const TerrainSettings&,int x,int z,HorizonColumn&,const TerrainRegionSet* source=nullptr);
+HorizonMesh buildHorizonMesh(const TerrainSettings&,int chunkX,int chunkZ,int step,const TerrainRegionSet* source=nullptr);

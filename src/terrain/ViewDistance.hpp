@@ -16,5 +16,9 @@ inline std::optional<int> parseViewDistance(std::string_view value) {
  if(result.ec!=std::errc{} || result.ptr!=value.data()+value.size() || !validViewDistance(chunks))return {};
  return chunks;
 }
+inline int nextViewDistance(int current,bool reverse=false){
+ if(!validViewDistance(current))return DefaultViewChunks;
+ const int next=current+(reverse?-4:4);return next<MinimumViewChunks?MaximumViewChunks:next>MaximumViewChunks?MinimumViewChunks:next;
+}
 inline bool insideVerticalDomain(int y){return y>=WorldMinimumY && y<=WorldMaximumY;}
 inline int viewRadiusBlocks(int chunks){return validViewDistance(chunks)?chunks*ChunkSize:0;}

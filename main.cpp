@@ -222,8 +222,9 @@ int main(int argc,char* argv[]) {
     }
     PlayerPhysicsState physics;
     InputState input;
+    input.viewDistance=command.viewDistance.value_or(DefaultViewChunks);
     attachInput(window, input);
-    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; 3 Stone; WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset; F3 toggles stats; F4 changes stats size; F10 toggles visual interpolation" << '\n';
+    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; 3 Stone; WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset; F3 toggles stats; F4 changes stats size; F10 toggles visual interpolation; F12 increases view distance, Shift-F12 decreases it" << '\n';
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
     MeshEditDemoState meshDemo;
@@ -345,6 +346,7 @@ int main(int argc,char* argv[]) {
             std::cout << formatEditResult(edit) << '\n';
             // Reverting the last edit in a region can free a cache slot.
             if (terrain && edit.status == EditStatus::Applied) {
+                invalidateHorizon(renderer.horizon,edit.position);
                 loading.cancel();
                 stream.blockedTarget.reset();
                 streamStatus = StreamStatus::Stable;
@@ -407,7 +409,8 @@ int main(int argc,char* argv[]) {
         }
         const bool selectionPrintWasDownForFrame = selectionPrintWasDown;
         selectionPrintWasDown = printSelection;
-        if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,command.viewDistance.value_or(DefaultViewChunks),4,input.frameSeconds)) {
+        if(terrain)renderer.horizon.source=&stream.regions;
+        if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,input.viewDistance,4,input.frameSeconds)) {
             std::cerr << "Failed to prepare distant terrain\n";applicationFailed=true;break;
         }
         const RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);

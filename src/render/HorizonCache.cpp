@@ -24,21 +24,22 @@ bool requestHorizon(HorizonCache& c,const TerrainSettings& settings,int x,int z,
  constexpr int bound=std::numeric_limits<int>::max()/16-40;
  if(!validViewDistance(radius)||!validTerrainSettings(settings)||x < -bound||x>bound||z < -bound||z>bound)return false;
  const bool changed=!c.initialized||!sameSettings(c.settings,settings);
- if(!changed&&x==c.centerX&&z==c.centerZ&&radius==c.radius)return true;
+ if(!changed&&x==c.centerX&&z==c.centerZ&&radius==c.radius&&c.dirty.empty())return true;
  try {
   std::vector<HorizonRequest> queue;queue.reserve((2*radius+1)*(2*radius+1));
   for(int dz=-radius;dz<=radius;++dz)for(int dx=-radius;dx<=radius;++dx){
    const int ring=std::max(std::abs(dx),std::abs(dz));
    const int step=ring<=3?1:ring<=8?2:4;
    HorizonKey key{x+dx,z+dz};auto old=c.tiles.find(key);
-   if(changed||old==c.tiles.end()||old->second.mesh.step!=step)queue.push_back({key,step});
+   if(changed||old==c.tiles.end()||old->second.mesh.step!=step||c.dirty.contains(key))queue.push_back({key,step});
   }
   std::sort(queue.begin(),queue.end(),[&](auto a,auto b){
    auto rank=[&](auto k){int dx=k[0]-x,dz=k[1]-z;return std::tuple{std::max(std::abs(dx),std::abs(dz)),dx*dx+dz*dz,k};};
    return rank(a.key)<rank(b.key);
   });
-  if(changed)c.tiles.clear();
+  if(changed){c.tiles.clear();c.dirty.clear();}
   else for(auto it=c.tiles.begin();it!=c.tiles.end();)if(!inside(it->first,x,z,radius))it=c.tiles.erase(it);else ++it;
+  for(auto it=c.dirty.begin();it!=c.dirty.end();)if(!inside(*it,x,z,radius))it=c.dirty.erase(it);else ++it;
   c.settings=settings;c.centerX=x;c.centerZ=z;c.radius=radius;c.coverage=-1;c.initialized=true;
   c.queue.swap(queue);c.cursor=0;updateCoverage(c);
   return true;
@@ -48,12 +49,16 @@ HorizonProgress advanceHorizon(HorizonCache& c,std::size_t budget) {
  if(!c.initialized||budget==0||budget>64)return HorizonProgress::Failed;
  try {
   for(std::size_t done=0;done<budget&&c.cursor<c.queue.size();++done){
-   const auto request=c.queue[c.cursor];auto mesh=buildHorizonMesh(c.settings,request.key[0],request.key[1],request.step);
+   const auto request=c.queue[c.cursor];auto mesh=buildHorizonMesh(c.settings,request.key[0],request.key[1],request.step,c.source);
    if(!mesh.ready)return HorizonProgress::Failed;
-   HorizonTile tile{std::move(mesh),++c.serial};c.tiles.insert_or_assign(request.key,std::move(tile));++c.cursor;
+   HorizonTile tile{std::move(mesh),++c.serial};c.tiles.insert_or_assign(request.key,std::move(tile));c.dirty.erase(request.key);++c.cursor;
   }
   updateCoverage(c);return c.cursor==c.queue.size()?HorizonProgress::Ready:HorizonProgress::Pending;
  }catch(const std::bad_alloc&){return HorizonProgress::Failed;}
+}
+void invalidateHorizon(HorizonCache& c,const GridPosition& block){
+ const auto p=splitBlockPosition(block).chunk;
+ for(auto offset:std::array<HorizonKey,5>{{{0,0},{1,0},{-1,0},{0,1},{0,-1}}})c.dirty.insert({p.x+offset[0],p.z+offset[1]});
 }
 std::size_t horizonPayloadBytes(const HorizonCache& c){
  std::size_t result=0;for(const auto& [key,tile]:c.tiles){(void)key;result+=tile.mesh.vertices.size()*sizeof(HorizonVertex)+tile.mesh.indices.size()*sizeof(std::uint16_t);}return result;

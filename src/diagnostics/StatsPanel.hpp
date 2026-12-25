@@ -10,7 +10,7 @@
 #include <cstdint>
 
 struct StatsPanel {
-    static constexpr int width = 164, height = 49;
+    static constexpr int width = 164, height = 71;
     using Pixel = std::array<std::uint8_t, 4>;
     // Top row first. OpenGL flips the source rectangle during the blit.
     std::array<Pixel, width * height> pixels{};

@@ -637,7 +637,11 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
             recordIndexedDraw(counters,count);
         }
     }
-    if(renderer.horizonEnabled)drawHorizon(renderer,frustum,counters);
+    if(renderer.horizonEnabled){
+        counters.viewDistanceChunks=renderer.horizon.radius;counters.horizonCoverageChunks=renderer.horizon.coverage;
+        counters.horizonResident=renderer.horizonMeshes.size();counters.horizonPending=renderer.horizon.queue.size()-renderer.horizon.cursor;
+        drawHorizon(renderer,frustum,counters);
+    }
     glDisable(GL_POLYGON_OFFSET_FILL);
     drawSelectionLines(renderer, selection, projection * view, frameBufferWidth, frameBufferHeight, counters);
     return counters;

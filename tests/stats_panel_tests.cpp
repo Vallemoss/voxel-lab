@@ -14,7 +14,7 @@ int main() {
     assert(statsPanelArea(3840, 2160, true).scale == 4);
     assert(statsPanelArea(160, 120).scale == 0);
     for (int width : {176, 320, 960, 1920, 3840}) {
-        for (int height : {122, 180, 540, 1080, 2160}) {
+        for (int height : {166, 180, 540, 1080, 2160}) {
             const auto area = statsPanelArea(width,height);
             assert(area.scale > 0 && area.x >= area.y);
             assert(width - area.x - area.scale*StatsPanel::width == area.y);
