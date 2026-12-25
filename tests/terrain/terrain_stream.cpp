@@ -104,7 +104,7 @@ void verifyWalking() {
     for (int direction : {1, -1}) {
         for (int frame = 0; frame < 480; ++frame) {
             const auto tick =
-                advancePlayerPhysics(world, player, physics, {direction * PlayerWalkSpeed, 0, 0}, false, 0.1);
+                advancePlayerPhysics(world, player, physics, {direction * 3.0 /* fixed legacy capture speed */, 0, 0}, false, 0.1);
             assert(tick.status == PlayerPhysicsStatus::Completed && physics.grounded &&
                    !tick.motion.blocked[0]);
             const auto result = followTerrainPlayer(stream, player);

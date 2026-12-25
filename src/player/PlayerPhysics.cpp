@@ -65,7 +65,7 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
         || state.accumulator < 0.0 || state.accumulator >= PlayerPhysicsTick) return result;
     for (double value : horizontalVelocity) if (!std::isfinite(value)) return result;
     if (horizontalVelocity[1] != 0.0
-        || std::hypot(horizontalVelocity[0], horizontalVelocity[2]) > PlayerWalkSpeed + 1e-6) return result;
+        || std::hypot(horizontalVelocity[0], horizontalVelocity[2]) > PlayerSprintSpeed + 1e-6) return result;
 
     PlayerBody candidate = player;
     PlayerPhysicsState next = state;

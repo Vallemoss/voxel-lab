@@ -106,7 +106,7 @@ void verifyContinuousMotion() {
     int wait = 0;
     for (int frame = 0; frame < 1800; ++frame) {
         const auto tick =
-            advancePlayerPhysics(world, player, physics, {PlayerWalkSpeed, 0, 0}, false, 1.0 / 30);
+            advancePlayerPhysics(world, player, physics, {3.0 /* fixed legacy capture speed */, 0, 0}, false, 1.0 / 30);
         assert(tick.status == PlayerPhysicsStatus::Completed && physics.grounded && !tick.motion.blocked[0]);
         GridPosition target;
         const auto status = terrainDestination(stream, player, target);

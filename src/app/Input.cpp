@@ -4,6 +4,7 @@
 
 #include "Input.hpp"
 #include "Camera.hpp"
+#include "player/PlayerControls.hpp"
 #include "diagnostics/DebugView.hpp"
 #include "render/SceneSpace.hpp"
 
@@ -139,19 +140,11 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
 
     // Ground-plane movement ignores pitch; only a fresh captured Space press requests a jump
     input.jumpRequested = captureWasActive && input.mouseCaptured && !resetPressed && jumpPressed;
-    const float yaw = glm::radians(camera.yawDegrees);
-    const glm::vec3 forward(std::cos(yaw), 0.0f, std::sin(yaw));
-    const glm::vec3 right = glm::normalize(glm::cross(forward, camera.worldUp));
-    glm::vec3 movement(0.0f);
-    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) movement += forward;
-    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) movement -= forward;
-    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) movement += right;
-    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) movement -= right;
-    const float length = glm::length(movement);
-    if (length > 0.0f) {
-        const glm::vec3 velocity = (movement / length) * static_cast<float>(PlayerWalkSpeed);
-        input.requestedVelocity = {velocity.x, 0.0, velocity.z};
-    }
+    const bool shiftDown=glfwGetKey(window,GLFW_KEY_LEFT_SHIFT)==GLFW_PRESS||glfwGetKey(window,GLFW_KEY_RIGHT_SHIFT)==GLFW_PRESS;
+    const int forward=(glfwGetKey(window,GLFW_KEY_W)==GLFW_PRESS)-(glfwGetKey(window,GLFW_KEY_S)==GLFW_PRESS);
+    const int strafe=(glfwGetKey(window,GLFW_KEY_D)==GLFW_PRESS)-(glfwGetKey(window,GLFW_KEY_A)==GLFW_PRESS);
+    input.requestedVelocity=horizontalMovement(glm::radians(double(camera.yawDegrees)),forward,strafe,shiftDown&&!viewDown);
+
 }
 
 } // namespace

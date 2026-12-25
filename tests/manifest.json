@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 92,
+  "cpp_cases": 93,
   "cases": [
     {
       "group": "diagnostics",
@@ -540,6 +540,12 @@
       "group": "diagnostics",
       "case": "streaming_pending_label",
       "path": "tests/diagnostics/streaming_pending_label_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "player",
+      "case": "walk_and_sprint",
+      "path": "tests/player/walk_and_sprint_tests.cpp",
       "previous": null
     }
   ],

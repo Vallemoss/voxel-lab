@@ -7,7 +7,8 @@
 
 #include "PlayerMovement.hpp"
 
-constexpr double PlayerWalkSpeed = 3.0;
+constexpr double PlayerWalkSpeed = 6.0;
+constexpr double PlayerSprintSpeed = 10.0;
 constexpr double PlayerGravity = 20.0; // Downward acceleration, world units/s^2
 constexpr double PlayerJumpSpeed = 7.0; // Initial upward velocity, world units/s
 constexpr double PlayerFallSpeedLimit = 30.0;

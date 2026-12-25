@@ -127,7 +127,7 @@ void invalidAndRollback() {
         assert(body.feet==original&&state.accumulator==0&&!state.jumpPending);
     }
     assert(advancePlayerPhysics(world,body,state,{0,1,0},false,0.01).status==PlayerPhysicsStatus::InvalidInput);
-    assert(advancePlayerPhysics(world,body,state,{4,0,0},false,0.01).status==PlayerPhysicsStatus::InvalidInput);
+    assert(advancePlayerPhysics(world,body,state,{PlayerSprintSpeed+1,0,0},false,0.01).status==PlayerPhysicsStatus::InvalidInput);
     const auto fail=advancePlayerPhysics(world,body,state,{1,0,0},true,0.1,1);
     assert(fail.status!=PlayerPhysicsStatus::Completed&&body.feet==original&&state.accumulator==0);
     assert(state.verticalVelocity==0&&!state.jumpPending&&world.changes.chunks.empty());
