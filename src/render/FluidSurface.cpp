@@ -4,6 +4,7 @@
 
 #include "FluidSurface.hpp"
 #include "BlockMaterials.hpp"
+#include <algorithm>
 namespace {
 constexpr std::array<GridPosition,7> Steps{{{0,0,0},{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}};
 using P=std::array<float,3>;
@@ -28,7 +29,9 @@ FluidMeshData buildFluidSurface(const TerrainRegionSet& source,GridPosition key,
  FluidMeshData result;
  for(int c:{key.x,key.y,key.z})if(c<INT32_MIN/16+1||c>INT32_MAX/16-1)return result;
  std::array<Chunk,7> chunks;
- for(unsigned i=0;i<7;++i){auto d=Steps[i];if(!readTerrainVisualChunk(source,{key.x+d.x,key.y+d.y,key.z+d.z},chunks[i],cache))return result;}
+ if(!readTerrainVisualChunk(source,key,chunks[0],cache))return result;
+ if(std::none_of(chunks[0].blocks.begin(),chunks[0].blocks.end(),isFluid)){result.ready=true;return result;}
+ for(unsigned i=1;i<7;++i){auto d=Steps[i];if(!readTerrainVisualChunk(source,{key.x+d.x,key.y+d.y,key.z+d.z},chunks[i],cache))return result;}
  for(auto type:{BlockType::Water,BlockType::Lava}){
   auto begin=result.indices.size();
   for(int y=0;y<16;++y)for(int z=0;z<16;++z)for(int x=0;x<16;++x){
