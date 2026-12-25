@@ -335,6 +335,9 @@ int main(int argc, char** argv) {
         renderer.environment.fogEnabled=true;assert(image(renderer,camera)!=clear);
         renderer.environment.effectsEnabled=false;
         auto counters=drawFrame(renderer,camera,{},320,180);assert(counters.drawCalls>20);
+        assert(updateChunkBorders(renderer,stream.center));renderer.showChunkBorders=true;
+        assert(image(renderer,camera)!=after);auto grid=drawFrame(renderer,camera,{},320,180);assert(grid.lineVerticesSubmitted==208);
+        renderer.showChunkBorders=false;assert(image(renderer,camera)==after);
         for(const auto& [key,tile]:renderer.horizonMeshes){(void)key;assert(tile.vao&&tile.vbo&&tile.ebo&&tile.bytes>0);}
         assert(glGetError()==GL_NO_ERROR);
         std::ofstream output(argv[2],std::ios::binary);output.write(reinterpret_cast<const char*>(after.data()),after.size());output.close();assert(output);

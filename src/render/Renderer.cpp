@@ -5,6 +5,7 @@
 #include "Renderer.hpp"
 #include "Atlas.hpp"
 #include "HorizonRenderer.hpp"
+#include "diagnostics/DebugView.hpp"
 #include "TextureQuality.hpp"
 #include "PackedVertex.hpp"
 #include "diagnostics/LoadingTimings.hpp"
@@ -589,6 +590,17 @@ bool synchronizeMeshes(RendererState& renderer, World& world, MeshUpdateStats& s
     return true;
 }
 
+bool updateChunkBorders(RendererState& r,GridPosition center){
+ if(r.bordersReady&&samePosition(r.borderCenter,center))return true;
+ auto chunks=makeChunkBorderLines(center,16),regions=makeChunkBorderLines(center,32);
+ if(!r.borderVao){glGenVertexArrays(1,&r.borderVao);glGenBuffers(1,&r.borderVbo);}
+ if(!r.borderVao||!r.borderVbo)return false;
+ r.borderChunkVertices=GLsizei(chunks.size());r.borderRegionVertices=GLsizei(regions.size());chunks.insert(chunks.end(),regions.begin(),regions.end());
+ glBindVertexArray(r.borderVao);glBindBuffer(GL_ARRAY_BUFFER,r.borderVbo);glBufferData(GL_ARRAY_BUFFER,chunks.size()*sizeof(chunks[0]),chunks.data(),GL_STATIC_DRAW);
+ glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(chunks[0]),nullptr);glEnableVertexAttribArray(0);glBindVertexArray(0);
+ r.borderCenter=center;r.bordersReady=glGetError()==GL_NO_ERROR;return r.bordersReady;
+}
+
 // Draw cached buffers; edits are synchronized before this function
 RenderCounters drawFrame(const RendererState& renderer, const CameraState& camera, const RaycastResult& selection, int frameBufferWidth, int frameBufferHeight) {
     RenderCounters counters;
@@ -658,11 +670,19 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
         drawHorizon(renderer,frustum,counters);
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
+    if(renderer.showChunkBorders&&renderer.bordersReady){
+        glUseProgram(renderer.lineProgram);glBindVertexArray(renderer.borderVao);glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);
+        const auto transform=projection*view;glUniformMatrix4fv(renderer.lineTransformLocation,1,GL_FALSE,glm::value_ptr(transform));
+        glUniform3f(renderer.lineColorLocation,.2f,.85f,1);glDrawArrays(GL_LINES,0,renderer.borderChunkVertices);recordLineDraw(counters,renderer.borderChunkVertices);
+        glUniform3f(renderer.lineColorLocation,1,.75f,.15f);glDrawArrays(GL_LINES,renderer.borderChunkVertices,renderer.borderRegionVertices);recordLineDraw(counters,renderer.borderRegionVertices);
+        glDepthMask(GL_TRUE);glEnable(GL_DEPTH_TEST);
+    }
     drawSelectionLines(renderer, selection, projection * view, frameBufferWidth, frameBufferHeight, counters);
     return counters;
 }
 
 void shutdownRenderer(RendererState& renderer) {
+    glDeleteVertexArrays(1,&renderer.borderVao);glDeleteBuffers(1,&renderer.borderVbo);renderer.borderVao=renderer.borderVbo=0;renderer.bordersReady=false;
     releaseHorizonRenderer(renderer);
     glDeleteProgram(renderer.skyProgram);glDeleteVertexArrays(1,&renderer.skyVao);
     renderer.skyProgram=renderer.skyVao=0;

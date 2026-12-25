@@ -46,6 +46,14 @@ Glyph glyph(char c) {
     case 'V': return {17,17,17,17,17,10,4};
     case 'I': return {14,4,4,4,4,4,14};
     case 'T': return {31,4,4,4,4,4,4};
+    case 'C': return {14,17,16,16,16,17,14};
+    case 'H': return {17,17,17,31,17,17,17};
+    case 'K': return {17,18,20,24,20,18,17};
+    case 'N': return {17,25,21,19,17,17,17};
+    case 'O': return {14,17,17,17,17,17,14};
+    case 'L': return {16,16,16,16,16,16,31};
+    case 'E': return {31,16,16,30,16,16,31};
+    case 'G': return {14,17,16,23,17,17,15};
     case '-': return {0,0,0,14,0,0,0};
     case '.': return {0,0,0,0,0,6,6};
     default: return {};
@@ -80,7 +88,7 @@ PanelArea statsPanelArea(int width, int height, bool large) {
     return {width - scale*(StatsPanel::width+6), 6*scale, scale};
 }
 
-StatsPanel makeStatsPanel(const FrameStatistics& stats, const std::array<double, 3>& feet) {
+StatsPanel makeStatsPanel(const FrameStatistics& stats, const std::array<double, 3>& feet,const DebugView* debug) {
     StatsPanel panel;
     panel.pixels.fill(Background);
     for (int y = 0; y < panel.height; ++y)
@@ -98,6 +106,14 @@ StatsPanel makeStatsPanel(const FrameStatistics& stats, const std::array<double,
         auto pos = number(feet[i], 1);
         if (pos.size() > 6) pos = number(feet[i], 0);
         field(74 + i*42, 16, pos, 6, Value);
+    }
+    if(debug&&debug->valid){
+        text(panel,7,27,"CHK",Label);text(panel,7,38,"REG",Label);
+        for(int i=0;i<3;++i){const std::array<int,3> ch{debug->chunk.x,debug->chunk.y,debug->chunk.z},rg{debug->region.x,debug->region.y,debug->region.z};
+            field(74+i*42,27,std::to_string(ch[i]),6,Value);field(74+i*42,38,std::to_string(rg[i]),6,Value);}
+        text(panel,7,49,"FACE",Label);field(104,49,debug->facing,8,Value);text(panel,110,49,"P",Label);field(158,49,number(debug->pitch,1),6,Value);
+        text(panel,7,60,"LOCAL",Label);field(158,60,std::to_string(debug->local.x)+" "+std::to_string(debug->local.y)+" "+std::to_string(debug->local.z),15,Value);
+        return panel;
     }
     text(panel, 7, 27, "QUADS", Label);
     field(158, 27, stats.sampleCount ? std::to_string(stats.lastFrame.indicesSubmitted / 6) : "--", 15, Value);

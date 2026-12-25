@@ -413,6 +413,10 @@ int main(int argc,char* argv[]) {
         if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,input.viewDistance,4,input.frameSeconds)) {
             std::cerr << "Failed to prepare distant terrain\n";applicationFailed=true;break;
         }
+        renderer.showChunkBorders=input.showChunkBorders;
+        if(input.showChunkBorders&&!updateChunkBorders(renderer,terrain?stream.center:GridPosition{})){applicationFailed=true;break;}
+        const auto debugView=inspectDebugView(player.feet,{forward.x,forward.y,forward.z},camera.pitchDegrees);
+        if(printSelection&&!selectionPrintWasDownForFrame)std::cout<<formatDebugView(debugView)<<'\n';
         const RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         if (printSelection && !selectionPrintWasDownForFrame) {
             std::cout << "Chunk meshes: considered " << counters.meshesConsidered << "; submitted "
@@ -420,7 +424,7 @@ int main(int argc,char* argv[]) {
                 << " | frustum " << (renderer.frustumCullingEnabled ? "on" : "off") << '\n';
         }
         if (input.showStats) {
-            if (refreshOverlay && !overlay.refresh(makeStatsPanel(displayedStats, player.feet))) {
+            if (refreshOverlay && !overlay.refresh(makeStatsPanel(displayedStats, player.feet,input.extendedStats?&debugView:nullptr))) {
                 std::cerr << "Statistics display unavailable\n";
                 input.showStats = false;
             }

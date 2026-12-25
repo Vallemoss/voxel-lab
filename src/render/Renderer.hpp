@@ -76,6 +76,10 @@ struct RendererState {
     GLint lightingLocation=-1,sunLocation=-1,ambientLocation=-1,sunColorLocation=-1;
     GLuint blockAtlas = 0;
     GLuint shaderProgram = 0;
+    bool showChunkBorders=false,bordersReady=false;
+    GridPosition borderCenter{};
+    GLuint borderVao=0,borderVbo=0;
+    GLsizei borderChunkVertices=0,borderRegionVertices=0;
     GLuint lineProgram = 0;
     GLuint lineVao = 0;
     GLuint lineVbo = 0;
@@ -99,6 +103,7 @@ struct RendererState {
     RendererState& operator=(const RendererState&) = delete;
 };
 
+bool updateChunkBorders(RendererState&,GridPosition center);
 // Fresh state, current context and loaded GLAD; include all present chunks
 bool initializeRenderer(RendererState& renderer, World& world);
 // The target World stays immutable until commit. Missing and air-only chunks consume only the key budget.

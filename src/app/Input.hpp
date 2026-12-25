@@ -30,6 +30,8 @@ struct InputState {
     std::array<bool,5> visualKeys{};
     int viewDistance=DefaultViewChunks;
     bool viewDistanceWasDown=false;
+    bool showChunkBorders=false,extendedStats=false,debugChordUsed=false;
+    bool debugGWasDown=false,debugHWasDown=false,debugCWasDown=false;
     bool showStats = false;
     bool statsWasDown = false;
     bool largeStats = false;

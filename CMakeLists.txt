@@ -103,7 +103,8 @@ target_compile_options(voxel_benchmark_scene PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_benchmark_scene PUBLIC voxel_world)
 
 # Diagnostics data and formatting: independent of graphics
-add_library(voxel_diagnostics STATIC src/diagnostics/Performance.cpp src/diagnostics/StatsPanel.cpp)
+add_library(voxel_diagnostics STATIC src/diagnostics/Performance.cpp src/diagnostics/StatsPanel.cpp src/diagnostics/DebugView.cpp)
+target_link_libraries(voxel_diagnostics PUBLIC voxel_world)
 target_include_directories(voxel_diagnostics PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_diagnostics PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -718,4 +719,11 @@ if(BUILD_TESTING)
  target_link_libraries(deep_excavation_tests PRIVATE voxel_persistence voxel_terrain_stream)
  target_compile_options(deep_excavation_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
  add_test(NAME deep_excavation_data COMMAND deep_excavation_tests)
+endif()
+
+if(BUILD_TESTING)
+ add_executable(debug_view_tests tests/diagnostics/debug_view_tests.cpp)
+ target_link_libraries(debug_view_tests PRIVATE voxel_diagnostics)
+ target_compile_options(debug_view_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+ add_test(NAME debug_view_data COMMAND debug_view_tests)
 endif()

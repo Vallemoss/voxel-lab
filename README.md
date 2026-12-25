@@ -12,9 +12,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven 3D terrain streaming, safe spawn, back-face culling and frustum culling.
 - A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
-- 68 C++ tests, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
+- 69 C++ tests, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.91 signed-height worlds now retain up to 32 inactive regions, while legacy profiles retain their existing eight-region contract. [Caves and biomes](https://github.com/Vallemoss/voxel-lab/wiki/Caves-and-Biomes) records contracts, limitations and measurements.
+Checkpoint 3.92 adds F3+G chunk/region wireframes, F3+H compact chunk/local/region/facing information and F3+C explicit clipboard copying. [Caves and biomes](https://github.com/Vallemoss/voxel-lab/wiki/Caves-and-Biomes) records contracts, limitations and measurements.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 

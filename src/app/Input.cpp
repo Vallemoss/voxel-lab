@@ -4,6 +4,8 @@
 
 #include "Input.hpp"
 #include "Camera.hpp"
+#include "diagnostics/DebugView.hpp"
+#include "render/SceneSpace.hpp"
 
 #include <GLFW/glfw3.h>
 #include <cmath>
@@ -74,7 +76,17 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     if(viewDown&&!input.viewDistanceWasDown)input.viewDistance=nextViewDistance(input.viewDistance,glfwGetKey(window,GLFW_KEY_LEFT_SHIFT)==GLFW_PRESS||glfwGetKey(window,GLFW_KEY_RIGHT_SHIFT)==GLFW_PRESS);
     input.viewDistanceWasDown=viewDown;
     const bool statsDown = glfwGetKey(window, GLFW_KEY_F3) == GLFW_PRESS;
-    if (statsDown && !input.statsWasDown) input.showStats = !input.showStats;
+    if(statsDown&&!input.statsWasDown)input.debugChordUsed=false;
+    const bool g=glfwGetKey(window,GLFW_KEY_G)==GLFW_PRESS,h=glfwGetKey(window,GLFW_KEY_H)==GLFW_PRESS,c=glfwGetKey(window,GLFW_KEY_C)==GLFW_PRESS;
+    if(statsDown&&g&&!input.debugGWasDown){input.showChunkBorders=!input.showChunkBorders;input.debugChordUsed=true;}
+    if(statsDown&&h&&!input.debugHWasDown){input.extendedStats=!input.extendedStats;input.showStats=true;input.debugChordUsed=true;}
+    if(statsDown&&c&&!input.debugCWasDown){
+        auto world=renderToWorldPoint({camera.position.x,camera.position.y,camera.position.z});auto forward=cameraForward(camera);
+        auto text=formatDebugView(inspectDebugView(world,{forward.x,forward.y,forward.z},camera.pitchDegrees));
+        glfwSetClipboardString(window,text.c_str());input.debugChordUsed=true;
+    }
+    if(!statsDown&&input.statsWasDown&&!input.debugChordUsed)input.showStats=!input.showStats;
+    input.debugGWasDown=g;input.debugHWasDown=h;input.debugCWasDown=c;
     input.statsWasDown = statsDown;
     const bool sizeDown = glfwGetKey(window, GLFW_KEY_F4) == GLFW_PRESS;
     if (sizeDown && !input.sizeWasDown) {

@@ -6,6 +6,7 @@
 #define VOXEL_LAB_STATS_PANEL_HPP
 
 #include "Performance.hpp"
+#include "DebugView.hpp"
 #include <array>
 #include <cstdint>
 
@@ -21,6 +22,6 @@ struct PanelArea {
 };
 
 PanelArea statsPanelArea(int width, int height, bool large = false);
-StatsPanel makeStatsPanel(const FrameStatistics& stats, const std::array<double, 3>& feet);
+StatsPanel makeStatsPanel(const FrameStatistics& stats, const std::array<double, 3>& feet,const DebugView* debug=nullptr);
 
 #endif
