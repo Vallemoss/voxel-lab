@@ -10,6 +10,8 @@
 #include <cmath>
 #include <tuple>
 #include <new>
+#include <chrono>
+#include <numeric>
 namespace {
 bool desired(const RendererState& r,HorizonKey k,GridPosition center) {
  if(r.volumeTarget)return r.volumeTarget->contains(k);
@@ -39,8 +41,8 @@ bool volumeWindowReady(const RendererState& r,GridPosition center) {
   if(!r.volumeColumns.contains({x,z}))return false;
  return true;
 }
-bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPosition center,const std::array<double,3>& eye,std::size_t budget) {
- if(budget==0||budget>64)return false;
+bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPosition center,const std::array<double,3>& eye,std::size_t budget,double cpuBudgetMilliseconds) {
+ if(budget==0||budget>64||!std::isfinite(cpuBudgetMilliseconds)||cpuBudgetMilliseconds<0)return false;
  if(r.exactRadiusChunks){r.volumeTarget=visualColumnWindow(eye,r.exactRadiusChunks);if(!r.volumeTarget)return false;}
  try {
   if(r.volumePendingKey&&!desired(r,*r.volumePendingKey,center)){release(r.volumePending);r.volumePendingKey.reset();}
@@ -61,13 +63,20 @@ bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPo
     if(farthest==r.volumeColumns.end())return false;
     release(farthest->second);r.volumeColumns.erase(farthest);
    }
-   r.volumePendingKey=keys.front();r.volumeNextY=-16;r.volumePending.reserve(33);
+   r.volumePendingKey=keys.front();r.volumeNextIndex=0;r.volumePreparedY.clear();r.volumePending.reserve(33);
+   std::iota(r.volumeYOrder.begin(),r.volumeYOrder.end(),-16);
+   std::stable_sort(r.volumeYOrder.begin(),r.volumeYOrder.end(),[&](int a,int b){return std::abs(a*16.0+7.5-eye[1])<std::abs(b*16.0+7.5-eye[1]);});
+   r.volumeNextY=r.volumeYOrder.front();
   }
-  for(std::size_t n=0;n<budget&&r.volumeNextY<=16;++n,++r.volumeNextY) {
-   auto k=*r.volumePendingKey;
-   if(!replace(r.volumePending,source,{k[0],r.volumeNextY,k[1]},r.volumeCachingEnabled?&r.volumeCpuCache:nullptr))return false;
+  const auto start=std::chrono::steady_clock::now();
+  for(std::size_t n=0;n<budget&&r.volumeNextIndex<33;++n) {
+   if(n&&cpuBudgetMilliseconds>0&&std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count()>=cpuBudgetMilliseconds)break;
+   auto k=*r.volumePendingKey;const int y=r.volumeYOrder[r.volumeNextIndex];
+   if(!replace(r.volumePending,source,{k[0],y,k[1]},r.volumeCachingEnabled?&r.volumeCpuCache:nullptr))return false;
+   r.volumePreparedY.insert(y);++r.volumeNextIndex;
+   r.volumeNextY=r.volumeNextIndex<33?r.volumeYOrder[r.volumeNextIndex]:17;
   }
-  if(r.volumeNextY>16) {
+  if(r.volumeNextIndex==33) {
    auto [it,inserted]=r.volumeColumns.try_emplace(*r.volumePendingKey);
    if(!inserted)release(it->second);
    it->second.swap(r.volumePending);r.volumePendingKey.reset();
@@ -82,7 +91,7 @@ bool refreshVolumeEdit(RendererState& r,const TerrainRegionSet& source,GridPosit
   for(auto key:changes.chunks) {
    HorizonKey column{key[0],key[2]};
    if(auto it=r.volumeColumns.find(column);it!=r.volumeColumns.end())if(!replace(it->second,source,key,r.volumeCachingEnabled?&r.volumeCpuCache:nullptr))return false;
-   if(r.volumePendingKey==column&&key[1]<r.volumeNextY)if(!replace(r.volumePending,source,key,r.volumeCachingEnabled?&r.volumeCpuCache:nullptr))return false;
+   if(r.volumePendingKey==column&&r.volumePreparedY.contains(key[1]))if(!replace(r.volumePending,source,key,r.volumeCachingEnabled?&r.volumeCpuCache:nullptr))return false;
   }
   return true;
  }catch(const std::bad_alloc&){return false;}

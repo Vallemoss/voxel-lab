@@ -80,7 +80,9 @@ struct RendererState {
  std::map<HorizonKey,std::vector<GpuChunkMesh>> volumeColumns;
  std::optional<HorizonKey> volumePendingKey;
  std::vector<GpuChunkMesh> volumePending;
- int volumeNextY=-16;
+ int volumeNextY=-16,volumeNextIndex=0;
+ std::array<int,33> volumeYOrder{};
+ std::set<int> volumePreparedY;
  int exactRadiusChunks=0;
  std::optional<VisualColumnWindow> volumeTarget;
  TerrainVisualCache volumeCpuCache;
