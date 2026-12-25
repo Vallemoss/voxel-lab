@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#pragma once
+#include "terrain/Terrain.hpp"
+#include "Bounds.hpp"
+#include <vector>
+#include <cstdint>
+struct HorizonColumn {int height=0;BlockType type=BlockType::Air;};
+struct HorizonVertex {float x,y,z,u,v;std::uint32_t flags;};
+static_assert(sizeof(HorizonVertex)==24);
+struct HorizonMesh {
+ bool ready=false;
+ int chunkX=0,chunkZ=0,step=1;
+ Bounds3 bounds;
+ std::vector<HorizonVertex> vertices;
+ std::vector<std::uint16_t> indices;
+ std::size_t columnsSampled=0;
+};
+bool sampleHorizonColumn(const TerrainSettings&,int x,int z,HorizonColumn&);
+HorizonMesh buildHorizonMesh(const TerrainSettings&,int chunkX,int chunkZ,int step);
