@@ -225,6 +225,7 @@ int main(int argc, char** argv) {
     }
     const auto intact = image(renderer, camera);
     renderer.environment.effectsEnabled=true;
+    assert(renderer.skyProgram && renderer.skyVao);
     auto lit=image(renderer,camera);
     assert(lit!=intact);
     renderer.environment.clock.phase=0;

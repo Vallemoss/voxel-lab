@@ -20,6 +20,7 @@ struct RenderCounters {
     std::size_t meshesConsidered = 0;
     std::size_t meshesSubmitted = 0;
     std::size_t meshesCulled = 0;
+    std::size_t nonIndexedTriangles = 0;
 };
 
 struct FrameStatistics {

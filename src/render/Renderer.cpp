@@ -291,6 +291,60 @@ void drawSelectionLines(const RendererState& renderer, const RaycastResult& sele
 
 } // namespace
 
+
+namespace {
+bool initializeSky(RendererState& r) {
+    const char* vs=R"GLSL(#version 330 core
+out vec2 screenUv;
+void main(){
+ vec2 p=vec2((gl_VertexID==1)?3.0:-1.0,(gl_VertexID==2)?3.0:-1.0);
+ screenUv=p*0.5+0.5;gl_Position=vec4(p,0,1);
+}
+)GLSL";
+    const char* fs=R"GLSL(#version 330 core
+in vec2 screenUv;
+uniform mat4 inverseClip;
+uniform vec3 eye,sun,zenith,horizon;
+out vec4 FragColor;
+void main(){
+ vec4 farPoint=inverseClip*vec4(screenUv*2.0-1.0,1,1);
+ vec3 ray=normalize(farPoint.xyz/farPoint.w-eye);
+ vec3 color=mix(horizon,zenith,pow(clamp(ray.y,0.0,1.0),0.6));
+ float daylight=smoothstep(-0.12,0.08,sun.y);
+ float dusk=exp(-abs(sun.y)*10.0)*exp(-abs(ray.y)*6.0);
+ color+=vec3(0.20,0.07,0.01)*dusk;
+ color+=vec3(1.0,0.79,0.42)*smoothstep(0.9990,0.9997,dot(ray,sun))*daylight;
+ color+=vec3(0.42,0.49,0.64)*smoothstep(0.9992,0.99975,dot(ray,-sun))*(1.0-daylight);
+ float stars=step(0.9987,fract(sin(dot(floor(ray*230.0),vec3(12.9898,78.233,33.151)))*43758.5453));
+ color+=vec3(0.6,0.63,0.7)*stars*(1.0-daylight)*smoothstep(0.0,0.2,ray.y);
+ FragColor=vec4(color,1);
+}
+)GLSL";
+    r.skyProgram=createShaderProgram(vs,fs);
+    if(!r.skyProgram)return false;
+    glGenVertexArrays(1,&r.skyVao);
+    r.skyInverse=glGetUniformLocation(r.skyProgram,"inverseClip");
+    r.skyEye=glGetUniformLocation(r.skyProgram,"eye");
+    r.skySun=glGetUniformLocation(r.skyProgram,"sun");
+    r.skyTop=glGetUniformLocation(r.skyProgram,"zenith");
+    r.skyHorizon=glGetUniformLocation(r.skyProgram,"horizon");
+    return r.skyVao && r.skyInverse>=0 && r.skyEye>=0 && r.skySun>=0 && r.skyTop>=0 && r.skyHorizon>=0;
+}
+void drawSky(const RendererState& r,const glm::mat4& clip,const CameraState& camera) {
+    auto sun=sampleSun(r.environment.clock.phase);
+    auto top=skyZenith(sun.daylight),horizon=skyHorizon(sun.daylight);
+    auto inverse=glm::inverse(clip);
+    glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);glDisable(GL_CULL_FACE);
+    glUseProgram(r.skyProgram);
+    glUniformMatrix4fv(r.skyInverse,1,GL_FALSE,glm::value_ptr(inverse));
+    glUniform3fv(r.skyEye,1,glm::value_ptr(camera.position));
+    glUniform3fv(r.skySun,1,sun.direction.data());
+    glUniform3fv(r.skyTop,1,top.data());glUniform3fv(r.skyHorizon,1,horizon.data());
+    glBindVertexArray(r.skyVao);glDrawArrays(GL_TRIANGLES,0,3);glBindVertexArray(0);
+    glDepthMask(GL_TRUE);glEnable(GL_DEPTH_TEST);glEnable(GL_CULL_FACE);
+}
+}
+
 bool initializeRenderer(RendererState& renderer, World& world) {
     try {
         if (!checkGlErrors("before renderer setup")) return false;
@@ -391,6 +445,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             shutdownRenderer(renderer);
             return false;
         }
+        if(!initializeSky(renderer)){shutdownRenderer(renderer);return false;}
         if (!initializeLinePass(renderer)) {
             shutdownRenderer(renderer);
             return false;
@@ -549,6 +604,10 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     const Frustum frustum = renderer.frustumCullingEnabled ? extractFrustum(clipMatrix) : Frustum{};
     glViewport(0, 0, frameBufferWidth, frameBufferHeight);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    if(renderer.environment.effectsEnabled && renderer.environment.skyEnabled){
+        drawSky(renderer,projection*view,camera);
+        ++counters.drawCalls;++counters.nonIndexedTriangles;
+    }
     glUseProgram(renderer.shaderProgram);
     const auto sun=sampleSun(renderer.environment.clock.phase);
     glUniform1i(renderer.lightingLocation,renderer.environment.effectsEnabled && renderer.environment.lightingEnabled);
@@ -592,6 +651,8 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
 }
 
 void shutdownRenderer(RendererState& renderer) {
+    glDeleteProgram(renderer.skyProgram);glDeleteVertexArrays(1,&renderer.skyVao);
+    renderer.skyProgram=renderer.skyVao=0;
     glDeleteTextures(1,&renderer.stoneTexture);renderer.stoneTexture=0;
     glBindVertexArray(0);
     glUseProgram(0);

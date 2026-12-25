@@ -33,7 +33,7 @@ void recordLineDraw(RenderCounters& counters, std::size_t vertexCount) {
 }
 
 std::size_t submittedTriangles(const RenderCounters& counters) {
-    return counters.indicesSubmitted / 3;
+    return counters.indicesSubmitted / 3 + counters.nonIndexedTriangles;
 }
 
 bool recordFrameSample(PerformanceState& performance, double frameSeconds, const RenderCounters& counters) {

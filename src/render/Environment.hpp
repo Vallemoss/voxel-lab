@@ -33,6 +33,12 @@ inline SunState sampleSun(double phase) {
     return {{c*0.6f,y,c*0.8f},{0.12f+day*0.25f,0.15f+day*0.24f,0.23f+day*0.17f},
             {0.78f,0.77f-warm*0.18f,0.69f-warm*0.25f},day};
 }
+inline std::array<float,3> skyHorizon(float day) {
+    return {0.06f+0.68f*day,0.08f+0.71f*day,0.15f+0.60f*day};
+}
+inline std::array<float,3> skyZenith(float day) {
+    return {0.018f+0.20f*day,0.028f+0.43f*day,0.065f+0.66f*day};
+}
 struct Environment {
     DayClock clock;
     bool effectsEnabled=false;

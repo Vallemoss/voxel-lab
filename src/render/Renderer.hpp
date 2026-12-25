@@ -54,6 +54,8 @@ struct MeshBatch {
 enum class MeshProgress { Pending, Ready, Failed };
 
 struct RendererState {
+    GLuint skyProgram=0,skyVao=0;
+    GLint skyInverse=-1,skyEye=-1,skySun=-1,skyTop=-1,skyHorizon=-1;
     Environment environment;
     GLint lightingLocation=-1,sunLocation=-1,ambientLocation=-1,sunColorLocation=-1;
     GLuint stoneTexture = 0;
