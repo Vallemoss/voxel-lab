@@ -23,6 +23,7 @@ struct BenchmarkCommand {
     bool help=false;
     std::optional<TerrainProfile> world;
     std::optional<TextureQuality> textureQuality;
+    std::optional<int> viewDistance;
     std::optional<std::uint32_t> seed;
     std::optional<std::filesystem::path> loadWorld, saveWorld;
     BenchmarkCase scene=BenchmarkCase::Overview;

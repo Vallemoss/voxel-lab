@@ -13,6 +13,7 @@
 #include "src/app/Input.hpp"
 #include "src/app/TerrainLoading.hpp"
 #include "src/render/Renderer.hpp"
+#include "src/render/HorizonRenderer.hpp"
 #include "src/render/StatsOverlay.hpp"
 #include "src/world/World.hpp"
 #include "src/diagnostics/Performance.hpp"
@@ -81,7 +82,7 @@ int main(int argc,char* argv[]) {
         std::cerr << "Invalid arguments: " << command.error << '\n';return 2;
     }
     if (command.help) {
-        std::cout << "Usage: voxel.exe [--world classic|uplands|strata|hollows|frontier|frontier-legacy|reaches] [--seed N] [--textures low|medium|high] [--load PATH] [--save NEW_PATH] [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
+        std::cout << "Usage: voxel.exe [--world classic|uplands|strata|hollows|frontier|frontier-legacy|reaches] [--seed N] [--textures low|medium|high] [--view-distance 12..32] [--load PATH] [--save NEW_PATH] [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
     }
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
@@ -406,6 +407,9 @@ int main(int argc,char* argv[]) {
         }
         const bool selectionPrintWasDownForFrame = selectionPrintWasDown;
         selectionPrintWasDown = printSelection;
+        if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,command.viewDistance.value_or(DefaultViewChunks))) {
+            std::cerr << "Failed to prepare distant terrain\n";applicationFailed=true;break;
+        }
         const RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         if (printSelection && !selectionPrintWasDownForFrame) {
             std::cout << "Chunk meshes: considered " << counters.meshesConsidered << "; submitted "

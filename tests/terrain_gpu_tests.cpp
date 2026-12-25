@@ -5,6 +5,8 @@
 #include "app/TerrainLoading.hpp"
 #include "BuildInfo.hpp"
 #include "render/Renderer.hpp"
+#include "render/HorizonRenderer.hpp"
+#include "render/SceneSpace.hpp"
 #include "render/PackedVertex.hpp"
 #include "render/StatsOverlay.hpp"
 #include "app/Camera.hpp"
@@ -239,10 +241,11 @@ void visualBenchmark(GLFWwindow* window,RendererState& renderer,CameraState came
 
 int main(int argc, char** argv) {
     const bool measure = argc >= 2 && std::string_view(argv[1]) == "--panel-benchmark";
+    const bool wide=argc==3 && std::string_view(argv[1])=="--horizon-probe";
     const bool textureReview=argc==3 && std::string_view(argv[1])=="--texture-review";
     const bool visual = argc==3 && std::string_view(argv[1])=="--visual-benchmark";
     const bool frontierFrame = argc == 3 && (std::string_view(argv[1]) == "--frontier-frame" || visual || textureReview);
-    const bool terrainFrame = frontierFrame || (argc == 3 && std::string_view(argv[1]) == "--world-frame");
+    const bool terrainFrame = wide || frontierFrame || (argc == 3 && std::string_view(argv[1]) == "--world-frame");
     if (terrainFrame && std::filesystem::exists(argv[2])) return 3;
     if (argc > 3 || (!measure && !terrainFrame && argc != 1 && (argc != 3 || std::string_view(argv[1]) != "--frames"))) return 2;
     if (!glfwInit()) {
@@ -260,7 +263,7 @@ int main(int argc, char** argv) {
     glfwSwapInterval(0);
     std::cout << "GPU: " << glGetString(GL_RENDERER) << '\n';
 
-    TerrainStream stream(terrainFrame ? terrainPreset(frontierFrame ? TerrainProfile::Frontier : TerrainProfile::Hollows,1337) : TerrainSettings{});
+    TerrainStream stream(terrainFrame ? terrainPreset(wide ? TerrainProfile::Reaches : frontierFrame ? TerrainProfile::Frontier : TerrainProfile::Hollows,1337) : TerrainSettings{});
     PlayerBody player;
     auto& world = stream.regions.active;
     assert(resetTerrainStream(stream, player) == StreamStatus::Updated);
@@ -273,6 +276,21 @@ int main(int argc, char** argv) {
     camera.yawDegrees = glm::degrees(std::atan2(direction.z, direction.x));
     camera.pitchDegrees = glm::degrees(std::asin(direction.y));
 
+    if(wide){
+        const auto eye=worldToRenderPoint({player.feet[0]+36,player.feet[1]+70,player.feet[2]+60});
+        camera.position={float(eye[0]),float(eye[1]),float(eye[2])};camera.yawDegrees=-120;camera.pitchDegrees=-32;
+        renderer.farPlane=240;
+        const auto before=image(renderer,camera);
+        for(int i=0;i<20 && renderer.horizon.coverage<12;++i)assert(updateHorizonRenderer(renderer,stream.regions.settings,stream.center,player.feet,12,64));
+        assert(renderer.horizon.coverage==12 && renderer.horizonMeshes.size()==625);
+        const auto after=image(renderer,camera);assert(before!=after);
+        auto counters=drawFrame(renderer,camera,{},320,180);assert(counters.drawCalls>20);
+        for(const auto& [key,tile]:renderer.horizonMeshes){(void)key;assert(tile.vao&&tile.vbo&&tile.ebo&&tile.bytes>0);}
+        assert(glGetError()==GL_NO_ERROR);
+        std::ofstream output(argv[2],std::ios::binary);output.write(reinterpret_cast<const char*>(after.data()),after.size());output.close();assert(output);
+        shutdownRenderer(renderer);assert(renderer.horizonMeshes.empty());assert(glGetError()==GL_NO_ERROR);
+        glfwDestroyWindow(window);glfwTerminate();return 0;
+    }
     if(textureReview){
         std::filesystem::path root(argv[2]);
         assert(std::filesystem::create_directories(root));

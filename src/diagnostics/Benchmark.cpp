@@ -4,6 +4,7 @@
 
 #include "Benchmark.hpp"
 #include "GpuTiming.hpp"
+#include "terrain/ViewDistance.hpp"
 #include <chrono>
 #include <charconv>
 #include <algorithm>
@@ -69,6 +70,10 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
         if (arg=="--help") {
             if (argc!=2) return invalidCommand("--help must be used alone");
             result.help=true;
+        } else if(arg=="--view-distance") {
+            if(result.viewDistance || ++i>=argc || !argv[i])return invalidCommand("expected one view distance");
+            result.viewDistance=parseViewDistance(argv[i]);
+            if(!result.viewDistance)return invalidCommand("view distance must be 12..32 chunks");
         } else if(arg=="--textures") {
             if(result.textureQuality || ++i>=argc || !argv[i])return invalidCommand("expected one texture quality");
             const std::string_view quality(argv[i]);
@@ -135,6 +140,7 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
     if (haveGpuFlag && !result.enabled) return invalidCommand("--gpu-timing requires --benchmark");
     if (haveSceneFlag && !result.enabled) return invalidCommand("--benchmark-scene requires --benchmark");
     if (haveSwapFlag && !result.enabled) return invalidCommand("--no-vsync requires --benchmark");
+    if(result.enabled && result.viewDistance)return invalidCommand("fixed benchmarks reject view-distance overrides");
     if(result.enabled && result.textureQuality)return invalidCommand("fixed render benchmarks use low textures");
     result.valid=true;
     return result;

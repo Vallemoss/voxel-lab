@@ -4,6 +4,7 @@
 
 #include "Renderer.hpp"
 #include "Atlas.hpp"
+#include "HorizonRenderer.hpp"
 #include "TextureQuality.hpp"
 #include "PackedVertex.hpp"
 #include "diagnostics/LoadingTimings.hpp"
@@ -340,6 +341,10 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         // Shader sources
         const char* vertexSource = R"GLSL(#version 330 core
     layout(location = 0) in uvec4 corner;
+    layout(location = 1) in vec3 distantPosition;
+    layout(location = 2) in vec2 distantUv;
+    layout(location = 3) in uint distantFlags;
+    uniform bool distantMesh;
     out vec2 uv;
     flat out vec3 faceNormal;
     out vec3 worldPosition;
@@ -350,12 +355,12 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     uniform mat4 projection;
 
     void main() {
-        vec3 position = vec3(corner.xyz) - vec3(0.5);
+        vec3 position = distantMesh ? distantPosition : vec3(corner.xyz) - vec3(0.5);
         gl_Position = projection * view * model * vec4(position, 1.0);
-        uv = vec2(float(corner.w & 1u), float((corner.w >> 1u) & 1u));
-        material = corner.w >> 6u;
+        uv = distantMesh ? distantUv : vec2(float(corner.w & 1u), float((corner.w >> 1u) & 1u));
+        material = distantMesh ? distantFlags >> 3u : corner.w >> 6u;
         const vec3 normals[6]=vec3[6](vec3(1,0,0),vec3(-1,0,0),vec3(0,1,0),vec3(0,-1,0),vec3(0,0,1),vec3(0,0,-1));
-        faceNormal=normals[int((corner.w>>3u)&7u)];
+        faceNormal=normals[int(distantMesh ? distantFlags&7u : (corner.w>>3u)&7u)];
         worldPosition=vec3(model*vec4(position,1.0));
     }
     )GLSL";
@@ -364,7 +369,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     in vec2 uv;
     flat in vec3 faceNormal;
     in vec3 worldPosition;
-    uniform bool lightingEnabled,fogEnabled;
+    uniform bool lightingEnabled,fogEnabled,distantMesh;
+    uniform vec3 detailedMin,detailedMax;
     uniform vec3 fogColor,cameraEye;
     uniform vec2 fogRange;
     uniform vec3 sunDirection,ambientLight,sunColor;
@@ -373,6 +379,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     out vec4 FragColor;
 
     void main() {
+        if(distantMesh && all(greaterThanEqual(worldPosition,detailedMin-vec3(0.001))) && all(lessThanEqual(worldPosition,detailedMax+vec3(0.001))))discard;
         vec4 base = texture(blockAtlas, vec3(uv,float(material)));
         if(lightingEnabled) {
             float diffuse=max(dot(faceNormal,sunDirection),0.0);
@@ -404,6 +411,9 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             return false;
         }
 
+        renderer.distantLocation=glGetUniformLocation(renderer.shaderProgram,"distantMesh");
+        renderer.detailMinLocation=glGetUniformLocation(renderer.shaderProgram,"detailedMin");
+        renderer.detailMaxLocation=glGetUniformLocation(renderer.shaderProgram,"detailedMax");
         renderer.fogLocation=glGetUniformLocation(renderer.shaderProgram,"fogEnabled");
         renderer.fogColorLocation=glGetUniformLocation(renderer.shaderProgram,"fogColor");
         renderer.fogRangeLocation=glGetUniformLocation(renderer.shaderProgram,"fogRange");
@@ -586,6 +596,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
         ++counters.drawCalls;++counters.nonIndexedTriangles;
     }
     glUseProgram(renderer.shaderProgram);
+    glUniform1i(renderer.distantLocation,GL_FALSE);
     const auto sun=sampleSun(renderer.environment.clock.phase);
     glUniform1i(renderer.fogLocation,renderer.environment.effectsEnabled && renderer.environment.fogEnabled);
     const auto fog=skyHorizon(sun.daylight);
@@ -624,12 +635,14 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
             recordIndexedDraw(counters,count);
         }
     }
+    if(renderer.horizonEnabled)drawHorizon(renderer,frustum,counters);
     glDisable(GL_POLYGON_OFFSET_FILL);
     drawSelectionLines(renderer, selection, projection * view, frameBufferWidth, frameBufferHeight, counters);
     return counters;
 }
 
 void shutdownRenderer(RendererState& renderer) {
+    releaseHorizonRenderer(renderer);
     glDeleteProgram(renderer.skyProgram);glDeleteVertexArrays(1,&renderer.skyVao);
     renderer.skyProgram=renderer.skyVao=0;
     glDeleteTextures(1,&renderer.blockAtlas);renderer.blockAtlas=0;

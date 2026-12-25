@@ -8,6 +8,7 @@
 #include <glad/gl.h>
 #include "Mesh.hpp"
 #include "Environment.hpp"
+#include "HorizonCache.hpp"
 #include "TextureQuality.hpp"
 #include "world/WorldChanges.hpp"
 #include "diagnostics/Performance.hpp"
@@ -54,7 +55,17 @@ struct MeshBatch {
 
 enum class MeshProgress { Pending, Ready, Failed };
 
+struct GpuHorizonTile {
+ GLuint vao=0,vbo=0,ebo=0;std::uint64_t serial=0;
+ Bounds3 bounds;std::size_t count=0,bytes=0;
+};
 struct RendererState {
+ HorizonCache horizon;
+ std::map<HorizonKey,GpuHorizonTile> horizonMeshes;
+ bool horizonEnabled=false;
+ GLint distantLocation=-1,detailMinLocation=-1,detailMaxLocation=-1;
+ std::array<float,3> detailedMin{},detailedMax{};
+
     GLuint skyProgram=0,skyVao=0;
     GLint skyInverse=-1,skyEye=-1,skySun=-1,skyTop=-1,skyHorizon=-1;
     TextureQuality textureQuality=TextureQuality::Low;

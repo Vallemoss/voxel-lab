@@ -1,0 +1,75 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#include "Renderer.hpp"
+#include "HorizonRenderer.hpp"
+#include "Frustum.hpp"
+#include "SceneSpace.hpp"
+#include "app/Camera.hpp"
+#include <glm/ext/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
+#include <cmath>
+#include <limits>
+#include <cstddef>
+namespace {
+void release(GpuHorizonTile& tile) {
+ glDeleteVertexArrays(1,&tile.vao);glDeleteBuffers(1,&tile.vbo);glDeleteBuffers(1,&tile.ebo);tile={};
+}
+bool upload(GpuHorizonTile& target,const HorizonTile& tile) {
+ GpuHorizonTile next;glGenVertexArrays(1,&next.vao);glGenBuffers(1,&next.vbo);glGenBuffers(1,&next.ebo);
+ if(!next.vao||!next.vbo||!next.ebo){release(next);return false;}
+ const auto& mesh=tile.mesh;glBindVertexArray(next.vao);
+ glBindBuffer(GL_ARRAY_BUFFER,next.vbo);glBufferData(GL_ARRAY_BUFFER,mesh.vertices.size()*sizeof(HorizonVertex),mesh.vertices.data(),GL_STATIC_DRAW);
+ glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,next.ebo);glBufferData(GL_ELEMENT_ARRAY_BUFFER,mesh.indices.size()*sizeof(std::uint16_t),mesh.indices.data(),GL_STATIC_DRAW);
+ glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(HorizonVertex),nullptr);glEnableVertexAttribArray(1);
+ glVertexAttribPointer(2,2,GL_FLOAT,GL_FALSE,sizeof(HorizonVertex),reinterpret_cast<const void*>(offsetof(HorizonVertex,u)));glEnableVertexAttribArray(2);
+ glVertexAttribIPointer(3,1,GL_UNSIGNED_INT,sizeof(HorizonVertex),reinterpret_cast<const void*>(offsetof(HorizonVertex,flags)));glEnableVertexAttribArray(3);
+ glVertexAttribI4ui(0,0,0,0,0);glBindVertexArray(0);
+ if(glGetError()!=GL_NO_ERROR){release(next);return false;}
+ next.serial=tile.serial;next.bounds=mesh.bounds;next.count=mesh.indices.size();
+ next.bytes=mesh.vertices.size()*sizeof(HorizonVertex)+mesh.indices.size()*sizeof(std::uint16_t);
+ release(target);target=next;return true;
+}
+}
+bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,GridPosition detailedCenter,
+ const std::array<double,3>& eye,int radius,std::size_t budget) {
+ for(double coordinate:eye)if(!std::isfinite(coordinate)||coordinate<std::numeric_limits<int>::min()+1024.0||coordinate>std::numeric_limits<int>::max()-1024.0)return false;
+ const auto chunk=splitBlockPosition({int(std::floor(eye[0]+0.5)),0,int(std::floor(eye[2]+0.5))}).chunk;
+ auto& c=r.horizon;
+ const bool changed=!c.initialized||c.centerX!=chunk.x||c.centerZ!=chunk.z||c.radius!=radius||c.settings.seed!=settings.seed||c.settings.profile!=settings.profile||c.settings.minimumSurfaceY!=settings.minimumSurfaceY||c.settings.maximumSurfaceY!=settings.maximumSurfaceY;
+ if(!requestHorizon(c,settings,chunk.x,chunk.z,radius))return false;
+ if(changed)for(auto it=r.horizonMeshes.begin();it!=r.horizonMeshes.end();) {
+  if(!c.tiles.contains(it->first)){release(it->second);it=r.horizonMeshes.erase(it);}else ++it;
+ }
+ const auto first=c.cursor;
+ if(advanceHorizon(c,budget)==HorizonProgress::Failed)return false;
+ try{
+  for(std::size_t i=first;i<c.cursor;++i){
+   const auto key=c.queue[i].key;auto [it,inserted]=r.horizonMeshes.try_emplace(key);
+   if(!upload(it->second,c.tiles.at(key))){if(inserted)r.horizonMeshes.erase(it);return false;}
+  }
+ }catch(const std::bad_alloc&){return false;}
+ const double y0=std::max(settings.profile==TerrainProfile::Reaches?double(WorldMinimumY)-0.5:double(detailedCenter.y*32)-0.5,double(detailedCenter.y*32)-0.5);
+ const double y1=std::min(settings.profile==TerrainProfile::Reaches?double(WorldMaximumY)+0.5:double((detailedCenter.y+2)*32)-0.5,double((detailedCenter.y+2)*32)-0.5);
+ const auto low=worldToRenderPoint({((double(detailedCenter.x)-1.0)*32)-0.5,y0,((double(detailedCenter.z)-1.0)*32)-0.5});
+ const auto high=worldToRenderPoint({((double(detailedCenter.x)+1.0)*32)-0.5,y1,((double(detailedCenter.z)+1.0)*32)-0.5});
+ for(int i=0;i<3;++i){r.detailedMin[i]=float(low[i]);r.detailedMax[i]=float(high[i]);}
+ r.horizonEnabled=true;r.farPlane=float((radius+3)*16);return true;
+}
+void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& counters) {
+ glUniform1i(r.distantLocation,GL_TRUE);
+ glUniform3fv(r.detailMinLocation,1,r.detailedMin.data());glUniform3fv(r.detailMaxLocation,1,r.detailedMax.data());
+ for(const auto& [key,tile]:r.horizonMeshes) {
+  Bounds3 bounds;const auto translated=worldToRenderPoint({double(key[0])*16,0,double(key[1])*16});
+  if(r.frustumCullingEnabled&&translateBounds(tile.bounds,translated,bounds)&&!mayIntersectFrustum(frustum,bounds))continue;
+  const auto model=glm::translate(glm::mat4(1),glm::vec3(translated[0],translated[1],translated[2]));
+  glUniformMatrix4fv(r.modelLocation,1,GL_FALSE,glm::value_ptr(model));
+  glBindVertexArray(tile.vao);glDrawElements(GL_TRIANGLES,GLsizei(tile.count),GL_UNSIGNED_SHORT,nullptr);recordIndexedDraw(counters,tile.count);
+ }
+ glUniform1i(r.distantLocation,GL_FALSE);
+}
+void releaseHorizonRenderer(RendererState& r) {
+ for(auto& [key,tile]:r.horizonMeshes){(void)key;release(tile);}
+ r.horizonMeshes.clear();r.horizon={};r.horizonEnabled=false;
+}
