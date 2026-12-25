@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 79,
+  "cpp_cases": 80,
   "cases": [
     {
       "group": "diagnostics",
@@ -462,6 +462,12 @@
       "group": "render",
       "case": "expanded_material_registry",
       "path": "tests/render/expanded_material_registry_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "terrain",
+      "case": "landscape_materials",
+      "path": "tests/terrain/landscape_materials_tests.cpp",
       "previous": null
     }
   ],

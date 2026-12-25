@@ -4,6 +4,8 @@
 
 #include "TerrainChunk.hpp"
 #include "Climate.hpp"
+#include "LandscapeFields.hpp"
+#include "NoiseFields.hpp"
 #include "BiomeFields.hpp"
 #include "ViewDistance.hpp"
 #include <cstdint>
@@ -94,6 +96,7 @@ int relief(std::uint32_t seed, int x, int z) {
 } // namespace
 
 TerrainSettings terrainPreset(TerrainProfile profile, std::uint32_t seed) {
+    if (isLandscapeTerrain(profile)) return {seed,-200,200,profile};
     if (hasSignedTerrain(profile)) return {seed,-64,160,profile};
     if (profile == TerrainProfile::Classic) return {seed,8,20,profile};
     return {seed,4,30,profile};
@@ -117,6 +120,9 @@ const char* terrainName(TerrainProfile profile) {
         case TerrainProfile::Wilds: return "wilds";
         case TerrainProfile::Plains: return "plains";
         case TerrainProfile::Highlands: return "highlands";
+        case TerrainProfile::Natural:return "natural";
+        case TerrainProfile::Meadow:return "plains-v2";
+        case TerrainProfile::Crags:return "highlands-v2";
     }
     return "invalid";
 }
@@ -132,13 +138,16 @@ bool validTerrainSettings(const TerrainSettings& settings) {
 
 namespace {
 BiomeMode biomeMode(TerrainProfile profile) {
- return profile==TerrainProfile::Plains?BiomeMode::Plains:profile==TerrainProfile::Highlands?BiomeMode::Highlands:BiomeMode::Natural;
+ return (profile==TerrainProfile::Plains||profile==TerrainProfile::Meadow)?BiomeMode::Plains:(profile==TerrainProfile::Highlands||profile==TerrainProfile::Crags)?BiomeMode::Highlands:BiomeMode::Natural;
 }
 }
 bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height) {
     if (!validTerrainSettings(settings)) return false;
     if (settings.minimumSurfaceY==settings.maximumSurfaceY) {
         height=settings.minimumSurfaceY;return true;
+    }
+    if(isLandscapeTerrain(settings.profile)) {
+        height=std::clamp(sampleLandscapeFields(settings.seed,x,z,biomeMode(settings.profile)).height,settings.minimumSurfaceY,settings.maximumSurfaceY);return true;
     }
     if(isBiomeTerrain(settings.profile)) {
         height=std::clamp(sampleBiomeFields(settings.seed,x,z,biomeMode(settings.profile)).height,
@@ -179,6 +188,21 @@ bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height
 
 namespace {
 BlockType groundSurface(const TerrainSettings& s,int x,int z,int height) {
+    if(isLandscapeTerrain(s.profile)) {
+        if(height<=1)return BlockType::Sand;
+        const auto fields=sampleLandscapeFields(s.seed,x,z,biomeMode(s.profile));
+        int slope=0;
+        for(auto d:std::array<std::array<int,2>,4>{{{{4,0}},{{-4,0}},{{0,4}},{{0,-4}}}}) {
+            auto xx=std::int64_t(x)+d[0],zz=std::int64_t(z)+d[1];
+            if(xx<INT32_MIN||xx>INT32_MAX||zz<INT32_MIN||zz>INT32_MAX)continue;
+            int other=height;sampleTerrainHeight(s,int(xx),int(zz),other);slope=std::max(slope,height-other);
+        }
+        // Broad coherent exposure: foothills retain soil, peaks and steep walls expose rock.
+        const int exposure=std::clamp((height-54)*4+std::max(0,slope-3)*24,0,220)*fields.highlandWeight/256;
+        const int patch=gradientNoise2D(s.seed^0x59113u,x,z,24)*256/NoiseOne;
+        return exposure>patch?BlockType::Stone:BlockType::Grass;
+    }
+
     if(isBiomeTerrain(s.profile)) {
         const auto fields=sampleBiomeFields(s.seed,x,z,biomeMode(s.profile));
         if(fields.outcropHeight>0)return BlockType::Stone;
@@ -224,15 +248,16 @@ bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, Ter
     if (!sampleTerrainHeight(settings,base.x,base.z,height)) return false;
     column.fill(BlockType::Air);
     if(hasSignedTerrain(settings.profile)) {
-        const auto lastWide=std::min<std::int64_t>({height,WorldMaximumY,std::int64_t(base.y)+ChunkSize-1});
+        const bool natural=isLandscapeTerrain(settings.profile);
+        const auto lastWide=std::min<std::int64_t>({natural?std::max(height,SeaLevelY):height,WorldMaximumY,std::int64_t(base.y)+ChunkSize-1});
         const int first=std::max(base.y,WorldMinimumY);
         if(first>lastWide)return true;
         const int last=int(lastWide);
         const auto top=isBiomeTerrain(settings.profile)?groundSurface(settings,base.x,base.z,height):
             sampleClimate(settings.seed,base.x,base.z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
-        for(int y=first;y<=last;++y)column[y-base.y]=y==height?top:y<=height-4?BlockType::Stone:BlockType::Dirt;
+        for(int y=first;y<=last;++y)column[y-base.y]=y>height?BlockType::Water:y==height?top:y<=height-4||(natural&&top==BlockType::Stone)?BlockType::Stone:natural&&top==BlockType::Sand?BlockType::Sand:BlockType::Dirt;
         int y=std::max(first,WorldMinimumY+3);
-        const bool surfaceEntry=isBiomeTerrain(settings.profile) &&
+        const bool surfaceEntry=!natural && isBiomeTerrain(settings.profile) &&
             sampleBiomeFields(settings.seed,base.x,base.z,biomeMode(settings.profile)).entranceCandidate;
         const int caveLast=isBiomeTerrain(settings.profile) && !surfaceEntry?std::min(last,height-6):last;
         if(y>caveLast || protectedColumn(base.x,base.z))return true;
@@ -241,7 +266,7 @@ bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, Ter
         while(y<=caveLast){
             const int upper=cavePlane(settings.seed,base.x,base.z,plane+1);
             const int end=std::min(caveLast,(plane+1)*CaveStep-1);
-            for(;y<=end;++y)if(caveOpening(lower,upper,y-plane*CaveStep))column[y-base.y]=BlockType::Air;
+            for(;y<=end;++y)if(caveOpening(lower,upper,y-plane*CaveStep))column[y-base.y]=natural&&y<=-232&&gradientNoise2D(settings.seed^0x7137u,base.x,base.z,32)>38000?BlockType::Lava:BlockType::Air;
             lower=upper;++plane;
         }
         return true;
@@ -276,18 +301,21 @@ bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, Ter
 
 BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& position, int height) {
     if(hasSignedTerrain(settings.profile)) {
-        if(!insideVerticalDomain(position.y) || position.y>height)return BlockType::Air;
-        const bool surfaceEntry=isBiomeTerrain(settings.profile) &&
+        const bool natural=isLandscapeTerrain(settings.profile);
+        if(!insideVerticalDomain(position.y))return BlockType::Air;
+        if(position.y>height)return natural&&position.y<=SeaLevelY?BlockType::Water:BlockType::Air;
+        const bool surfaceEntry=!natural && isBiomeTerrain(settings.profile) &&
             sampleBiomeFields(settings.seed,position.x,position.z,biomeMode(settings.profile)).entranceCandidate;
         const bool carveDepth=!isBiomeTerrain(settings.profile) || surfaceEntry || position.y<=height-6;
         if(carveDepth && position.y>=WorldMinimumY+3 && !protectedColumn(position.x,position.z)) {
             const auto axis=splitAxis(position.y,CaveStep);
             if(caveOpening(cavePlane(settings.seed,position.x,position.z,int(axis.cell)),
-                           cavePlane(settings.seed,position.x,position.z,int(axis.cell)+1),int(axis.local)))return BlockType::Air;
+                           cavePlane(settings.seed,position.x,position.z,int(axis.cell)+1),int(axis.local)))return natural&&position.y<=-232&&gradientNoise2D(settings.seed^0x7137u,position.x,position.z,32)>38000?BlockType::Lava:BlockType::Air;
         }
         if(position.y==height)return isBiomeTerrain(settings.profile)?groundSurface(settings,position.x,position.z,height):
             sampleClimate(settings.seed,position.x,position.z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
-        return position.y<=height-4?BlockType::Stone:BlockType::Dirt;
+        const auto top=natural?groundSurface(settings,position.x,position.z,height):BlockType::Grass;
+        return position.y<=height-4||(natural&&top==BlockType::Stone)?BlockType::Stone:natural&&top==BlockType::Sand?BlockType::Sand:BlockType::Dirt;
     }
     if (position.y < 0 || position.y > height) return BlockType::Air;
     if ((settings.profile == TerrainProfile::Hollows || settings.profile == TerrainProfile::FrontierLegacy || settings.profile == TerrainProfile::Frontier) && carved(settings.seed,position))

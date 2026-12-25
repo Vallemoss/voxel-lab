@@ -71,7 +71,7 @@ RaycastResult castBlockRay(const World& world, const RayVector& origin, const Ra
             result.status = RaycastStatus::RegionMissing;
             return result;
         }
-        if (isOpaqueFullCube(query.type)) {
+        if (isRayTargetBlock(query.type)) {
             result.status = RaycastStatus::Hit;
             result.type = query.type;
             result.startedInBlock = result.visitedCells == 1;

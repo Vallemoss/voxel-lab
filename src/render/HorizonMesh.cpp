@@ -30,6 +30,7 @@ void face(HorizonMesh& m,int direction,unsigned material,float x0,float x1,float
 void wall(HorizonMesh& m,int dir,const HorizonColumn& c,int neighbor,bool edge,float x0,float x1,float z0,float z1) {
  float top=c.height+0.5f,bottom=(edge?WorldMinimumY-0.5f:neighbor+0.5f);
  if(top<=bottom)return;
+ if(isFluid(c.type)){face(m,dir,blockFaceLayer(c.type,unsigned(dir)),x0,x1,std::max(bottom,top-1),top,z0,z1);if(bottom<top-1)face(m,dir,3,x0,x1,bottom,top-1,z0,z1);return;}
  if(c.type!=BlockType::Grass&&c.type!=BlockType::Dirt){face(m,dir,blockFaceLayer(c.type,unsigned(dir)),x0,x1,bottom,top,z0,z1);return;}
  const float soil=std::max(bottom,top-1);
  face(m,dir,c.type==BlockType::Grass?0u:2u,x0,x1,soil,top,z0,z1);
@@ -52,6 +53,7 @@ bool sampleHorizonColumn(const TerrainSettings& settings,int x,int z,HorizonColu
    }
   if(hasSignedTerrain(settings.profile))top=std::min(top,WorldMaximumY);
  }
+ if(isLandscapeTerrain(settings.profile))top=std::max(top,SeaLevelY);
  int y=top;
  while(y>=bottom){
   const int base=splitBlockPosition({x,y,z}).chunk.y*ChunkSize;

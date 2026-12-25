@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "SurfaceSurvey.hpp"
+#include "LandscapeFields.hpp"
 #include <array>
 #include <limits>
 #include <algorithm>
@@ -13,6 +14,12 @@ SurfaceSurvey inspectSurface(const TerrainSettings& settings,int x,int z) {
  const auto mode=settings.profile==TerrainProfile::Plains?BiomeMode::Plains:
      settings.profile==TerrainProfile::Highlands?BiomeMode::Highlands:BiomeMode::Natural;
  result.fields=sampleBiomeFields(settings.seed,x,z,mode);
+ if(isLandscapeTerrain(settings.profile)){
+  const auto mode2=settings.profile==TerrainProfile::Meadow?BiomeMode::Plains:settings.profile==TerrainProfile::Crags?BiomeMode::Highlands:BiomeMode::Natural;
+  const auto f=sampleLandscapeFields(settings.seed,x,z,mode2);
+  result.fields.height=f.height;result.fields.highlandWeight=f.highlandWeight;result.fields.moisture=f.moisture;result.fields.temperature=f.temperature;
+  result.fields.biome=f.highlandWeight>=128?SurfaceBiome::Highlands:SurfaceBiome::Plains;result.fields.outcropHeight=0;result.fields.drySwale=f.river;
+ }
  result.surface=terrainLayer(settings,{x,result.height,z},result.height);
  for(auto delta:std::array<std::array<int,2>,4>{{{{4,0}},{{-4,0}},{{0,4}},{{0,-4}}}}) {
   const auto xx=std::int64_t(x)+delta[0],zz=std::int64_t(z)+delta[1];

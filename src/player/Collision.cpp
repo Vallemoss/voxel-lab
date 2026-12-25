@@ -91,7 +91,7 @@ CollisionResult queryWorldBox(const World& world, const Aabb& box, std::size_t m
                 if (content.status == BlockQueryStatus::RegionMissing) {
                     if (!missing) firstMissing = cell;
                     missing = true;
-                } else if (content.type != BlockType::Air) {
+                } else if (isCollidableBlock(content.type)) {
                     result.status = CollisionStatus::Solid;
                     result.block = cell;
                     result.type = content.type;
@@ -144,7 +144,7 @@ AxisSweepResult sweepWorldAxis(const World& world, const Aabb& box, int axis, do
                 const GridPosition cell{static_cast<int>(x), static_cast<int>(y), static_cast<int>(z)};
                 const auto content = queryBlock(world, cell.x, cell.y, cell.z);
                 ++result.collision.queriedCells;
-                if (content.status == BlockQueryStatus::Available && content.type == BlockType::Air) continue;
+                if (content.status == BlockQueryStatus::Available && !isCollidableBlock(content.type)) continue;
                 const int center[3] = {cell.x, cell.y, cell.z};
                 const double blockMin = center[axis] - 0.5, blockMax = center[axis] + 0.5;
                 const bool initialOverlap = blockMin < box.max[axis] && blockMax > box.min[axis];
