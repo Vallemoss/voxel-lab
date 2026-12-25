@@ -8,6 +8,10 @@
 #include "Terrain.hpp"
 #include "world/Chunk.hpp"
 
+// One X/Z column of a chunk. The caller supplies the validated global base cell.
+using TerrainColumn = std::array<BlockType,ChunkSize>;
+bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, TerrainColumn& column);
+
 enum class TerrainChunkStatus { Ready, InvalidSettings, CoordinateOutOfRange };
 
 // Initial chunk data, addressed by global chunk coordinates; no World writes or allocation.

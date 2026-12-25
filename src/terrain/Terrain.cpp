@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
-#include "Terrain.hpp"
+#include "TerrainChunk.hpp"
 #include <cstdint>
 #include <algorithm>
 #include <array>
@@ -137,15 +137,47 @@ bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height
     return true;
 }
 
+namespace {
+BlockType materialAtDepth(const TerrainSettings& settings, int y, int height) {
+    if (y == height) return BlockType::Grass;
+    if ((settings.profile == TerrainProfile::Strata || settings.profile == TerrainProfile::Hollows)
+        && y < height - 2) return BlockType::Slate;
+    return BlockType::Dirt;
+}
+}
+
+// Cache adjacent lattice planes only within this column. No state survives the call.
+bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, TerrainColumn& column) {
+    int height = 0;
+    if (!sampleTerrainHeight(settings,base.x,base.z,height)) return false;
+    column.fill(BlockType::Air);
+    if (base.y > height || base.y < 1 - ChunkSize) return true;
+    const int first = std::max(0,base.y);
+    const int last = std::min(height,base.y + ChunkSize - 1);
+    for (int y = first; y <= last; ++y)
+        column[y-base.y] = materialAtDepth(settings,y,height);
+
+    const int start = std::max(3,first);
+    if (settings.profile != TerrainProfile::Hollows || start > last || protectedColumn(base.x,base.z))
+        return true;
+    int plane = start / CaveStep;
+    int lower = cavePlane(settings.seed,base.x,base.z,plane);
+    for (int y = start; y <= last; ++plane) {
+        const int upper = cavePlane(settings.seed,base.x,base.z,plane+1);
+        const int limit = std::min(last,(plane+1)*CaveStep - 1);
+        for (; y <= limit; ++y) {
+            if (caveOpening(lower,upper,y - plane*CaveStep)) column[y-base.y] = BlockType::Air;
+        }
+        lower = upper;
+    }
+    return true;
+}
+
 BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& position, int height) {
     if (position.y < 0 || position.y > height) return BlockType::Air;
     if (settings.profile == TerrainProfile::Hollows && carved(settings.seed,position))
         return BlockType::Air;
-    if (position.y == height) return BlockType::Grass;
-    if ((settings.profile == TerrainProfile::Strata || settings.profile == TerrainProfile::Hollows)
-        && position.y < height - 2)
-        return BlockType::Slate;
-    return BlockType::Dirt;
+    return materialAtDepth(settings,position.y,height);
 }
 
 bool sampleTerrainBlock(const TerrainSettings& settings,const GridPosition& position,BlockType& type) {

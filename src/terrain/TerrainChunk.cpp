@@ -22,19 +22,18 @@ TerrainChunkStatus sampleTerrainChunk(const TerrainSettings& settings,
     if (!blockOrigin(chunkPosition.x,origin.x) || !blockOrigin(chunkPosition.y,origin.y)
         || !blockOrigin(chunkPosition.z,origin.z)) return TerrainChunkStatus::CoordinateOutOfRange;
 
+    // Check the coordinates first, even if this chunk consists entirely of air.
+    if (origin.y > settings.maximumSurfaceY || origin.y + (ChunkSize-1) < 0) {
+        output = Chunk{};
+        return TerrainChunkStatus::Ready;
+    }
     Chunk candidate;
-    for (int z=0;z<ChunkSize;++z)for (int x=0;x<ChunkSize;++x) {
-        int height=0;
-        if (!sampleTerrainHeight(settings,origin.x+x,origin.z+z,height))
+    TerrainColumn column;
+    for (int z=0; z<ChunkSize; ++z) for (int x=0; x<ChunkSize; ++x) {
+        if (!sampleTerrainColumn(settings,{origin.x+x,origin.y,origin.z+z},column))
             return TerrainChunkStatus::InvalidSettings;
-        for (int y=0;y<ChunkSize;++y) {
-            const int globalY=origin.y+y;
-            const auto type=terrainLayer(settings,{origin.x+x,globalY,origin.z+z},height);
-            // Initial local storage only: X varies first, then Z, then Y.
-            const auto index=static_cast<std::size_t>(x)+static_cast<std::size_t>(ChunkSize)
-                *(static_cast<std::size_t>(z)+static_cast<std::size_t>(ChunkSize)*y);
-            candidate.blocks[index]=type;
-        }
+        for (int y=0; y<ChunkSize; ++y)
+            candidate.blocks[x + ChunkSize*(z + ChunkSize*y)] = column[y];
     }
     output=candidate;
     return TerrainChunkStatus::Ready;
