@@ -57,12 +57,15 @@ struct Row {
     Memory mem;
     LoadingTimings timing;
     double swap;
+    double z;
+    int centerZ;
+    std::size_t indices;
 };
 struct Shift {
     int start, end;
     double seconds;
 };
-int run(bool hidden, bool vsync, bool hills) {
+int run(bool hidden, bool vsync, bool hills, bool survey) {
     glfwWindowHint(GLFW_VISIBLE, hidden ? GLFW_FALSE : GLFW_TRUE);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
@@ -80,7 +83,8 @@ int run(bool hidden, bool vsync, bool hills) {
     glfwSwapInterval(vsync ? 1 : 0);
     int width = 0, height = 0;
     glfwGetFramebufferSize(window, &width, &height);
-    TerrainStream stream(hills ? TerrainSettings{} : TerrainSettings{1337, 0, 0});
+    TerrainStream stream(survey ? terrainPreset(TerrainProfile::Hollows,1337) :
+                         hills ? TerrainSettings{} : TerrainSettings{1337, 0, 0});
     PlayerBody player;
     PlayerPhysicsState physics;
     RendererState renderer;
@@ -94,7 +98,7 @@ int run(bool hidden, bool vsync, bool hills) {
         }
         int markerY = 0;
         sampleTerrainHeight(stream.regions.settings, 0, 3, markerY);
-        if (hills) {
+        if (hills || survey) {
             if (!setBlock(world, 0, markerY + 1, 3, BlockType::Dirt) ||
                 !setBlock(world, 0, 0, 4, BlockType::Air)) {
                 throw std::runtime_error("edit setup");
@@ -104,6 +108,7 @@ int run(bool hidden, bool vsync, bool hills) {
                 throw std::runtime_error("edit meshes");
             }
         }
+        if (survey) player.feet = {0,34,0};
         ExplorationRoute route;
         const int frameLimit = hills ? ExplorationHillsFrameLimit : ExplorationFrames;
         bool routeFinished = false;
@@ -132,11 +137,16 @@ int run(bool hidden, bool vsync, bool hills) {
             const double velocity = f < 0   ? 0.0
                                     : hills ? route.velocity(player.feet[0])
                                             : explorationVelocity(f);
-            const auto simulation =
-                advancePlayerPhysics(world, player, physics, {velocity, 0, 0},
+            PlayerPhysicsResult simulation;
+            if (survey) {
+                const double distance = explorationSurveyPosition(f);
+                player.feet = {distance,34,distance};
+                simulation.status = PlayerPhysicsStatus::Completed;
+                invalidatePlayerHistory(physics);
+            } else simulation = advancePlayerPhysics(world, player, physics, {velocity, 0, 0},
                                      hills && f >= 0 && !route.arrived && physics.grounded, ExplorationStep);
             if (simulation.status != PlayerPhysicsStatus::Completed ||
-                (!hills && (!physics.grounded || simulation.motion.blocked[0]))) {
+                (!hills && !survey && (!physics.grounded || simulation.motion.blocked[0]))) {
                 status = "physics_failed";
                 break;
             }
@@ -163,7 +173,7 @@ int run(bool hidden, bool vsync, bool hills) {
                     shiftStart = -1;
                 }
             }
-            const auto view = samplePlayerView(world, player, physics, true);
+            const auto view = samplePlayerView(world, player, physics, !survey);
             if (view.status != PlayerViewStatus::Ready) {
                 status = "view_failed";
                 break;
@@ -172,6 +182,10 @@ int run(bool hidden, bool vsync, bool hills) {
             camera.position = {static_cast<float>(eye[0]), static_cast<float>(eye[1]),
                                static_cast<float>(eye[2])};
             camera.yawDegrees = (hills ? !route.returning : f < ExplorationLegFrames) ? 0 : 180;
+            if (survey) {
+                camera.yawDegrees = f < ExplorationLegFrames ? 45 : -135;
+                camera.pitchDegrees = -35;
+            }
             if (f % 60 == 0) {
                 mem = memory();
             } else {
@@ -192,7 +206,7 @@ int run(bool hidden, bool vsync, bool hills) {
                                 player.feet[0], player.feet[1], stream.center.x, static_cast<int>(phase),
                                 meshWork, physics.grounded, simulation.jumped, workStage,
                                 stream.regions.inactive.size(), counters.drawCalls, renderer.meshes.size(),
-                                mem,timing,duration(swapStart,end)});
+                                mem,timing,duration(swapStart,end),player.feet[2],stream.center.z,counters.indicesSubmitted});
             }
             previous = end;
             if (hills && route.arrived && physics.grounded && !loading.job && stream.center.x == 0) {
@@ -205,7 +219,7 @@ int run(bool hidden, bool vsync, bool hills) {
                 shifts.size() != 8 || loading.job || std::abs(player.feet[0]) > 1e-6 || stream.center.x != 0) {
                 status = "route_failed";
             }
-            if (hills && (queryBlock(world, 0, markerY + 1, 3).type != BlockType::Dirt ||
+            if ((hills || survey) && (queryBlock(world, 0, markerY + 1, 3).type != BlockType::Dirt ||
                           queryBlock(world, 0, 0, 4).status != BlockQueryStatus::Available ||
                           queryBlock(world, 0, 0, 4).type != BlockType::Air)) {
                 status = "edit_restoration_failed";
@@ -230,7 +244,7 @@ int run(bool hidden, bool vsync, bool hills) {
         csv << std::setprecision(17);
         csv << "sample,interval_s,physics_s,loading_s,draw_s,x,y,center_x,phase,mesh_work,grounded,jumped,work_"
                "stage,cached_regions,draws,meshes,"
-               "working_set_bytes,private_commit_bytes,terrain_step_s,generation_s,mesh_build_s,upload_s,publication_s,swap_s,rebuilt_chunks,uploaded_meshes,upload_bytes,air_chunks,visited_keys\n";
+               "working_set_bytes,private_commit_bytes,terrain_step_s,generation_s,mesh_build_s,upload_s,publication_s,swap_s,rebuilt_chunks,uploaded_meshes,upload_bytes,air_chunks,visited_keys,z,center_z,submitted_indices\n";
         std::vector<double> intervals;
         intervals.reserve(rows.size());
         std::size_t maxWorking = 0, maxPrivate = 0, memorySamples = 0;
@@ -251,7 +265,7 @@ int run(bool hidden, bool vsync, bool hills) {
             csv << ',' << r.timing.terrainStep << ',' << r.timing.generation << ',' << r.timing.meshBuild
                 << ',' << r.timing.upload << ',' << r.timing.publication << ',' << r.swap
                 << ',' << r.timing.rebuilt << ',' << r.timing.uploaded << ',' << r.timing.uploadBytes
-                << ',' << r.timing.airChunks << ',' << r.timing.visitedKeys << '\n';
+                << ',' << r.timing.airChunks << ',' << r.timing.visitedKeys << ',' << r.z << ',' << r.centerZ << ',' << r.indices << '\n';
             if (r.mem.valid) {
                 ++memorySamples;
             }
@@ -276,7 +290,7 @@ int run(bool hidden, bool vsync, bool hills) {
         report.imbue(std::locale::classic());
         report << std::setprecision(17);
         report << "format=exploration_v4\nroute="
-               << (hills ? "hills_jump_edits_x144_return_v1" : "flat_x144_return_v1") << "\nstatus=" << status
+               << (survey ? "hollows_diagonal_survey_v1" : hills ? "hills_jump_edits_x144_return_v1" : "flat_x144_return_v1") << "\nstatus=" << status
                << "\nbuild=" << VoxelBuildConfiguration
                << "\nsource_revision_at_configure=" << VoxelSourceRevisionAtConfigure
                << "\nsource_tree_at_configure=" << VoxelSourceTreeAtConfigure << "\nhidden=" << hidden
@@ -284,7 +298,10 @@ int run(bool hidden, bool vsync, bool hills) {
                << "\nrenderer=" << glGetString(GL_RENDERER) << "\nsimulation_step_s=" << ExplorationStep
                << "\nminimum_surface_y=" << stream.regions.settings.minimumSurfaceY
                << "\nmaximum_surface_y=" << stream.regions.settings.maximumSurfaceY
-               << "\nseed=1337\nexpected_edits=" << (hills ? 2 : 0)
+               << "\nterrain_profile=" << terrainName(stream.regions.settings.profile)
+               << "\ngenerator_version=" << static_cast<unsigned>(stream.regions.settings.profile)
+               << "\nmovement=" << (survey ? "fixed_aerial_survey_y34" : "physical_walking")
+               << "\nseed=1337\nexpected_edits=" << ((hills || survey) ? 2 : 0)
                << "\nsimulated_capture_seconds=" << rows.size() * ExplorationStep
                << "\nwarmup_updates=120\nsamples=" << rows.size() << "\ntransitions=" << shifts.size()
                << "\nsampled_peak_working_set_bytes=" << maxWorking
@@ -314,7 +331,7 @@ int run(bool hidden, bool vsync, bool hills) {
 } // namespace
 
 int main(int argc, char **argv) {
-    bool hidden = false, vsync = true, hills = false, scenarioSet = false;
+    bool hidden = false, vsync = true, hills = false, survey = false, scenarioSet = false;
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
         if (arg == "--hidden" && !hidden) {
@@ -326,19 +343,21 @@ int main(int argc, char **argv) {
             const std::string_view name = argv[++i];
             if (name == "hills") {
                 hills = true;
+            } else if (name == "hollows") {
+                survey = true;
             } else if (name != "flat") {
                 std::cerr << "Invalid scenario\n";
                 return 2;
             }
         } else {
-            std::cerr << "Usage: exploration_benchmark [--hidden] [--no-vsync] [--scenario flat|hills]\n";
+            std::cerr << "Usage: exploration_benchmark [--hidden] [--no-vsync] [--scenario flat|hills|hollows]\n";
             return 2;
         }
     }
     if (!glfwInit()) {
         return 1;
     }
-    const int result = run(hidden, vsync, hills);
+    const int result = run(hidden, vsync, hills, survey);
     glfwTerminate();
     return result;
 }

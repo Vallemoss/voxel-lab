@@ -13,6 +13,11 @@ double explorationVelocity(int frame) {
     }
     return frame < ExplorationLegFrames ? 3.0 : -3.0;
 }
+double explorationSurveyPosition(int frame) {
+    if (frame < 0 || frame >= ExplorationFrames) return 0;
+    const int step = frame < ExplorationLegFrames ? frame+1 : ExplorationFrames-frame-1;
+    return step*0.05;
+}
 std::optional<IntervalSummary> summarizeIntervals(std::vector<double> seconds) {
     if (seconds.empty()) {
         return std::nullopt;

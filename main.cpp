@@ -139,7 +139,7 @@ int main(int argc,char* argv[]) {
 #else
     const bool terrainGameplay = !command.enabled;
 #endif
-    const auto terrainSettings = terrainPreset(command.world.value_or(TerrainProfile::Classic),
+    const auto terrainSettings = terrainPreset(command.world.value_or(TerrainProfile::Hollows),
                                                command.seed.value_or(1337));
     World fixtureWorld;
     TerrainStream stream(terrainSettings);

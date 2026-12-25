@@ -39,6 +39,17 @@ def verify(directory):
             assert 0 <= float(row[key]) <= float(row["interval_s"]) + 1e-6
     assert max(float(row["x"]) for row in frames) >= 144 - 1e-6
     assert abs(float(frames[-1]["x"])) < 1e-6 and int(frames[-1]["center_x"]) == 0
+    if summary["route"] == "hollows_diagonal_survey_v1":
+        assert count == 5760
+        assert summary["terrain_profile"] == "hollows" and summary["generator_version"] == "4"
+        assert summary["movement"] == "fixed_aerial_survey_y34" and summary["expected_edits"] == "2"
+        for i,row in enumerate(frames):
+            expected = (i+1 if i<2880 else 5759-i)*0.05
+            assert abs(float(row["x"])-expected) < 1e-9
+            assert abs(float(row["z"])-expected) < 1e-9 and float(row["y"]) == 34
+            assert row["center_x"] == row["center_z"]
+            assert int(row["submitted_indices"]) % 3 == 0
+        assert int(frames[-1]["center_z"]) == 0
     for shift in transitions:
         assert 0 <= int(shift["request_sample"]) < int(shift["commit_sample"]) < count
         assert float(shift["wall_seconds"]) > 0
@@ -91,7 +102,7 @@ def verify(directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=3)
-    parser.add_argument("--scenario", choices=("flat", "hills"), default="flat")
+    parser.add_argument("--scenario", choices=("flat", "hills", "hollows"), default="flat")
     parser.add_argument("--hidden", action="store_true")
     parser.add_argument("--no-vsync", action="store_true")
     parser.add_argument("--executable", type=Path, default=Path("build/release/exploration_benchmark.exe"))

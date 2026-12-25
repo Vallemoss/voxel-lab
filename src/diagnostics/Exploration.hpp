@@ -13,6 +13,9 @@ inline constexpr double ExplorationStep = 1.0 / 60.0;
 // Constant-speed route, 96 simulated seconds, independent of presentation cadence.
 double explorationVelocity(int frame);
 
+// Survey camera follows a fixed diagonal above the maximum terrain envelope.
+double explorationSurveyPosition(int frame);
+
 // Hills route follows physical X, so collision delays do not shorten the excursion.
 struct ExplorationRoute {
     bool returning = false;
