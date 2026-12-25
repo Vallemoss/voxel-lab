@@ -10,7 +10,8 @@
 struct TerrainVisualCache {
  std::optional<TerrainSettings> settings;
  std::map<ChunkKey,Chunk> chunks;
- std::size_t hits=0,sourceReads=0;
+ std::size_t hits=0,sourceReads=0,primedColumns=0;
+ bool verticalBatching=false;
  static constexpr std::size_t Limit=4096;
 };
 bool readTerrainVisualChunk(const TerrainRegionSet&,GridPosition,Chunk&,TerrainVisualCache* =nullptr);

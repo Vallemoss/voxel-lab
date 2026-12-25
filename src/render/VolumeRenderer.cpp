@@ -43,6 +43,7 @@ bool volumeWindowReady(const RendererState& r,GridPosition center) {
 }
 bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPosition center,const std::array<double,3>& eye,std::size_t budget,double cpuBudgetMilliseconds) {
  if(budget==0||budget>64||!std::isfinite(cpuBudgetMilliseconds)||cpuBudgetMilliseconds<0)return false;
+ if(r.volumeCachingEnabled)r.volumeCpuCache.verticalBatching=true;
  if(r.exactRadiusChunks){r.volumeTarget=visualColumnWindow(eye,r.exactRadiusChunks);if(!r.volumeTarget)return false;}
  try {
   if(r.volumePendingKey&&!desired(r,*r.volumePendingKey,center)){release(r.volumePending);r.volumePendingKey.reset();}

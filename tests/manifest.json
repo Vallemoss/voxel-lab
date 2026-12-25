@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 96,
+  "cpp_cases": 97,
   "cases": [
     {
       "group": "diagnostics",
@@ -564,6 +564,12 @@
       "group": "render",
       "case": "absent_fluid_target",
       "path": "tests/render/absent_fluid_target_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "batched_native_column",
+      "path": "tests/render/batched_native_column_tests.cpp",
       "previous": null
     }
   ],

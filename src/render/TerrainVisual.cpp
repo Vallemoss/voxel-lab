@@ -17,12 +17,35 @@ bool sourceChunk(const TerrainRegionSet& source,GridPosition key,Chunk& out) {
  }
  return sampleTerrainChunk(source.settings,key,out)==TerrainChunkStatus::Ready;
 }
+bool primeVisualColumn(const TerrainRegionSet& source,GridPosition key,TerrainVisualCache& cache){
+ std::array<Chunk,33> chunks;
+ for(int z=0;z<16;++z)for(int x=0;x<16;++x){
+  std::array<BlockType,513> cells;
+  if(!sampleTerrainRange(source.settings,key.x*16+x,key.z*16+z,-256,cells))return false;
+  for(int y=0;y<513;++y)chunks[y/16].blocks[x+16*(z+16*(y%16))]=cells[y];
+ }
+ for(int i=0;i<33;++i){
+  GridPosition position{key.x,i-16,key.z};auto region=splitChunkPosition(position).region;
+  for(const auto* map:{&source.active.regions,&source.inactive}){
+   auto it=map->find({region.x,region.y,region.z});
+   if(it!=map->end())if(auto stored=findRegionChunk(it->second,position)){chunks[i]=*stored;break;}
+  }
+ }
+ while(cache.chunks.size()+33>TerrainVisualCache::Limit)cache.chunks.erase(cache.chunks.begin());
+ for(int i=0;i<33;++i)cache.chunks.insert_or_assign(ChunkKey{key.x,i-16,key.z},std::move(chunks[i]));
+ cache.sourceReads+=33;++cache.primedColumns;return true;
+}
+
 }
 bool readTerrainVisualChunk(const TerrainRegionSet& source,GridPosition key,Chunk& out,TerrainVisualCache* cache) {
  ChunkKey address{key.x,key.y,key.z};
  if(cache){
   if(!cache->settings||!same(*cache->settings,source.settings)){cache->chunks.clear();cache->settings=source.settings;}
   if(auto found=cache->chunks.find(address);found!=cache->chunks.end()){out=found->second;++cache->hits;return true;}
+ }
+ if(cache&&cache->verticalBatching&&hasSignedTerrain(source.settings.profile)&&key.y>=-16&&key.y<=16&&key.x>INT32_MIN/16&&key.x<INT32_MAX/16&&key.z>INT32_MIN/16&&key.z<INT32_MAX/16){
+  if(!primeVisualColumn(source,key,*cache))return false;
+  out=cache->chunks.at(address);return true;
  }
  if(!sourceChunk(source,key,out))return false;
  if(cache){if(cache->chunks.size()>=TerrainVisualCache::Limit)cache->chunks.erase(cache->chunks.begin());cache->chunks.insert_or_assign(address,out);++cache->sourceReads;}
