@@ -32,11 +32,12 @@ std::array<MeshVertex, 4> faceCorners(FaceDirection direction) {
 
 } // namespace
 
-ChunkMeshData buildChunkMesh(const World& world, const GridPosition& chunkPosition) {
+ChunkMeshData buildChunkMesh(const World& world,const GridPosition& chunkPosition){return buildChunkMesh(buildChunkSurface(world,chunkPosition));}
+
+ChunkMeshData buildChunkMesh(const ChunkSurface& surface) {
     // Each axis has N*N lines, with at most N+1 interfaces per line, including seams.
     constexpr std::size_t maxFaces = 3 * ChunkSize * ChunkSize * (ChunkSize + 1);
     static_assert(4 * maxFaces - 1 <= std::numeric_limits<MeshIndex>::max());
-    const ChunkSurface surface = buildChunkSurface(world, chunkPosition);
     ChunkMeshData mesh;
     mesh.status = surface.status;
     mesh.opaqueBlocks = surface.solidBlocks;

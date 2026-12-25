@@ -28,7 +28,7 @@ bool fitsBlockCoordinate(long long value) {
 
 } // namespace
 
-ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosition) {
+ChunkSurface buildChunkSurface(const Chunk& target,const std::array<const Chunk*,6>& neighbors,const GridPosition& chunkPosition) {
     ChunkSurface result;
     const long long originX = static_cast<long long>(chunkPosition.x) * ChunkSize;
     const long long originY = static_cast<long long>(chunkPosition.y) * ChunkSize;
@@ -39,10 +39,7 @@ ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosi
         result.status = SurfaceStatus::CoordinateOutOfRange;
         return result;
     }
-    const auto* region = findRegion(world, splitChunkPosition(chunkPosition).region);
-    if (!region) return result;
-    const Chunk* chunk = findRegionChunk(*region, chunkPosition);
-    if (!chunk) return result;
+    const Chunk* chunk=&target;
 
     result.status = SurfaceStatus::Ready;
     // X is contiguous in Chunk. Padding on Y/Z leaves seam cells for the neighbor checks.
@@ -63,13 +60,6 @@ ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosi
 
     // One stable view per face plane. A valid block origin bounds chunk +/- 1.
     static_assert(ChunkSize > 1);
-    std::array<const Chunk*, FaceSteps.size()> neighbors{};
-    for (std::size_t i = 0; i < FaceSteps.size(); ++i) {
-        const auto delta = FaceSteps[i].offset;
-        const GridPosition key{chunkPosition.x + delta.x, chunkPosition.y + delta.y, chunkPosition.z + delta.z};
-        if (const auto* adjacent = findRegion(world, splitChunkPosition(key).region))
-            neighbors[i] = findRegionChunk(*adjacent, key);
-    }
     for (int y = 0; y < ChunkSize; ++y) {
         for (int z = 0; z < ChunkSize; ++z) {
             const Row bits = rows[y+1][z+1];
@@ -109,4 +99,16 @@ ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosi
         }
     }
     return result;
+}
+
+ChunkSurface buildChunkSurface(const World& world,const GridPosition& position) {
+ for(int coordinate:{position.x,position.y,position.z})
+  if(!fitsBlockCoordinate(std::int64_t(coordinate)*ChunkSize)||!fitsBlockCoordinate(std::int64_t(coordinate)*ChunkSize+ChunkSize-1)){ChunkSurface out;out.status=SurfaceStatus::CoordinateOutOfRange;return out;}
+ const auto* region=findRegion(world,splitChunkPosition(position).region);if(!region)return {};
+ const auto* target=findRegionChunk(*region,position);if(!target)return {};
+ std::array<const Chunk*,6> neighbors{};
+ for(std::size_t i=0;i<FaceSteps.size();++i){auto d=FaceSteps[i].offset;GridPosition key{position.x+d.x,position.y+d.y,position.z+d.z};
+  if(auto adjacent=findRegion(world,splitChunkPosition(key).region))neighbors[i]=findRegionChunk(*adjacent,key);
+ }
+ return buildChunkSurface(*target,neighbors,position);
 }

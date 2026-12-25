@@ -6,7 +6,9 @@
 #define VOXEL_LAB_BLOCK_HPP
 
 // Prototype cell types; these values are not a save-file format
-enum class BlockType {
+#include <cstdint>
+
+enum class BlockType : std::uint8_t {
     Air = 0,
     Grass = 1,
     Dirt = 2,

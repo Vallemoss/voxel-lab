@@ -14,12 +14,15 @@
 #include <chrono>
 #include <cassert>
 #include <iostream>
+#include <string_view>
 namespace {
 using Clock=std::chrono::steady_clock;
 double ms(Clock::time_point t){return std::chrono::duration<double,std::milli>(Clock::now()-t).count();}
 }
 int main(int argc,char** argv) {
- if(argc!=2||std::filesystem::exists(argv[1]))return 2;
+ if((argc!=2&&argc!=3)||std::filesystem::exists(argv[1]))return 2;
+ const bool cached=argc==2||std::string_view(argv[2])=="cached";
+ if(argc==3&&!cached&&std::string_view(argv[2])!="uncached")return 2;
  const std::filesystem::path root(argv[1]);assert(std::filesystem::create_directories(root));
  assert(glfwInit());glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR,3);glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR,3);glfwWindowHint(GLFW_OPENGL_PROFILE,GLFW_OPENGL_CORE_PROFILE);
  auto* window=glfwCreateWindow(960,540,"Underground continuity benchmark",nullptr,nullptr);assert(window);
@@ -28,7 +31,7 @@ int main(int argc,char** argv) {
  assert(resetTerrainStream(stream,player)==StreamStatus::Updated);
  const int surface=int(player.feet[1]-.5),room=surface-16;
  for(int y=room-1;y<=room+2;++y)for(int z=-1;z<=1;++z)for(int x=-1;x<=1;++x)assert(setBlock(stream.regions.active,x,y,z,BlockType::Air));
- RendererState renderer;assert(initializeRenderer(renderer,stream.regions.active));
+ RendererState renderer;renderer.volumeCachingEnabled=cached;assert(initializeRenderer(renderer,stream.regions.active));
  std::ofstream updates(root/"updates.csv");updates<<"update,cpu_and_upload_ms,completed_columns,pending_y\n";
  int steps=0;auto total=Clock::now();
  while(!volumeWindowReady(renderer,stream.center)){
@@ -40,7 +43,7 @@ int main(int argc,char** argv) {
  for(const auto& [key,meshes]:renderer.volumeColumns){(void)key;for(const auto& mesh:meshes){++meshCount;bytes+=mesh.vertexCount*sizeof(PackedVertex);for(const auto& range:mesh.materials)bytes+=range.indexCount*sizeof(MeshIndex);}}
  std::ofstream metadata(root/"metadata.txt");
  metadata<<"revision="<<VoxelSourceRevisionAtConfigure<<"\nstate="<<VoxelSourceTreeAtConfigure<<"\nbuild="<<VoxelBuildConfiguration
- <<"\nrenderer="<<glGetString(GL_RENDERER)<<"\nprofile=8\nseed=1337\nresolution=960x540\nswap_interval=0\nscope=hidden_serialized_queries\ncolumns="<<renderer.volumeColumns.size()<<"\nmeshes="<<meshCount<<"\ngpu_mesh_bytes="<<bytes<<"\nloading_updates="<<steps<<"\nloading_total_ms="<<load<<'\n';
+ <<"\nrenderer="<<glGetString(GL_RENDERER)<<"\nprofile=8\nseed=1337\nresolution=960x540\nswap_interval=0\nscope=hidden_serialized_queries\ncolumns="<<renderer.volumeColumns.size()<<"\nmeshes="<<meshCount<<"\ngpu_mesh_bytes="<<bytes<<"\ncell_bytes="<<sizeof(BlockType)<<"\ncache_mode="<<(cached?"cached":"uncached")<<"\ncache_hits="<<renderer.volumeCpuCache.hits<<"\ncache_source_reads="<<renderer.volumeCpuCache.sourceReads<<"\ncache_chunks="<<renderer.volumeCpuCache.chunks.size()<<"\nloading_updates="<<steps<<"\nloading_total_ms="<<load<<'\n';
  GLuint query=0;glGenQueries(1,&query);std::ofstream frames(root/"frames.csv");frames<<"case,sample,host_ms,gpu_ms,draws,triangles,considered,culled\n";
  CameraState camera;
  for(int scene=0;scene<2;++scene){

@@ -13,8 +13,8 @@ bool desired(HorizonKey k,GridPosition center) {
  return k[0]>=(center.x-1)*2&&k[0]<(center.x+1)*2&&k[1]>=(center.z-1)*2&&k[1]<(center.z+1)*2;
 }
 void release(std::vector<GpuChunkMesh>& meshes){for(auto& mesh:meshes)releaseChunkMesh(mesh);meshes.clear();}
-bool replace(std::vector<GpuChunkMesh>& meshes,const TerrainRegionSet& source,ChunkKey key) {
- auto data=buildTerrainVisualMesh(source,{key[0],key[1],key[2]});
+bool replace(std::vector<GpuChunkMesh>& meshes,const TerrainRegionSet& source,ChunkKey key,TerrainVisualCache* cache) {
+ auto data=buildTerrainVisualMesh(source,{key[0],key[1],key[2]},cache);
  if(data.status!=SurfaceStatus::Ready||data.missingNeighborFaces)return false;
  GpuChunkMesh next;
  if(!data.indices.empty()&&!uploadChunkMesh(next,data,key)){releaseChunkMesh(next);return false;}
@@ -53,7 +53,7 @@ bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPo
   }
   for(std::size_t n=0;n<budget&&r.volumeNextY<=16;++n,++r.volumeNextY) {
    auto k=*r.volumePendingKey;
-   if(!replace(r.volumePending,source,{k[0],r.volumeNextY,k[1]}))return false;
+   if(!replace(r.volumePending,source,{k[0],r.volumeNextY,k[1]},r.volumeCachingEnabled?&r.volumeCpuCache:nullptr))return false;
   }
   if(r.volumeNextY>16) {
    auto [it,inserted]=r.volumeColumns.try_emplace(*r.volumePendingKey);
@@ -65,16 +65,17 @@ bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPo
 }
 bool refreshVolumeEdit(RendererState& r,const TerrainRegionSet& source,GridPosition block) {
  try {
+  invalidateTerrainVisualCache(r.volumeCpuCache,block);
   WorldChanges changes;markBlockChanged(changes,block);
   for(auto key:changes.chunks) {
    HorizonKey column{key[0],key[2]};
-   if(auto it=r.volumeColumns.find(column);it!=r.volumeColumns.end())if(!replace(it->second,source,key))return false;
-   if(r.volumePendingKey==column&&key[1]<r.volumeNextY)if(!replace(r.volumePending,source,key))return false;
+   if(auto it=r.volumeColumns.find(column);it!=r.volumeColumns.end())if(!replace(it->second,source,key,r.volumeCachingEnabled?&r.volumeCpuCache:nullptr))return false;
+   if(r.volumePendingKey==column&&key[1]<r.volumeNextY)if(!replace(r.volumePending,source,key,r.volumeCachingEnabled?&r.volumeCpuCache:nullptr))return false;
   }
   return true;
  }catch(const std::bad_alloc&){return false;}
 }
 void releaseVolumeRenderer(RendererState& r) {
  for(auto& [key,meshes]:r.volumeColumns){(void)key;release(meshes);}
- r.volumeColumns.clear();release(r.volumePending);r.volumePendingKey.reset();
+ r.volumeColumns.clear();release(r.volumePending);r.volumePendingKey.reset();r.volumeCpuCache={};
 }

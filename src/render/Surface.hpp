@@ -9,6 +9,8 @@
 #include "world/Coordinates.hpp"
 
 #include <cstddef>
+#include <array>
+struct Chunk;
 #include <vector>
 
 struct World;
@@ -42,5 +44,6 @@ struct ChunkSurface {
 
 // Missing neighbors expose provisional faces; rebuild after neighbor changes
 ChunkSurface buildChunkSurface(const World& world, const GridPosition& chunkPosition);
+ChunkSurface buildChunkSurface(const Chunk&,const std::array<const Chunk*,6>&,const GridPosition&);
 
 #endif

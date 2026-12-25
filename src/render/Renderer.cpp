@@ -642,10 +642,10 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     }
     glUseProgram(renderer.shaderProgram);
     glUniform1i(renderer.debugMaterialLocation,renderer.debugMaterialOutput);
-    std::vector<std::array<float,4>> columns;columns.reserve(renderer.volumeColumns.size());
-    for(const auto& [key,meshes]:renderer.volumeColumns){(void)meshes;columns.push_back({key[0]*16.0f-.501f,key[1]*16.0f-.501f,key[0]*16.0f+15.501f,key[1]*16.0f+15.501f});}
-    glUniform1i(renderer.volumeCountLocation,static_cast<GLint>(columns.size()));
-    if(!columns.empty())glUniform4fv(renderer.volumeColumnsLocation,static_cast<GLsizei>(columns.size()),columns.front().data());
+    std::array<std::array<float,4>,32> columns{};std::size_t columnCount=0;
+    for(const auto& [key,meshes]:renderer.volumeColumns){(void)meshes;columns[columnCount++]={key[0]*16.0f-.501f,key[1]*16.0f-.501f,key[0]*16.0f+15.501f,key[1]*16.0f+15.501f};}
+    glUniform1i(renderer.volumeCountLocation,static_cast<GLint>(columnCount));
+    if(columnCount)glUniform4fv(renderer.volumeColumnsLocation,static_cast<GLsizei>(columnCount),columns.front().data());
     glUniform1i(renderer.horizonFogLocation,renderer.horizonEnabled);
     glUniform1i(renderer.distantLocation,GL_FALSE);
     const auto sun=sampleSun(renderer.environment.clock.phase);

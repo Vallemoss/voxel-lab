@@ -49,5 +49,6 @@ struct ChunkMeshData {
 
 // Vertices are chunk-local; buffers have one contiguous index range per texture
 ChunkMeshData buildChunkMesh(const World& world, const GridPosition& chunkPosition);
+ChunkMeshData buildChunkMesh(const ChunkSurface&);
 
 #endif

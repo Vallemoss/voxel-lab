@@ -5,7 +5,14 @@
 #pragma once
 #include "terrain/TerrainRegions.hpp"
 #include "Mesh.hpp"
+#include <optional>
 
-// Read actual retained edits first; deterministic generation fills absent read-only chunks.
-bool readTerrainVisualChunk(const TerrainRegionSet&,GridPosition,Chunk&);
-ChunkMeshData buildTerrainVisualMesh(const TerrainRegionSet&,GridPosition);
+struct TerrainVisualCache {
+ std::optional<TerrainSettings> settings;
+ std::map<ChunkKey,Chunk> chunks;
+ std::size_t hits=0,sourceReads=0;
+ static constexpr std::size_t Limit=4096;
+};
+bool readTerrainVisualChunk(const TerrainRegionSet&,GridPosition,Chunk&,TerrainVisualCache* =nullptr);
+ChunkMeshData buildTerrainVisualMesh(const TerrainRegionSet&,GridPosition,TerrainVisualCache* =nullptr);
+void invalidateTerrainVisualCache(TerrainVisualCache&,GridPosition block);

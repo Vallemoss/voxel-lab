@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 77,
+  "cpp_cases": 78,
   "cases": [
     {
       "group": "diagnostics",
@@ -450,6 +450,12 @@
       "group": "terrain",
       "case": "landscape_fields",
       "path": "tests/terrain/landscape_fields_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "visual_cache_equivalence",
+      "path": "tests/render/visual_cache_equivalence_tests.cpp",
       "previous": null
     }
   ],
