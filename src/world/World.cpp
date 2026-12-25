@@ -60,6 +60,7 @@ std::size_t countRegions(const World& world) {
 }
 
 BlockQuery queryBlock(const World& world, int x, int y, int z) {
+    if(y<world.minimumY || y>world.maximumY)return {BlockQueryStatus::RegionMissing,BlockType::Air};
     const Region* region = findRegion(world, blockRegion(x, y, z));
     if (region == nullptr) {
         return {BlockQueryStatus::RegionMissing, BlockType::Air};
@@ -72,6 +73,7 @@ BlockType getBlock(const World& world, int x, int y, int z) {
 }
 
 bool setBlock(World& world, int x, int y, int z, BlockType type) {
+    if(y<world.minimumY || y>world.maximumY)return false;
     const auto found = world.regions.find(regionKey(blockRegion(x, y, z)));
     if (found == world.regions.end()) {
         return false;

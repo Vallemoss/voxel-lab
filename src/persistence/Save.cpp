@@ -9,6 +9,7 @@ bool validWorldSave(const WorldSave& save) {
     std::array<int,3> previous{};
     bool first=true;
     for (const auto& e:save.edits) {
+        if(save.settings.profile==TerrainProfile::Reaches && (e.position.y < -256 || e.position.y > 256))return false;
         if (e.type!=BlockType::Air && !isOpaqueFullCube(e.type)) return false;
         const std::array<int,3> key{e.position.x,e.position.y,e.position.z};
         if (!first && key<=previous) return false;
@@ -42,8 +43,8 @@ bool decodeWorldSave(std::span<const unsigned char> bytes, WorldSave& output) {
     WorldSave next;
     next.settings.profile=static_cast<TerrainProfile>(get());next.settings.seed=get();
     const auto low=get(),high=get(),count=get();
-    if(low>31 || high>31 || count>SaveEditLimit || bytes.size()!=28+std::size_t(count)*13)return false;
-    next.settings.minimumSurfaceY=static_cast<int>(low);next.settings.maximumSurfaceY=static_cast<int>(high);
+    if(count>SaveEditLimit || bytes.size()!=28+std::size_t(count)*13)return false;
+    next.settings.minimumSurfaceY=std::bit_cast<std::int32_t>(low);next.settings.maximumSurfaceY=std::bit_cast<std::int32_t>(high);
     next.edits.reserve(count);
     for(std::uint32_t i=0;i<count;++i) {
         GridPosition p;

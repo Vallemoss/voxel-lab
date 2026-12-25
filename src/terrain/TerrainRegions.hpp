@@ -6,6 +6,7 @@
 #define VOXEL_LAB_TERRAIN_REGIONS_HPP
 
 #include "TerrainChunk.hpp"
+#include "ViewDistance.hpp"
 #include "world/World.hpp"
 
 #include <cstddef>
@@ -21,7 +22,9 @@ struct TerrainRegionSet {
     World active;
     std::map<RegionKey, Region> inactive;
 
-    explicit TerrainRegionSet(const TerrainSettings& initialSettings = {}) : settings(initialSettings) {}
+    explicit TerrainRegionSet(const TerrainSettings& initialSettings = {}) : settings(initialSettings) {
+        if(settings.profile==TerrainProfile::Reaches){active.minimumY=WorldMinimumY;active.maximumY=WorldMaximumY;}
+    }
     TerrainRegionSet(const TerrainRegionSet&) = delete;
     TerrainRegionSet& operator=(const TerrainRegionSet&) = delete;
 };

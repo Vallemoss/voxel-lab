@@ -44,6 +44,7 @@ struct BlockQuery {
 struct World {
     std::map<RegionKey, Region> regions;
     WorldChanges changes;
+    int minimumY=std::numeric_limits<int>::min(),maximumY=std::numeric_limits<int>::max();
 
     World() = default;
     World(const World&) = delete;

@@ -622,3 +622,13 @@ if(BUILD_TESTING)
  target_compile_options(checkpoint_80_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
  add_test(NAME checkpoint_80_data COMMAND checkpoint_80_tests)
 endif()
+
+add_executable(signed_generation_benchmark tools/signed_generation_benchmark.cpp)
+target_link_libraries(signed_generation_benchmark PRIVATE voxel_terrain)
+
+if(BUILD_TESTING)
+ add_executable(checkpoint_81_tests tests/checkpoint_81_tests.cpp)
+ target_link_libraries(checkpoint_81_tests PRIVATE voxel_persistence)
+ target_compile_options(checkpoint_81_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+ add_test(NAME checkpoint_81_data COMMAND checkpoint_81_tests)
+endif()

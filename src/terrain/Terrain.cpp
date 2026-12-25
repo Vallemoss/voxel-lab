@@ -191,7 +191,22 @@ bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, Ter
     if (!sampleTerrainHeight(settings,base.x,base.z,height)) return false;
     column.fill(BlockType::Air);
     if(settings.profile==TerrainProfile::Reaches) {
-        for(int i=0;i<ChunkSize;++i)column[i]=terrainLayer(settings,{base.x,base.y+i,base.z},height);
+        const auto lastWide=std::min<std::int64_t>({height,WorldMaximumY,std::int64_t(base.y)+ChunkSize-1});
+        const int first=std::max(base.y,WorldMinimumY);
+        if(first>lastWide)return true;
+        const int last=int(lastWide);
+        const auto top=sampleClimate(settings.seed,base.x,base.z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
+        for(int y=first;y<=last;++y)column[y-base.y]=y==height?top:y<=height-4?BlockType::Stone:BlockType::Dirt;
+        int y=std::max(first,WorldMinimumY+3);
+        if(y>last || protectedColumn(base.x,base.z))return true;
+        int plane=int(splitAxis(y,CaveStep).cell);
+        int lower=cavePlane(settings.seed,base.x,base.z,plane);
+        while(y<=last){
+            const int upper=cavePlane(settings.seed,base.x,base.z,plane+1);
+            const int end=std::min(last,(plane+1)*CaveStep-1);
+            for(;y<=end;++y)if(caveOpening(lower,upper,y-plane*CaveStep))column[y-base.y]=BlockType::Air;
+            lower=upper;++plane;
+        }
         return true;
     }
     if (base.y > height || base.y < 1 - ChunkSize) return true;
