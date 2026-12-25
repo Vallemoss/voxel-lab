@@ -130,7 +130,6 @@ if(VOXEL_BUILD_GAME)
 
     # Vendored PNG decoder, implemented in one translation unit
 
-
     # Build context is explicitly a configuration-time snapshot
     set(VOXEL_SOURCE_REVISION "unavailable")
     set(VOXEL_SOURCE_TREE "unavailable")
@@ -205,12 +204,10 @@ endif()
 
 # Data tests: keep assert active even when Release defines NDEBUG
 
-
 # Headless meshing benchmark. Wall time is observational, never a test threshold.
 add_executable(mesh_benchmark EXCLUDE_FROM_ALL tools/mesh_benchmark.cpp)
 target_link_libraries(mesh_benchmark PRIVATE voxel_mesh voxel_terrain_regions)
 target_compile_options(mesh_benchmark PRIVATE -Wall -Wextra -Wpedantic)
-
 
 # Keep the comparison tool independent of the single-threaded gameplay path.
 if(BUILD_TESTING)
@@ -229,75 +226,21 @@ if(BUILD_TESTING)
     endif()
 endif()
 
-
-
 add_executable(terrain_benchmark EXCLUDE_FROM_ALL tools/terrain_benchmark.cpp)
 target_link_libraries(terrain_benchmark PRIVATE voxel_mesh voxel_terrain_regions)
 target_compile_options(terrain_benchmark PRIVATE -Wall -Wextra -Wpedantic)
-
-
-
-
-
-
-
-
-
-
 
 add_library(voxel_persistence STATIC src/persistence/Save.cpp src/persistence/SaveFile.cpp src/persistence/SaveCapture.cpp src/persistence/SaveRestore.cpp)
 target_link_libraries(voxel_persistence PUBLIC voxel_terrain_stream)
 target_compile_options(voxel_persistence PRIVATE -Wall -Wextra -Wpedantic)
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 add_executable(save_benchmark EXCLUDE_FROM_ALL tools/save_benchmark.cpp)
 target_link_libraries(save_benchmark PRIVATE voxel_persistence)
 target_compile_options(save_benchmark PRIVATE -Wall -Wextra -Wpedantic)
 
-
-
-
-
-
-
-
-
 if(BUILD_TESTING AND Python3_Interpreter_FOUND)
 
 endif()
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 if(BUILD_TESTING)
  add_executable(atlas_tests tests/render/atlas_decode_tests.cpp)
@@ -306,25 +249,13 @@ if(BUILD_TESTING)
  add_test(NAME atlas_data COMMAND atlas_tests "${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
-
-
-
-
 add_executable(signed_generation_benchmark tools/signed_generation_benchmark.cpp)
 target_link_libraries(signed_generation_benchmark PRIVATE voxel_terrain)
-
-
-
-
 
 add_library(voxel_horizon STATIC src/render/HorizonMesh.cpp src/render/HorizonCache.cpp)
 target_include_directories(voxel_horizon PUBLIC src)
 target_link_libraries(voxel_horizon PUBLIC voxel_terrain voxel_bounds voxel_world voxel_terrain_regions)
 target_compile_options(voxel_horizon PRIVATE -Wall -Wextra -Wpedantic)
-
-
-
-
 
 if(TARGET voxel)
  target_sources(voxel PRIVATE src/render/HorizonRenderer.cpp)
@@ -341,12 +272,6 @@ if(TARGET terrain_gpu_tests)
  target_link_libraries(terrain_gpu_tests PRIVATE voxel_horizon)
 endif()
 
-
-
-
-
-
-
 if(VOXEL_BUILD_GAME)
  add_executable(wide_world_benchmark tools/wide_world_benchmark.cpp src/app/Camera.cpp src/render/Renderer.cpp src/render/HorizonRenderer.cpp)
  target_include_directories(wide_world_benchmark PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
@@ -357,12 +282,6 @@ if(VOXEL_BUILD_GAME)
   target_link_libraries(wide_world_benchmark PRIVATE psapi)
  endif()
 endif()
-
-
-
-
-
-
 
 if(BUILD_TESTING)
  add_subdirectory(tests)

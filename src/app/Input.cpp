@@ -82,7 +82,7 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     if(statsDown&&h&&!input.debugHWasDown){input.extendedStats=!input.extendedStats;input.showStats=true;input.debugChordUsed=true;}
     if(statsDown&&c&&!input.debugCWasDown){
         auto world=renderToWorldPoint({camera.position.x,camera.position.y,camera.position.z});auto forward=cameraForward(camera);
-        auto text=formatDebugView(inspectDebugView(world,{forward.x,forward.y,forward.z},camera.pitchDegrees));
+        auto text="Camera "+formatDebugView(inspectDebugView(world,{forward.x,forward.y,forward.z},camera.pitchDegrees));
         glfwSetClipboardString(window,text.c_str());input.debugChordUsed=true;
     }
     if(!statsDown&&input.statsWasDown&&!input.debugChordUsed)input.showStats=!input.showStats;

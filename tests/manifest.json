@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 73,
+  "cpp_cases": 74,
   "cases": [
     {
       "group": "diagnostics",
@@ -426,6 +426,12 @@
       "group": "render",
       "case": "horizon_scheduling",
       "path": "tests/render/horizon_scheduling_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "persistence",
+      "case": "biome_roundtrip",
+      "path": "tests/persistence/biome_roundtrip_tests.cpp",
       "previous": null
     }
   ],

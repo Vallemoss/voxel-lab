@@ -12,9 +12,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven 3D terrain streaming, safe spawn, back-face culling and frustum culling.
 - A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
-- 73 C++ tests, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
+- 74 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.97 raises the coarse-tile cap from four to sixteen after near coverage is ready, retaining the existing soft two-millisecond CPU limit. [Caves and biomes](https://github.com/Vallemoss/voxel-lab/wiki/Caves-and-Biomes) records contracts, limitations and measurements.
+Checkpoint 3.98 adds a provenance-aware CPU/GPU validation tool, focused case selection and round-trip tests for all new biome profiles across three seeds. [Caves and biomes](https://github.com/Vallemoss/voxel-lab/wiki/Caves-and-Biomes) records contracts, limitations and measurements.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -39,7 +39,7 @@ Run each command after the previous one succeeds. Start the executable from the 
 
 ## World generation
 
-Use `.\build\release\voxel.exe --world reaches --seed 1337` to repeat the default landscape. Choose `uplands` for ridges, `strata` for layered rock or `hollows` for caves. The default is `reaches`, with signed elevation and sea reference Y=0. Pass `--world classic` for the original landscape. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
+Use .\build\release\voxel.exe --world wilds --seed 1337 to repeat the default landscape. Wilds blends Plains and Highlands. Use --world plains or --world highlands for controlled biome fixtures; --world reaches preserves the previous signed generator. Older profiles remain available for compatible saves. Heights span Y=-256..+256, with sea reference Y=0. Water and entities are still planned. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
 
 ## Controls
 
@@ -53,6 +53,7 @@ Click once to capture the cursor. That click does not edit the world. Gravity co
 | Escape | Release the cursor. |
 | R | Request a safe reset to the origin. A blocked spawn or a full cache of edits can prevent a reset. |
 | F3 / F4 | Toggle the lower-right statistics panel or change its size. |
+| F3+G / F3+H / F3+C | Toggle chunk/region borders, switch spatial statistics or copy camera coordinates. |
 | F9 / F10 | Print detailed diagnostics or toggle visual interpolation. |
 | F12 / Shift-F12 | Increase or decrease view distance within 12–32 chunks. |
 
@@ -84,7 +85,7 @@ The full LICENSE defines the permissions and restrictions. Canonical repository:
 
 Create a local directory with `New-Item -ItemType Directory -Force world-saves`. Run `.\build\release\voxel.exe --save world-saves/first.vlw` and close normally to save. Resume with `--load world-saves/first.vlw --save world-saves/second.vlw`. Choose a new destination each time. Existing files are preserved. Loaded settings override the default profile and cannot be combined with --world or --seed. Position resets to a safe origin spawn. There is no autosave; edited-region cache limits still apply.
 
-The opt-in `--world frontier --seed 1337` profile combines climate, biome-dependent surface materials, hills and caves. New frontier worlds use generator profile 6. Profile 5 remains available to load compatible older saves. The default remains hollows.
+The opt-in `--world frontier --seed 1337` profile combines climate, biome-dependent surface materials, hills and caves. New frontier worlds use generator profile 6. Profile 5 remains available to load compatible older saves. The default is now wilds; saved profile IDs preserve older sampling rules.
 
 Block and furniture texture tiers are 16/32/64 pixels. Character, equipment and tool tiers are 32/64/128 pixels. Low, Medium and High environment textures are available with --textures low|medium|high. Low remains the default. Character textures are planned separately. Runtime exports use `assets/textures/{low,medium,high}/atlas.png`. GIMP XCF masters stay private under `art/earth-canopy-seamless/`.
 
