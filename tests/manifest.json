@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 76,
+  "cpp_cases": 77,
   "cases": [
     {
       "group": "diagnostics",
@@ -444,6 +444,12 @@
       "group": "render",
       "case": "solid_visual_seams",
       "path": "tests/render/solid_visual_seams_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "terrain",
+      "case": "landscape_fields",
+      "path": "tests/terrain/landscape_fields_tests.cpp",
       "previous": null
     }
   ],
