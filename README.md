@@ -11,9 +11,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
-- 53 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
+- 54 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.76 adds optional distance fog with cached uniforms and a smooth 32-to-100-unit transition. [Visual foundation](https://github.com/Vallemoss/voxel-lab/wiki/Visual-Foundation) documents the implementation.
+Checkpoint 3.77 connects active gameplay time to the 20-minute day cycle. [Visual foundation](https://github.com/Vallemoss/voxel-lab/wiki/Visual-Foundation) documents the implementation.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -85,3 +85,5 @@ Create a local directory with `New-Item -ItemType Directory -Force world-saves`.
 The opt-in `--world frontier --seed 1337` profile combines climate, biome-dependent surface materials, hills and caves. It is generator profile 5. The default remains hollows.
 
 Block and furniture texture tiers are 16/32/64 pixels. Character, equipment and tool tiers are 32/64/128 pixels. Only Low is currently authored and supported. Runtime files use assets/textures/low; editable masters stay private under art/.
+
+Visual controls use F5 for the effects master switch, F6 to pause the day cycle, F7 for directional lighting, F8 for distance fog and F11 for the procedural sky. F5 off presents the unlit artwork with the flat background. The 20-minute cycle pauses when the application is inactive. Normal gameplay enables effects; controlled benchmark modes keep them off.

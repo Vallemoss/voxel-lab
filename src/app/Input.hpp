@@ -7,6 +7,7 @@
 
 #include "player/BlockEditing.hpp"
 #include "player/PlayerPhysics.hpp"
+#include "render/Environment.hpp"
 
 struct GLFWwindow;
 struct CameraState;
@@ -24,6 +25,8 @@ struct InputState {
     double frameSeconds = 0.0; // Raw active time; the physics clock owns overload clamping
     bool jumpRequested = false;
     bool jumpKeyWasDown = false;
+    bool effectsEnabled=true,dayCycleEnabled=true,lightingEnabled=true,fogEnabled=true,skyEnabled=true;
+    std::array<bool,5> visualKeys{};
     bool showStats = false;
     bool statsWasDown = false;
     bool largeStats = false;

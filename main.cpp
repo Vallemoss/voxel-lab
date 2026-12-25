@@ -269,6 +269,14 @@ int main(int argc,char* argv[]) {
             previousTime = glfwGetTime();
             continue;
         }
+        renderer.environment.effectsEnabled=input.effectsEnabled;
+        renderer.environment.lightingEnabled=input.lightingEnabled;
+        renderer.environment.fogEnabled=input.fogEnabled;
+        renderer.environment.skyEnabled=input.skyEnabled;
+        renderer.environment.clock.running=input.dayCycleEnabled;
+        if(!advanceDayClock(renderer.environment.clock,input.frameSeconds)) {
+            std::cerr << "Invalid day-clock interval\n";applicationFailed=true;break;
+        }
         if (performancePaused) {
             glfwSetWindowTitle(window, "Voxel Lab | warming up");
             performancePaused = false;

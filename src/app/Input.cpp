@@ -63,6 +63,13 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     const bool jumpDown = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
     const bool jumpPressed = jumpDown && !input.jumpKeyWasDown;
     input.jumpKeyWasDown = jumpDown;
+    const std::array<int,5> visualCodes{GLFW_KEY_F5,GLFW_KEY_F6,GLFW_KEY_F7,GLFW_KEY_F8,GLFW_KEY_F11};
+    std::array<bool*,5> visualValues{&input.effectsEnabled,&input.dayCycleEnabled,&input.lightingEnabled,&input.fogEnabled,&input.skyEnabled};
+    for(std::size_t i=0;i<visualCodes.size();++i){
+        const bool down=glfwGetKey(window,visualCodes[i])==GLFW_PRESS;
+        if(down && !input.visualKeys[i])*visualValues[i]=!*visualValues[i];
+        input.visualKeys[i]=down;
+    }
     const bool statsDown = glfwGetKey(window, GLFW_KEY_F3) == GLFW_PRESS;
     if (statsDown && !input.statsWasDown) input.showStats = !input.showStats;
     input.statsWasDown = statsDown;
