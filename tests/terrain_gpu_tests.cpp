@@ -224,6 +224,13 @@ int main(int argc, char** argv) {
         return 0;
     }
     const auto intact = image(renderer, camera);
+    renderer.environment.effectsEnabled=true;
+    auto lit=image(renderer,camera);
+    assert(lit!=intact);
+    renderer.environment.clock.phase=0;
+    assert(image(renderer,camera)!=lit);
+    renderer.environment.effectsEnabled=false;
+    assert(image(renderer,camera)==intact);
     WorldSave snapshot, decoded;
     assert(captureWorldSave(stream.regions,snapshot));
     assert(decodeWorldSave(encodeWorldSave(snapshot),decoded));

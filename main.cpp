@@ -188,6 +188,7 @@ int main(int argc,char* argv[]) {
     std::cout << "World storage: " << regionCount << " regions; " << regionCount * RegionChunkCount
         << " allocated chunks; " << regionCount * RegionCellCount << " cell capacity" << '\n';
     RendererState renderer;
+    renderer.environment.effectsEnabled=!command.enabled;
     renderer.frustumCullingEnabled = command.frustumCullingEnabled;
     if (command.enabled) {
         renderer.verticalFovDegrees=workloadSpec->verticalFovDegrees;

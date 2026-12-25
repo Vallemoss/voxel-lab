@@ -7,6 +7,7 @@
 
 #include <glad/gl.h>
 #include "Mesh.hpp"
+#include "Environment.hpp"
 #include "world/WorldChanges.hpp"
 #include "diagnostics/Performance.hpp"
 #include "player/Raycast.hpp"
@@ -53,6 +54,8 @@ struct MeshBatch {
 enum class MeshProgress { Pending, Ready, Failed };
 
 struct RendererState {
+    Environment environment;
+    GLint lightingLocation=-1,sunLocation=-1,ambientLocation=-1,sunColorLocation=-1;
     GLuint stoneTexture = 0;
     GLuint shaderProgram = 0;
     GLuint lineProgram = 0;

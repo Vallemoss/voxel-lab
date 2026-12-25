@@ -298,6 +298,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         const char* vertexSource = R"GLSL(#version 330 core
     layout(location = 0) in uvec4 corner;
     out vec2 uv;
+    flat out vec3 faceNormal;
+    out vec3 worldPosition;
     flat out uint stone;
 
     uniform mat4 model;
@@ -309,11 +311,18 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         gl_Position = projection * view * model * vec4(position, 1.0);
         uv = vec2(float(corner.w & 1u), float((corner.w >> 1u) & 1u));
         stone = corner.w & 4u;
+        const vec3 normals[6]=vec3[6](vec3(1,0,0),vec3(-1,0,0),vec3(0,1,0),vec3(0,-1,0),vec3(0,0,1),vec3(0,0,-1));
+        faceNormal=normals[int(corner.w>>3u)];
+        worldPosition=vec3(model*vec4(position,1.0));
     }
     )GLSL";
 
         const char* fragmentSource = R"GLSL(#version 330 core
     in vec2 uv;
+    flat in vec3 faceNormal;
+    in vec3 worldPosition;
+    uniform bool lightingEnabled;
+    uniform vec3 sunDirection,ambientLight,sunColor;
     flat in uint stone;
     uniform sampler2D blockTexture;
     uniform sampler2D stoneTexture;
@@ -322,6 +331,13 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     void main() {
         vec4 base = texture(blockTexture, uv);
         if (stone != 0u) base = texture(stoneTexture,uv);
+        if(lightingEnabled) {
+            float diffuse=max(dot(faceNormal,sunDirection),0.0);
+            float daylight=smoothstep(-0.12,0.08,sunDirection.y);
+            vec3 linear=mix(base.rgb/12.92,pow((base.rgb+0.055)/1.055,vec3(2.4)),step(vec3(0.04045),base.rgb));
+            linear*=ambientLight+sunColor*diffuse*daylight;
+            base.rgb=mix(linear*12.92,1.055*pow(max(linear,vec3(0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),linear));
+        }
         FragColor = base;
     }
     )GLSL";
@@ -340,6 +356,11 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             return false;
         }
 
+        renderer.lightingLocation=glGetUniformLocation(renderer.shaderProgram,"lightingEnabled");
+        renderer.sunLocation=glGetUniformLocation(renderer.shaderProgram,"sunDirection");
+        renderer.ambientLocation=glGetUniformLocation(renderer.shaderProgram,"ambientLight");
+        renderer.sunColorLocation=glGetUniformLocation(renderer.shaderProgram,"sunColor");
+        if(renderer.lightingLocation<0 || renderer.sunLocation<0 || renderer.ambientLocation<0 || renderer.sunColorLocation<0)return false;
         // Face materials: sides, top and bottom
         const char* texturePaths[BlockMaterialCount] = {
             "assets/textures/low/blocks/grass_side.png",
@@ -529,6 +550,11 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     glViewport(0, 0, frameBufferWidth, frameBufferHeight);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glUseProgram(renderer.shaderProgram);
+    const auto sun=sampleSun(renderer.environment.clock.phase);
+    glUniform1i(renderer.lightingLocation,renderer.environment.effectsEnabled && renderer.environment.lightingEnabled);
+    glUniform3fv(renderer.sunLocation,1,sun.direction.data());
+    glUniform3fv(renderer.ambientLocation,1,sun.ambient.data());
+    glUniform3fv(renderer.sunColorLocation,1,sun.color.data());
     glUniformMatrix4fv(renderer.viewLocation, 1, GL_FALSE, glm::value_ptr(view));
     glUniformMatrix4fv(renderer.projectionLocation, 1, GL_FALSE, glm::value_ptr(projection));
     glActiveTexture(GL_TEXTURE1);
