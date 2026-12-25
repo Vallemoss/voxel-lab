@@ -369,7 +369,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     in vec2 uv;
     flat in vec3 faceNormal;
     in vec3 worldPosition;
-    uniform bool lightingEnabled,fogEnabled,distantMesh;
+    uniform bool lightingEnabled,fogEnabled,distantMesh,horizonFog;
     uniform vec3 detailedMin,detailedMax;
     uniform vec3 fogColor,cameraEye;
     uniform vec2 fogRange;
@@ -389,7 +389,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             base.rgb=mix(linear*12.92,1.055*pow(max(linear,vec3(0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),linear));
         }
         if(fogEnabled) {
-            float distanceToEye=length(worldPosition-cameraEye);
+            float distanceToEye=horizonFog?length(worldPosition.xz-cameraEye.xz):length(worldPosition-cameraEye);
             float fog=smoothstep(fogRange.x,fogRange.y,distanceToEye);
             base.rgb=mix(base.rgb,fogColor,fog);
         }
@@ -411,6 +411,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             return false;
         }
 
+        renderer.horizonFogLocation=glGetUniformLocation(renderer.shaderProgram,"horizonFog");
         renderer.distantLocation=glGetUniformLocation(renderer.shaderProgram,"distantMesh");
         renderer.detailMinLocation=glGetUniformLocation(renderer.shaderProgram,"detailedMin");
         renderer.detailMaxLocation=glGetUniformLocation(renderer.shaderProgram,"detailedMax");
@@ -596,10 +597,11 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
         ++counters.drawCalls;++counters.nonIndexedTriangles;
     }
     glUseProgram(renderer.shaderProgram);
+    glUniform1i(renderer.horizonFogLocation,renderer.horizonEnabled);
     glUniform1i(renderer.distantLocation,GL_FALSE);
     const auto sun=sampleSun(renderer.environment.clock.phase);
     glUniform1i(renderer.fogLocation,renderer.environment.effectsEnabled && renderer.environment.fogEnabled);
-    const auto fog=skyHorizon(sun.daylight);
+    const auto fog=renderer.environment.skyEnabled?skyHorizon(sun.daylight):std::array<float,3>{0.10f,0.20f,0.35f};
     glUniform3fv(renderer.fogColorLocation,1,fog.data());
     glUniform2f(renderer.fogRangeLocation,renderer.environment.fogStart,std::max(renderer.environment.fogEnd,renderer.environment.fogStart+0.01f));
     glUniform3fv(renderer.eyeLocation,1,glm::value_ptr(camera.position));

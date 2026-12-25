@@ -4,6 +4,7 @@
 
 #include "Renderer.hpp"
 #include "HorizonRenderer.hpp"
+#include "HorizonFog.hpp"
 #include "Frustum.hpp"
 #include "SceneSpace.hpp"
 #include "app/Camera.hpp"
@@ -33,7 +34,7 @@ bool upload(GpuHorizonTile& target,const HorizonTile& tile) {
 }
 }
 bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,GridPosition detailedCenter,
- const std::array<double,3>& eye,int radius,std::size_t budget) {
+ const std::array<double,3>& eye,int radius,std::size_t budget,double elapsedSeconds) {
  for(double coordinate:eye)if(!std::isfinite(coordinate)||coordinate<std::numeric_limits<int>::min()+1024.0||coordinate>std::numeric_limits<int>::max()-1024.0)return false;
  const auto chunk=splitBlockPosition({int(std::floor(eye[0]+0.5)),0,int(std::floor(eye[2]+0.5))}).chunk;
  auto& c=r.horizon;
@@ -55,6 +56,10 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  const auto low=worldToRenderPoint({((double(detailedCenter.x)-1.0)*32)-0.5,y0,((double(detailedCenter.z)-1.0)*32)-0.5});
  const auto high=worldToRenderPoint({((double(detailedCenter.x)+1.0)*32)-0.5,y1,((double(detailedCenter.z)+1.0)*32)-0.5});
  for(int i=0;i<3;++i){r.detailedMin[i]=float(low[i]);r.detailedMax[i]=float(high[i]);}
+ const double nearDistance=std::min({eye[0]-(double(detailedCenter.x)-1.0)*32+0.5,(double(detailedCenter.x)+1.0)*32-0.5-eye[0],eye[2]-(double(detailedCenter.z)-1.0)*32+0.5,(double(detailedCenter.z)+1.0)*32-0.5-eye[2]});
+ const float limit=horizonFogLimit(radius,c.coverage,eye[0]-chunk.x*16.0,eye[2]-chunk.z*16.0,nearDistance);
+ r.horizonFogEnd=approachHorizonFog(r.horizonFogEnd,limit,elapsedSeconds);
+ r.environment.fogStart=r.horizonFogEnd*0.65f;r.environment.fogEnd=r.horizonFogEnd;
  r.horizonEnabled=true;r.farPlane=float((radius+3)*16);return true;
 }
 void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& counters) {
@@ -71,5 +76,5 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
 }
 void releaseHorizonRenderer(RendererState& r) {
  for(auto& [key,tile]:r.horizonMeshes){(void)key;release(tile);}
- r.horizonMeshes.clear();r.horizon={};r.horizonEnabled=false;
+ r.horizonMeshes.clear();r.horizon={};r.horizonEnabled=false;r.horizonFogEnd=0;
 }

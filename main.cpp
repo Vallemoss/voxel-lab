@@ -407,7 +407,7 @@ int main(int argc,char* argv[]) {
         }
         const bool selectionPrintWasDownForFrame = selectionPrintWasDown;
         selectionPrintWasDown = printSelection;
-        if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,command.viewDistance.value_or(DefaultViewChunks))) {
+        if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,command.viewDistance.value_or(DefaultViewChunks),4,input.frameSeconds)) {
             std::cerr << "Failed to prepare distant terrain\n";applicationFailed=true;break;
         }
         const RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);

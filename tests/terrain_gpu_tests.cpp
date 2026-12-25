@@ -284,6 +284,9 @@ int main(int argc, char** argv) {
         for(int i=0;i<20 && renderer.horizon.coverage<12;++i)assert(updateHorizonRenderer(renderer,stream.regions.settings,stream.center,player.feet,12,64));
         assert(renderer.horizon.coverage==12 && renderer.horizonMeshes.size()==625);
         const auto after=image(renderer,camera);assert(before!=after);
+        renderer.environment.effectsEnabled=true;renderer.environment.fogEnabled=false;auto clear=image(renderer,camera);
+        renderer.environment.fogEnabled=true;assert(image(renderer,camera)!=clear);
+        renderer.environment.effectsEnabled=false;
         auto counters=drawFrame(renderer,camera,{},320,180);assert(counters.drawCalls>20);
         for(const auto& [key,tile]:renderer.horizonMeshes){(void)key;assert(tile.vao&&tile.vbo&&tile.ebo&&tile.bytes>0);}
         assert(glGetError()==GL_NO_ERROR);

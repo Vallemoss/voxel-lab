@@ -63,6 +63,8 @@ struct RendererState {
  HorizonCache horizon;
  std::map<HorizonKey,GpuHorizonTile> horizonMeshes;
  bool horizonEnabled=false;
+ float horizonFogEnd=0;
+ GLint horizonFogLocation=-1;
  GLint distantLocation=-1,detailMinLocation=-1,detailMaxLocation=-1;
  std::array<float,3> detailedMin{},detailedMax{};
 

@@ -7,6 +7,6 @@
 #include <array>
 #include <cstddef>
 struct RendererState;struct Frustum;struct RenderCounters;
-bool updateHorizonRenderer(RendererState&,const TerrainSettings&,GridPosition detailedCenter,const std::array<double,3>& eye,int radius,std::size_t tileBudget=4);
+bool updateHorizonRenderer(RendererState&,const TerrainSettings&,GridPosition detailedCenter,const std::array<double,3>& eye,int radius,std::size_t tileBudget=4,double elapsedSeconds=1.0/60.0);
 void drawHorizon(const RendererState&,const Frustum&,RenderCounters&);
 void releaseHorizonRenderer(RendererState&);
