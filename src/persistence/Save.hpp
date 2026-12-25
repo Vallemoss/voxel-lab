@@ -7,6 +7,7 @@
 #include <vector>
 #include <filesystem>
 #include <span>
+#include <memory>
 struct SavedEdit {
     GridPosition position;
     BlockType type = BlockType::Air;
@@ -26,3 +27,5 @@ bool writeWorldSave(const std::filesystem::path& path, const WorldSave& save);
 bool readWorldSave(const std::filesystem::path& path, WorldSave& output);
 
 bool captureWorldSave(const TerrainRegionSet& regions, WorldSave& output);
+
+std::unique_ptr<TerrainRegionSet> restoreWorldSave(const WorldSave& save);
