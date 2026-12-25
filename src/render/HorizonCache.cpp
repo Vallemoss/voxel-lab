@@ -1,0 +1,60 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#include "HorizonCache.hpp"
+#include <algorithm>
+#include <cmath>
+#include <new>
+#include <tuple>
+#include <limits>
+namespace {
+bool sameSettings(const TerrainSettings& a,const TerrainSettings& b){return a.seed==b.seed&&a.profile==b.profile&&a.minimumSurfaceY==b.minimumSurfaceY&&a.maximumSurfaceY==b.maximumSurfaceY;}
+bool inside(const HorizonKey& key,int x,int z,int r){return std::abs(std::int64_t(key[0])-x)<=r&&std::abs(std::int64_t(key[1])-z)<=r;}
+bool completeRing(const HorizonCache& c,int r){
+ for(int z=-r;z<=r;++z)for(int x=-r;x<=r;++x){
+  if(std::max(std::abs(x),std::abs(z))!=r)continue;
+  if(!c.tiles.contains({c.centerX+x,c.centerZ+z}))return false;
+ }
+ return true;
+}
+void updateCoverage(HorizonCache& c){while(c.coverage<c.radius&&completeRing(c,c.coverage+1))++c.coverage;}
+}
+bool requestHorizon(HorizonCache& c,const TerrainSettings& settings,int x,int z,int radius) {
+ constexpr int bound=std::numeric_limits<int>::max()/16-40;
+ if(!validViewDistance(radius)||!validTerrainSettings(settings)||x < -bound||x>bound||z < -bound||z>bound)return false;
+ const bool changed=!c.initialized||!sameSettings(c.settings,settings);
+ if(!changed&&x==c.centerX&&z==c.centerZ&&radius==c.radius)return true;
+ try {
+  std::vector<HorizonRequest> queue;queue.reserve((2*radius+1)*(2*radius+1));
+  for(int dz=-radius;dz<=radius;++dz)for(int dx=-radius;dx<=radius;++dx){
+   const int ring=std::max(std::abs(dx),std::abs(dz));
+   const int step=ring<=3?1:ring<=8?2:4;
+   HorizonKey key{x+dx,z+dz};auto old=c.tiles.find(key);
+   if(changed||old==c.tiles.end()||old->second.mesh.step!=step)queue.push_back({key,step});
+  }
+  std::sort(queue.begin(),queue.end(),[&](auto a,auto b){
+   auto rank=[&](auto k){int dx=k[0]-x,dz=k[1]-z;return std::tuple{std::max(std::abs(dx),std::abs(dz)),dx*dx+dz*dz,k};};
+   return rank(a.key)<rank(b.key);
+  });
+  if(changed)c.tiles.clear();
+  else for(auto it=c.tiles.begin();it!=c.tiles.end();)if(!inside(it->first,x,z,radius))it=c.tiles.erase(it);else ++it;
+  c.settings=settings;c.centerX=x;c.centerZ=z;c.radius=radius;c.coverage=-1;c.initialized=true;
+  c.queue.swap(queue);c.cursor=0;updateCoverage(c);
+  return true;
+ }catch(const std::bad_alloc&){return false;}
+}
+HorizonProgress advanceHorizon(HorizonCache& c,std::size_t budget) {
+ if(!c.initialized||budget==0||budget>64)return HorizonProgress::Failed;
+ try {
+  for(std::size_t done=0;done<budget&&c.cursor<c.queue.size();++done){
+   const auto request=c.queue[c.cursor];auto mesh=buildHorizonMesh(c.settings,request.key[0],request.key[1],request.step);
+   if(!mesh.ready)return HorizonProgress::Failed;
+   HorizonTile tile{std::move(mesh),++c.serial};c.tiles.insert_or_assign(request.key,std::move(tile));++c.cursor;
+  }
+  updateCoverage(c);return c.cursor==c.queue.size()?HorizonProgress::Ready:HorizonProgress::Pending;
+ }catch(const std::bad_alloc&){return HorizonProgress::Failed;}
+}
+std::size_t horizonPayloadBytes(const HorizonCache& c){
+ std::size_t result=0;for(const auto& [key,tile]:c.tiles){(void)key;result+=tile.mesh.vertices.size()*sizeof(HorizonVertex)+tile.mesh.indices.size()*sizeof(std::uint16_t);}return result;
+}
