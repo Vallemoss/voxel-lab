@@ -53,6 +53,7 @@ struct MeshBatch {
 enum class MeshProgress { Pending, Ready, Failed };
 
 struct RendererState {
+    GLuint stoneTexture = 0;
     GLuint shaderProgram = 0;
     GLuint lineProgram = 0;
     GLuint lineVao = 0;

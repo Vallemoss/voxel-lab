@@ -316,18 +316,12 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     in vec2 uv;
     flat in uint stone;
     uniform sampler2D blockTexture;
+    uniform sampler2D stoneTexture;
     out vec4 FragColor;
 
     void main() {
         vec4 base = texture(blockTexture, uv);
-        if (stone != 0u) {
-            // Reuse the mineral grain at native resolution. Quantize bedding to texel rows.
-            vec2 texel = floor(uv * 64.0);
-            float band = mod(texel.y + floor(texel.x / 16.0), 11.0);
-            float grain = dot(base.rgb, vec3(0.50, 0.35, 0.15));
-            float tone = 0.16 + grain * 0.65 + (band < 1.0 ? -0.09 : band < 2.0 ? 0.07 : 0.0);
-            base = vec4(vec3(0.75, 0.86, 1.0) * tone, 1.0);
-        }
+        if (stone != 0u) base = texture(stoneTexture,uv);
         FragColor = base;
     }
     )GLSL";
@@ -367,6 +361,9 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         }
         glUseProgram(renderer.shaderProgram);
         glUniform1i(textureLocation, 0);
+        glUniform1i(glGetUniformLocation(renderer.shaderProgram,"stoneTexture"),1);
+        renderer.stoneTexture=loadBlockTexture("assets/textures/low/blocks/stone.png");
+        if(!renderer.stoneTexture){shutdownRenderer(renderer);return false;}
         glUseProgram(0);
 
         if (!checkGlErrors("shader and texture setup")) {
@@ -534,6 +531,8 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     glUseProgram(renderer.shaderProgram);
     glUniformMatrix4fv(renderer.viewLocation, 1, GL_FALSE, glm::value_ptr(view));
     glUniformMatrix4fv(renderer.projectionLocation, 1, GL_FALSE, glm::value_ptr(projection));
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D,renderer.stoneTexture);
     glActiveTexture(GL_TEXTURE0);
     // Offset filled depth for stable unit-cube edges; restore before the line pass
     glEnable(GL_POLYGON_OFFSET_FILL);
@@ -567,6 +566,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
 }
 
 void shutdownRenderer(RendererState& renderer) {
+    glDeleteTextures(1,&renderer.stoneTexture);renderer.stoneTexture=0;
     glBindVertexArray(0);
     glUseProgram(0);
     for (GpuChunkMesh& mesh : renderer.meshes) {
