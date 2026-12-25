@@ -5,6 +5,7 @@
 #include "FeatureRenderer.hpp"
 #include "Atlas.hpp"
 #include "SceneSpace.hpp"
+#include "FeatureLod.hpp"
 #include <glm/gtc/type_ptr.hpp>
 #include <new>
 namespace {
@@ -34,9 +35,15 @@ bool updateSurfaceFeatures(RendererState& r,const TerrainRegionSet& source,const
    r.featuresReady=true;r.featuresDirty=true;
   }
   if(!r.featuresDirty&&r.featureAnchor==anchor&&std::abs(eye[1]-r.featureEyeY)<4)return true;
-  auto instances=gatherSurfacePlants(source,eye,24,&r.plantSourceCache);
+  const std::array<double,3> anchorEye{anchor[0]*4.0+2,eye[1],anchor[1]*4.0+2};
+  auto instances=gatherSurfacePlants(source,anchorEye,r.horizonEnabled?FeaturePreloadRadius:24,&r.plantSourceCache);
   for(unsigned kind=0;kind<5;++kind)for(unsigned mode=0;mode<2;++mode){
-   auto& g=r.plants[mode][kind];glBindBuffer(GL_ARRAY_BUFFER,g.instances);glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(instances[kind].size()*sizeof(PlantInstance)),instances[kind].data(),GL_DYNAMIC_DRAW);g.instanceCount=GLsizei(instances[kind].size());
+   auto& g=r.plants[mode][kind];
+   std::vector<PlantInstance> near;
+   const auto renderEye=worldToRenderPoint(eye);
+   if(mode==1)for(auto instance:instances[kind])if(std::hypot(instance.x-renderEye[0],instance.z-renderEye[2])<=FeatureModelEnd+8)near.push_back(instance);
+   const auto& data=mode==1?near:instances[kind];
+   glBindBuffer(GL_ARRAY_BUFFER,g.instances);glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(data.size()*sizeof(PlantInstance)),data.data(),GL_DYNAMIC_DRAW);g.instanceCount=GLsizei(data.size());
   }
   r.featureAnchor=anchor;r.featureEyeY=eye[1];r.featuresDirty=false;return glGetError()==GL_NO_ERROR;
  }catch(const std::bad_alloc&){return false;}
@@ -46,9 +53,14 @@ void drawSurfaceFeatures(const RendererState& r,RenderCounters& counters){
  glUseProgram(r.shaderProgram);glUniform1i(r.featureLocation,GL_TRUE);glUniform1i(r.instancedLocation,GL_TRUE);glUniform1i(r.distantLocation,GL_FALSE);
  const glm::mat4 model(1);glUniformMatrix4fv(r.modelLocation,1,GL_FALSE,glm::value_ptr(model));
  glDisable(GL_CULL_FACE);
- for(const auto& g:r.plants[r.vegetationMode==VegetationQuality::Volumetric?1:0])if(g.instanceCount&&g.count){
-  glBindVertexArray(g.vao);glDrawElementsInstanced(GL_TRIANGLES,g.count,GL_UNSIGNED_INT,nullptr,g.instanceCount);recordIndexedDraw(counters,std::size_t(g.count)*g.instanceCount);
- }
+ auto draw=[&](unsigned mode,int pass){
+  glUniform1i(r.featureLodLocation,pass);
+  for(const auto& g:r.plants[mode])if(g.instanceCount&&g.count){
+   glBindVertexArray(g.vao);glDrawElementsInstanced(GL_TRIANGLES,g.count,GL_UNSIGNED_INT,nullptr,g.instanceCount);recordIndexedDraw(counters,std::size_t(g.count)*g.instanceCount);
+  }
+ };
+ if(r.vegetationMode==VegetationQuality::Volumetric){draw(0,2);draw(1,3);}else draw(0,1);
+ glUniform1i(r.featureLodLocation,0);
  glEnable(GL_CULL_FACE);glUniform1i(r.featureLocation,GL_FALSE);glUniform1i(r.instancedLocation,GL_FALSE);
 }
 void releaseSurfaceFeatures(RendererState& r){for(auto& mode:r.plants)for(auto& g:mode)release(g);r.featuresReady=false;r.featuresDirty=true;r.plantSourceCache={};}

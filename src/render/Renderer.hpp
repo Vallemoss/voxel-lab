@@ -71,7 +71,7 @@ struct RendererState {
  bool featuresReady=false,featuresDirty=true;
  TerrainVisualCache plantSourceCache;
  HorizonKey featureAnchor{};double featureEyeY=0;
- GLint featureLocation=-1,instancedLocation=-1;
+ GLint featureLocation=-1,instancedLocation=-1,featureLodLocation=-1;
  GLint fluidLocation=-1,liquidFramesLocation=-1;
  double animationSeconds=0;
  std::array<PlantGpu,2> waterFx;

@@ -44,7 +44,7 @@ PlantGeometry buildPlantGeometry(const std::vector<unsigned char>& layers,unsign
 }
 std::array<std::vector<PlantInstance>,5> gatherSurfacePlants(const TerrainRegionSet& source,const std::array<double,3>& eye,int radius,TerrainVisualCache* suppliedCache){
  std::array<std::vector<PlantInstance>,5> result;
- if(radius<1||radius>32)return result;
+ if(radius<1||radius>128)return result;
  for(double c:eye)if(!std::isfinite(c)||c<INT32_MIN+1024.0||c>INT32_MAX-1024.0)return result;
  TerrainVisualCache temporary;auto* cache=suppliedCache?suppliedCache:&temporary;
  auto cell=[&](int x,int y,int z){auto address=splitBlockPosition({x,y,z});Chunk chunk;if(!readTerrainVisualChunk(source,address.chunk,chunk,cache))return BlockType::Air;return getChunkBlock(chunk,address.local.x,address.local.y,address.local.z);};
@@ -56,7 +56,7 @@ std::array<std::vector<PlantInstance>,5> gatherSurfacePlants(const TerrainRegion
   if(hash&1)continue;
   int x=tx*4+int((hash>>4)&3),z=tz*4+int((hash>>8)&3);
   if((x-cx)*(x-cx)+(z-cz)*(z-cz)>radius*radius)continue;
-  int height;if(!sampleTerrainHeight(source.settings,x,z,height)||std::abs(height-eye[1])>24)continue;
+  int height;if(!sampleTerrainHeight(source.settings,x,z,height)||std::abs(height-eye[1])>160)continue;
   if(cell(x,height,z)!=BlockType::Grass||cell(x,height+1,z)!=BlockType::Air||cell(x,height+2,z)!=BlockType::Air)continue;
   const unsigned choice=(hash>>20)&31,kind=choice<26?0:choice<31?1:2+(hash>>25)%3;
   auto origin=worldToRenderPoint({x+((hash>>12)&15)/64.0-.12,height+.5,z+((hash>>16)&15)/64.0-.12});

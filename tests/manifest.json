@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 89,
+  "cpp_cases": 90,
   "cases": [
     {
       "group": "diagnostics",
@@ -522,6 +522,12 @@
       "group": "render",
       "case": "sparse_vegetation_support",
       "path": "tests/render/sparse_vegetation_support_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "vegetation_reach_and_lod",
+      "path": "tests/render/vegetation_reach_and_lod_tests.cpp",
       "previous": null
     }
   ],

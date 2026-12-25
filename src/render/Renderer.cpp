@@ -386,6 +386,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     in vec3 worldPosition;
     uniform bool lightingEnabled,fogEnabled,distantMesh,horizonFog,fluidMesh,waterEffectMesh;
     uniform ivec2 waterEffectFrames;
+    uniform int vegetationPass;
     uniform ivec4 liquidFrames;
     uniform vec3 detailedMin,detailedMax;
     uniform bool debugMaterialOutput;
@@ -399,6 +400,16 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     void main() {
         if(distantMesh && all(greaterThanEqual(worldPosition,detailedMin-vec3(0.001))) && all(lessThanEqual(worldPosition,detailedMax+vec3(0.001))))discard;
         if(debugMaterialOutput){FragColor=vec4((float(material)+1.0)/255.0,0,0,1);return;}
+        if(vegetationPass>0) {
+            float distanceXZ=length(worldPosition.xz-cameraEye.xz);
+            const int pattern[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
+            ivec2 pixel=ivec2(gl_FragCoord.xy)&ivec2(3);
+            float threshold=(float(pattern[pixel.y*4+pixel.x])+.5)/16.0;
+            if(1.0-smoothstep(80.0,96.0,distanceXZ)<=threshold)discard;
+            float farWeight=smoothstep(24.0,32.0,distanceXZ);
+            if(vegetationPass==2&&threshold>=farWeight)discard;
+            if(vegetationPass==3&&threshold<farWeight)discard;
+        }
         uint layer=material;
         if(material==14u)layer=uint(abs(faceNormal.y)>.5?liquidFrames.x:liquidFrames.z);
         if(material==15u)layer=uint(abs(faceNormal.y)>.5?liquidFrames.y:liquidFrames.w);
@@ -445,6 +456,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         renderer.billboardLocation=glGetUniformLocation(renderer.shaderProgram,"billboardRight");
         renderer.fluidLocation=glGetUniformLocation(renderer.shaderProgram,"fluidMesh");
         renderer.liquidFramesLocation=glGetUniformLocation(renderer.shaderProgram,"liquidFrames");
+        renderer.featureLodLocation=glGetUniformLocation(renderer.shaderProgram,"vegetationPass");
         renderer.featureLocation=glGetUniformLocation(renderer.shaderProgram,"featureMesh");
         renderer.instancedLocation=glGetUniformLocation(renderer.shaderProgram,"instancedMesh");
         renderer.distantLocation=glGetUniformLocation(renderer.shaderProgram,"distantMesh");
