@@ -356,3 +356,13 @@ if(VOXEL_BUILD_GAME)
  target_link_libraries(surface_features_benchmark PRIVATE voxel_features voxel_terrain_visual
   voxel_horizon voxel_atlas voxel_terrain_stream voxel_visibility voxel_diagnostics voxel_glad glfw glm::glm)
 endif()
+
+if(VOXEL_BUILD_GAME)
+ add_executable(streaming_probe tools/streaming_probe.cpp src/app/Camera.cpp
+  src/render/Renderer.cpp src/render/HorizonRenderer.cpp src/render/VolumeRenderer.cpp
+  src/render/FeatureRenderer.cpp src/render/FluidRenderer.cpp src/render/WaterEffectRenderer.cpp)
+ target_include_directories(streaming_probe PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+ target_compile_definitions(streaming_probe PRIVATE GLFW_INCLUDE_NONE)
+ target_compile_options(streaming_probe PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+ target_link_libraries(streaming_probe PRIVATE voxel_features voxel_terrain_visual voxel_horizon voxel_atlas voxel_terrain_stream voxel_visibility voxel_diagnostics voxel_glad glfw glm::glm)
+endif()
