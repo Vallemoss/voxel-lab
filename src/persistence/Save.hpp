@@ -17,3 +17,5 @@ struct WorldSave {
 };
 inline constexpr std::size_t SaveEditLimit = 524288;
 bool validWorldSave(const WorldSave& save);
+
+std::vector<unsigned char> encodeWorldSave(const WorldSave& save);
