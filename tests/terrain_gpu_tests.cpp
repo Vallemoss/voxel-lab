@@ -205,6 +205,23 @@ void visualBenchmark(GLFWwindow* window,RendererState& renderer,CameraState came
         std::ofstream image(root/(std::string(mode.name)+".rgba"),std::ios::binary);
         image.write(reinterpret_cast<const char*>(frame.data()),frame.size());image.close();assert(image);
     }
+
+    // Image-only celestial views use a second camera and are excluded from timing rows.
+    camera.pitchDegrees=85;
+    renderer.environment.effectsEnabled=true;
+    renderer.environment.lightingEnabled=true;
+    renderer.environment.skyEnabled=true;
+    renderer.environment.fogEnabled=true;
+    for(int i=0;i<2;++i) {
+        renderer.environment.clock.phase=i==0?0.5:0;
+        drawFrame(renderer,camera,{},width,height);
+        std::vector<unsigned char> pixels(width*height*4);
+        glReadBuffer(GL_BACK);glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+        assert(glGetError()==GL_NO_ERROR);
+        std::ofstream preview(root/(i==0?"sky_day.rgba":"sky_night.rgba"),std::ios::binary);
+        preview.write(reinterpret_cast<const char*>(pixels.data()),pixels.size());preview.close();assert(preview);
+    }
+
     csv.close();assert(csv);
     glDeleteQueries(1,&query);
 }

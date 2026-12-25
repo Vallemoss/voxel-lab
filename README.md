@@ -6,12 +6,12 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
-- Native 16 × 64 block textures and cached exposed-face meshes with tight spatial bounds.
+- Native 16 × 16 block textures and cached exposed-face meshes with tight spatial bounds.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
-- 55 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
+- 55 C++ tests, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
 Checkpoint 3.78 adds a fixed hidden 960x540 frontier capture with seven visual modes. [Visual foundation](https://github.com/Vallemoss/voxel-lab/wiki/Visual-Foundation) documents the implementation.
 
