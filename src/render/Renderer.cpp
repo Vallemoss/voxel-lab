@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "Renderer.hpp"
+#include "TextureQuality.hpp"
 #include "PackedVertex.hpp"
 #include "diagnostics/LoadingTimings.hpp"
 #include "Frustum.hpp"
@@ -112,8 +113,8 @@ GLuint loadBlockTexture(const char* path) {
         return 0;
     }
 
-    if (width != 64 || height != 64) {
-        std::cerr << "Expected a 64x64 texture: " << path << " (got " << width << "x" << height << ")" << '\n';
+    if (width != textureSize(TextureQuality::Low,AssetDensity::Environment) || height != textureSize(TextureQuality::Low,AssetDensity::Environment)) {
+        std::cerr << "Expected a native 16x16 low texture: " << path << " (got " << width << "x" << height << ")" << '\n';
         stbi_image_free(pixels);
         return 0;
     }
@@ -347,9 +348,9 @@ bool initializeRenderer(RendererState& renderer, World& world) {
 
         // Face materials: sides, top and bottom
         const char* texturePaths[BlockMaterialCount] = {
-            "assets/textures/blocks/grass_side.png",
-            "assets/textures/blocks/grass_top.png",
-            "assets/textures/blocks/dirt.png"
+            "assets/textures/low/blocks/grass_side.png",
+            "assets/textures/low/blocks/grass_top.png",
+            "assets/textures/low/blocks/dirt.png"
         };
         for (std::size_t i = 0; i < BlockMaterialCount; ++i) {
             renderer.blockTextures[i] = loadBlockTexture(texturePaths[i]);

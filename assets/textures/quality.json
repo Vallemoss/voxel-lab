@@ -1,0 +1,32 @@
+{
+  "environment": {
+    "low": 16,
+    "medium": 32,
+    "high": 64
+  },
+  "characters_equipment_tools": {
+    "low": 32,
+    "medium": 64,
+    "high": 128
+  },
+  "available": [
+    "low"
+  ],
+  "master_format": "Aseprite",
+  "source_location": "private art/earth-canopy-low",
+  "filter": "nearest",
+  "tiles": [
+    "grass_top",
+    "dirt",
+    "stone",
+    "sand",
+    "gravel",
+    "oak_bark",
+    "oak_end",
+    "leaves",
+    "grass_side",
+    "coal_ore",
+    "copper_ore",
+    "mossy_stone"
+  ]
+}

@@ -6,14 +6,14 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
-- Native 64 × 64 block textures and cached exposed-face meshes with tight spatial bounds.
+- Native 16 × 64 block textures and cached exposed-face meshes with tight spatial bounds.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
-- 46 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
+- 47 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.69 corrects frontier soil coverage with generator profile 6. [Visual foundation](https://github.com/Vallemoss/voxel-lab/wiki/Visual-Foundation) documents the implementation.
+Checkpoint 3.70 adds twelve original native 16x16 Aseprite drawings. [Visual foundation](https://github.com/Vallemoss/voxel-lab/wiki/Visual-Foundation) documents the implementation.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -83,3 +83,5 @@ The full LICENSE defines the permissions and restrictions. Canonical repository:
 Create a local directory with `New-Item -ItemType Directory -Force world-saves`. Run `.\build\release\voxel.exe --save world-saves/first.vlw` and close normally to save. Resume with `--load world-saves/first.vlw --save world-saves/second.vlw`. Choose a new destination each time. Existing files are preserved. Loaded settings override the default profile and cannot be combined with --world or --seed. Position resets to a safe origin spawn. There is no autosave; edited-region cache limits still apply.
 
 The opt-in `--world frontier --seed 1337` profile combines climate, biome-dependent surface materials, hills and caves. It is generator profile 5. The default remains hollows.
+
+Block and furniture texture tiers are 16/32/64 pixels. Character, equipment and tool tiers are 32/64/128 pixels. Only Low is currently authored and supported. Runtime files use assets/textures/low; editable masters stay private under art/.
