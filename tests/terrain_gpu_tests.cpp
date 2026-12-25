@@ -281,7 +281,7 @@ int main(int argc, char** argv) {
         camera.position={float(eye[0]),float(eye[1]),float(eye[2])};camera.yawDegrees=-120;camera.pitchDegrees=-32;
         renderer.farPlane=240;
         const auto before=image(renderer,camera);
-        for(int i=0;i<20 && renderer.horizon.coverage<12;++i)assert(updateHorizonRenderer(renderer,stream.regions.settings,stream.center,player.feet,12,64));
+        for(int i=0;i<5000 && renderer.horizon.coverage<12;++i)assert(updateHorizonRenderer(renderer,stream.regions.settings,stream.center,player.feet,12,64));
         assert(renderer.horizon.coverage==12 && renderer.horizonMeshes.size()==625);
         const auto after=image(renderer,camera);assert(before!=after);
         renderer.environment.effectsEnabled=true;renderer.environment.fogEnabled=false;auto clear=image(renderer,camera);

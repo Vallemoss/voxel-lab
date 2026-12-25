@@ -24,6 +24,6 @@ struct HorizonCache {
 };
 bool requestHorizon(HorizonCache&,const TerrainSettings&,int centerChunkX,int centerChunkZ,int radius);
 enum class HorizonProgress {Pending,Ready,Failed};
-HorizonProgress advanceHorizon(HorizonCache&,std::size_t tileBudget);
+HorizonProgress advanceHorizon(HorizonCache&,std::size_t tileBudget,double cpuBudgetMilliseconds=2.0);
 void invalidateHorizon(HorizonCache&,const GridPosition& block);
 std::size_t horizonPayloadBytes(const HorizonCache&);

@@ -11,9 +11,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
-- 66 C++ tests, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
+- 67 C++ tests, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.87 distant top surfaces now consult active and cached edited regions before falling back to the deterministic generator. [Wide worlds](https://github.com/Vallemoss/voxel-lab/wiki/Wide-Worlds) records contracts, limitations and measurements.
+Checkpoint 3.88 adds a repeatable 12/20/32-chunk GPU and cache benchmark with provenance, per-update loading timings, geometry payload, process memory and movement/eviction checks. [Wide worlds](https://github.com/Vallemoss/voxel-lab/wiki/Wide-Worlds) records contracts, limitations and measurements.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -53,6 +53,7 @@ Click once to capture the cursor. That click does not edit the world. Gravity co
 | R | Request a safe reset to the origin. A blocked spawn or a full cache of edits can prevent a reset. |
 | F3 / F4 | Toggle the lower-right statistics panel or change its size. |
 | F9 / F10 | Print detailed diagnostics or toggle visual interpolation. |
+| F12 / Shift-F12 | Increase or decrease view distance within 12–32 chunks. |
 
 ## Documentation
 
@@ -91,3 +92,7 @@ Visual controls use F5 for the effects master switch, F6 to pause the day cycle,
 The current block textures are reconstructed directly from the approved ImageGen source through GIMP. Use --textures high for the closest 64px rendition, or medium for 32px. All tiers are independently sampled from the same original crop, followed by narrow border corrections for continuous tiling. Resizing to a smaller grid necessarily removes detail. F5 disables optional lighting/sky/fog when comparing raw artwork.
 
 Environment art is packaged as one padded atlas PNG per quality. [Texture atlas and tile continuity](https://github.com/Vallemoss/voxel-lab/wiki/Texture-Atlas) documents the layout, validation and paired measurements. Its four active materials are uploaded to a single 2D texture array. Matching tile edges reduce hard seams, and a visible chunk uses one indexed terrain draw. The central artwork is preserved. Periodic motifs remain visible because one tile per material still repeats.
+
+## Wide worlds
+
+New games use reaches generator profile 7 with block heights in Y=-256..256 and sea reference Y=0. Water and entity simulation remain planned. Use --view-distance 12..32, default 12. Nearby voxels retain the bounded editable/collidable window. Distant terrain uses incrementally generated 1/2/4-block heightfield meshes and adaptive horizon fog. Distant caves and overhangs are approximate. The finite edited-region cache can still refuse shifts when full. F3 reports visual radius, complete rings and pending work. [Contracts and measurements](https://github.com/Vallemoss/voxel-lab/wiki/Wide-Worlds) and the [geography/habitat catalog](https://github.com/Vallemoss/voxel-lab/wiki/Geography-and-Habitats) document this stage.

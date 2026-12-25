@@ -86,7 +86,7 @@ int main(int argc,char* argv[]) {
     }
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
-    if (command.world || command.seed || command.loadWorld || command.saveWorld) {
+    if (command.world || command.seed || command.loadWorld || command.saveWorld || command.viewDistance) {
         std::cerr << "The mesh demo uses a fixed world\n";
         return 2;
     }

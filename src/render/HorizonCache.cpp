@@ -8,6 +8,7 @@
 #include <new>
 #include <tuple>
 #include <limits>
+#include <chrono>
 namespace {
 bool sameSettings(const TerrainSettings& a,const TerrainSettings& b){return a.seed==b.seed&&a.profile==b.profile&&a.minimumSurfaceY==b.minimumSurfaceY&&a.maximumSurfaceY==b.maximumSurfaceY;}
 bool inside(const HorizonKey& key,int x,int z,int r){return std::abs(std::int64_t(key[0])-x)<=r&&std::abs(std::int64_t(key[1])-z)<=r;}
@@ -45,10 +46,12 @@ bool requestHorizon(HorizonCache& c,const TerrainSettings& settings,int x,int z,
   return true;
  }catch(const std::bad_alloc&){return false;}
 }
-HorizonProgress advanceHorizon(HorizonCache& c,std::size_t budget) {
- if(!c.initialized||budget==0||budget>64)return HorizonProgress::Failed;
+HorizonProgress advanceHorizon(HorizonCache& c,std::size_t budget,double cpuBudgetMilliseconds) {
+ if(!c.initialized||budget==0||budget>64||!std::isfinite(cpuBudgetMilliseconds)||cpuBudgetMilliseconds<0)return HorizonProgress::Failed;
  try {
+  const auto start=std::chrono::steady_clock::now();
   for(std::size_t done=0;done<budget&&c.cursor<c.queue.size();++done){
+   if(done&&cpuBudgetMilliseconds>0&&std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count()>=cpuBudgetMilliseconds)break;
    const auto request=c.queue[c.cursor];auto mesh=buildHorizonMesh(c.settings,request.key[0],request.key[1],request.step,c.source);
    if(!mesh.ready)return HorizonProgress::Failed;
    HorizonTile tile{std::move(mesh),++c.serial};c.tiles.insert_or_assign(request.key,std::move(tile));c.dirty.erase(request.key);++c.cursor;
