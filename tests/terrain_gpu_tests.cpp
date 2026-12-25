@@ -63,7 +63,8 @@ void verifyBuffers(const World& world, const RendererState& renderer) {
                         assert(v.x - 0.5f == ref.x && v.y - 0.5f == ref.y && v.z - 0.5f == ref.z);
                         assert((v.uv & 1u) == ref.u && ((v.uv >> 1) & 1u) == ref.v);
                         assert(bool(v.uv & 4u) == ref.stone);
-                        assert((v.uv >> 3) == ref.normal);
+                        assert(((v.uv >> 3)&7u) == ref.normal);
+                        assert((v.uv>>6)==ref.material);
                     }
                     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu->ebo);
                     glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &bytes);
@@ -284,9 +285,10 @@ int main(int argc, char** argv) {
                 renderer.textureQuality=quality;
                 assert(initializeRenderer(renderer,world));
             }
-            glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,renderer.stoneTexture);
-            GLint side=0;glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&side);
+            glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D_ARRAY,renderer.blockAtlas);
+            GLint side=0;glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY,0,GL_TEXTURE_WIDTH,&side);
             assert(side==textureSize(quality,AssetDensity::Environment));
+            GLint depth=0;glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY,0,GL_TEXTURE_DEPTH,&depth);assert(depth==4);
             drawFrame(renderer,camera,{},width,height);
             std::vector<unsigned char> frame(width*height*4);
             glReadBuffer(GL_BACK);glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,frame.data());

@@ -72,6 +72,7 @@ ChunkMeshData buildChunkMesh(const World& world, const GridPosition& chunkPositi
                 vertex.z += static_cast<float>(local.z);
                 vertex.stone = face.type == BlockType::Stone;
                 vertex.normal = static_cast<std::uint8_t>(face.direction);
+                vertex.material=face.type==BlockType::Stone?3:static_cast<std::uint8_t>(material);
                 mesh.vertices.push_back(vertex);
             }
 

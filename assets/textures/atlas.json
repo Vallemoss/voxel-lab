@@ -1,0 +1,82 @@
+{
+  "columns": 4,
+  "rows": 3,
+  "gutter": 2,
+  "active_layers": 4,
+  "tiles": [
+    {
+      "id": 0,
+      "name": "grass_side",
+      "column": 0,
+      "row": 0
+    },
+    {
+      "id": 1,
+      "name": "grass_top",
+      "column": 1,
+      "row": 0
+    },
+    {
+      "id": 2,
+      "name": "dirt",
+      "column": 2,
+      "row": 0
+    },
+    {
+      "id": 3,
+      "name": "stone",
+      "column": 3,
+      "row": 0
+    },
+    {
+      "id": 4,
+      "name": "sand",
+      "column": 0,
+      "row": 1
+    },
+    {
+      "id": 5,
+      "name": "gravel",
+      "column": 1,
+      "row": 1
+    },
+    {
+      "id": 6,
+      "name": "oak_bark",
+      "column": 2,
+      "row": 1
+    },
+    {
+      "id": 7,
+      "name": "oak_end",
+      "column": 3,
+      "row": 1
+    },
+    {
+      "id": 8,
+      "name": "leaves",
+      "column": 0,
+      "row": 2
+    },
+    {
+      "id": 9,
+      "name": "coal_ore",
+      "column": 1,
+      "row": 2
+    },
+    {
+      "id": 10,
+      "name": "copper_ore",
+      "column": 2,
+      "row": 2
+    },
+    {
+      "id": 11,
+      "name": "mossy_stone",
+      "column": 3,
+      "row": 2
+    }
+  ],
+  "gpu": "2D texture array extracted from the atlas; one layer per active tile",
+  "filter": "nearest, repeat, base level only"
+}

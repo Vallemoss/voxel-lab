@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "Renderer.hpp"
+#include "Atlas.hpp"
 #include "TextureQuality.hpp"
 #include "PackedVertex.hpp"
 #include "diagnostics/LoadingTimings.hpp"
@@ -12,7 +13,6 @@
 #include "SceneSpace.hpp"
 
 #include <iostream>
-#include "stb_image.h"
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -96,51 +96,23 @@ GLuint createShaderProgram(const char* vertexSource, const char* fragmentSource)
 }
 
 // Block texture loading
-GLuint loadBlockTexture(const char* path,TextureQuality quality) {
-    int width = 0;
-    int height = 0;
-    int sourceChannels = 0;
-
-    // Match top-first image rows to bottom-left UVs
-    stbi_set_flip_vertically_on_load(true);
-    unsigned char* pixels = stbi_load(path, &width, &height, &sourceChannels, STBI_rgb_alpha);
-    if (pixels == nullptr) {
-        const char* reason = stbi_failure_reason();
-        std::cerr << "Failed to load texture: " << path << '\n';
-        if (reason != nullptr) {
-            std::cerr << reason << '\n';
-        }
-        return 0;
+GLuint loadBlockAtlas(TextureQuality quality) {
+    const int side=textureSize(quality,AssetDensity::Environment);
+    const std::string path=std::string("assets/textures/")+textureQualityName(quality)+"/atlas.png";
+    std::vector<unsigned char> layers;
+    if(!loadAtlasLayers(path.c_str(),side,layers)){
+        std::cerr<<"Failed to decode block atlas: "<<path<<'\n';return 0;
     }
-
-    if (width != textureSize(quality,AssetDensity::Environment) || height != textureSize(quality,AssetDensity::Environment)) {
-        std::cerr << "Unexpected texture dimensions for selected quality: " << path << " (got " << width << "x" << height << ")" << '\n';
-        stbi_image_free(pixels);
-        return 0;
-    }
-
-    GLuint texture = 0;
-    glGenTextures(1, &texture);
-    if (texture == 0) {
-        std::cerr << "Failed to create texture object" << '\n';
-        stbi_image_free(pixels);
-        return 0;
-    }
-
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, texture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-
-    // Nearest filtering uses the base image without mipmaps
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-
-    // Pixels are copied to the GPU; release the CPU allocation
-    stbi_image_free(pixels);
-    glBindTexture(GL_TEXTURE_2D, 0);
-    std::cout << "Loaded texture: " << path << " (" << width << "x" << height << ")" << '\n';
+    GLint limit=0;glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS,&limit);
+    if(limit<AtlasActiveLayers)return 0;
+    GLuint texture=0;glGenTextures(1,&texture);if(!texture)return 0;
+    glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D_ARRAY,texture);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGBA8,side,side,AtlasActiveLayers,0,GL_RGBA,GL_UNSIGNED_BYTE,layers.data());
+    glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_S,GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_T,GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAX_LEVEL,0);
     return texture;
 }
 
@@ -371,7 +343,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     out vec2 uv;
     flat out vec3 faceNormal;
     out vec3 worldPosition;
-    flat out uint stone;
+    flat out uint material;
 
     uniform mat4 model;
     uniform mat4 view;
@@ -381,9 +353,9 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         vec3 position = vec3(corner.xyz) - vec3(0.5);
         gl_Position = projection * view * model * vec4(position, 1.0);
         uv = vec2(float(corner.w & 1u), float((corner.w >> 1u) & 1u));
-        stone = corner.w & 4u;
+        material = corner.w >> 6u;
         const vec3 normals[6]=vec3[6](vec3(1,0,0),vec3(-1,0,0),vec3(0,1,0),vec3(0,-1,0),vec3(0,0,1),vec3(0,0,-1));
-        faceNormal=normals[int(corner.w>>3u)];
+        faceNormal=normals[int((corner.w>>3u)&7u)];
         worldPosition=vec3(model*vec4(position,1.0));
     }
     )GLSL";
@@ -396,14 +368,12 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     uniform vec3 fogColor,cameraEye;
     uniform vec2 fogRange;
     uniform vec3 sunDirection,ambientLight,sunColor;
-    flat in uint stone;
-    uniform sampler2D blockTexture;
-    uniform sampler2D stoneTexture;
+    flat in uint material;
+    uniform sampler2DArray blockAtlas;
     out vec4 FragColor;
 
     void main() {
-        vec4 base = texture(blockTexture, uv);
-        if (stone != 0u) base = texture(stoneTexture,uv);
+        vec4 base = texture(blockAtlas, vec3(uv,float(material)));
         if(lightingEnabled) {
             float diffuse=max(dot(faceNormal,sunDirection),0.0);
             float daylight=smoothstep(-0.12,0.08,sunDirection.y);
@@ -443,33 +413,11 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         renderer.ambientLocation=glGetUniformLocation(renderer.shaderProgram,"ambientLight");
         renderer.sunColorLocation=glGetUniformLocation(renderer.shaderProgram,"sunColor");
         if(renderer.lightingLocation<0 || renderer.sunLocation<0 || renderer.ambientLocation<0 || renderer.sunColorLocation<0)return false;
-        // Face materials: sides, top and bottom
-        const std::string basePath=std::string("assets/textures/")+textureQualityName(renderer.textureQuality)+"/blocks/";
-        const std::string texturePaths[BlockMaterialCount] = {
-            basePath+"grass_side.png",
-            basePath+"grass_top.png",
-            basePath+"dirt.png"
-        };
-        for (std::size_t i = 0; i < BlockMaterialCount; ++i) {
-            renderer.blockTextures[i] = loadBlockTexture(texturePaths[i].c_str(),renderer.textureQuality);
-            if (renderer.blockTextures[i] == 0) {
-                shutdownRenderer(renderer);
-                return false;
-            }
-        }
-        GLint textureLocation = glGetUniformLocation(renderer.shaderProgram, "blockTexture");
-        if (textureLocation == -1) {
-            std::cerr << "Texture sampler uniform was not found" << '\n';
-            shutdownRenderer(renderer);
-            return false;
-        }
-        glUseProgram(renderer.shaderProgram);
-        glUniform1i(textureLocation, 0);
-        glUniform1i(glGetUniformLocation(renderer.shaderProgram,"stoneTexture"),1);
-        renderer.stoneTexture=loadBlockTexture((basePath+"stone.png").c_str(),renderer.textureQuality);
-        if(!renderer.stoneTexture){shutdownRenderer(renderer);return false;}
-        glUseProgram(0);
-
+        renderer.blockAtlas=loadBlockAtlas(renderer.textureQuality);
+        if(!renderer.blockAtlas){shutdownRenderer(renderer);return false;}
+        const auto sampler=glGetUniformLocation(renderer.shaderProgram,"blockAtlas");
+        if(sampler<0){shutdownRenderer(renderer);return false;}
+        glUseProgram(renderer.shaderProgram);glUniform1i(sampler,0);glUseProgram(0);
         if (!checkGlErrors("shader and texture setup")) {
             shutdownRenderer(renderer);
             return false;
@@ -650,9 +598,8 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     glUniform3fv(renderer.sunColorLocation,1,sun.color.data());
     glUniformMatrix4fv(renderer.viewLocation, 1, GL_FALSE, glm::value_ptr(view));
     glUniformMatrix4fv(renderer.projectionLocation, 1, GL_FALSE, glm::value_ptr(projection));
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D,renderer.stoneTexture);
     glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY,renderer.blockAtlas);
     // Offset filled depth for stable unit-cube edges; restore before the line pass
     glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(renderer.outlineDepthFactor, renderer.outlineDepthUnits);
@@ -670,13 +617,11 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
         glUniformMatrix4fv(renderer.modelLocation, 1, GL_FALSE, glm::value_ptr(model));
         glBindVertexArray(mesh.vao);
         counters.blocksSubmitted += mesh.representedBlocks;
-        for (std::size_t material = 0; material < BlockMaterialCount; ++material) {
-            const IndexRange& range = mesh.materials[material];
-            if (range.indexCount == 0) continue;
-            glBindTexture(GL_TEXTURE_2D, renderer.blockTextures[material]);
-            const void* offset = range.firstIndex == 0 ? nullptr : reinterpret_cast<const void*>(range.firstIndex * sizeof(MeshIndex));
-            glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(range.indexCount), GL_UNSIGNED_SHORT, offset);
-            recordIndexedDraw(counters, range.indexCount);
+        std::size_t count=0;
+        for(const auto& range:mesh.materials)count+=range.indexCount;
+        if(count){
+            glDrawElements(GL_TRIANGLES,static_cast<GLsizei>(count),GL_UNSIGNED_SHORT,nullptr);
+            recordIndexedDraw(counters,count);
         }
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
@@ -687,7 +632,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
 void shutdownRenderer(RendererState& renderer) {
     glDeleteProgram(renderer.skyProgram);glDeleteVertexArrays(1,&renderer.skyVao);
     renderer.skyProgram=renderer.skyVao=0;
-    glDeleteTextures(1,&renderer.stoneTexture);renderer.stoneTexture=0;
+    glDeleteTextures(1,&renderer.blockAtlas);renderer.blockAtlas=0;
     glBindVertexArray(0);
     glUseProgram(0);
     for (GpuChunkMesh& mesh : renderer.meshes) {
@@ -699,9 +644,7 @@ void shutdownRenderer(RendererState& renderer) {
     glDeleteProgram(renderer.lineProgram);
     renderer.lineVao = renderer.lineVbo = renderer.lineProgram = 0;
     renderer.lineTransformLocation = renderer.lineColorLocation = -1;
-    glDeleteTextures(static_cast<GLsizei>(BlockMaterialCount), renderer.blockTextures);
     glDeleteProgram(renderer.shaderProgram);
-    for (GLuint& texture : renderer.blockTextures) texture = 0;
     renderer.shaderProgram = 0;
     renderer.modelLocation = -1;
     renderer.viewLocation = -1;

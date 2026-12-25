@@ -61,7 +61,7 @@ struct RendererState {
     Environment environment;
     GLint fogLocation=-1,fogColorLocation=-1,fogRangeLocation=-1,eyeLocation=-1;
     GLint lightingLocation=-1,sunLocation=-1,ambientLocation=-1,sunColorLocation=-1;
-    GLuint stoneTexture = 0;
+    GLuint blockAtlas = 0;
     GLuint shaderProgram = 0;
     GLuint lineProgram = 0;
     GLuint lineVao = 0;
@@ -71,7 +71,7 @@ struct RendererState {
     float outlineDepthFactor = 1.0f;
     float outlineDepthUnits = 1.0f;
     float crosshairHalfSizePixels = 6.0f;
-    GLuint blockTextures[BlockMaterialCount] = {};
+
     GLint modelLocation = -1;
     GLint viewLocation = -1;
     GLint projectionLocation = -1;

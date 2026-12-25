@@ -15,7 +15,7 @@
     "high"
   ],
   "master_format": "GIMP XCF",
-  "source_location": "private art/earth-canopy-reference",
+  "source_location": "private art/earth-canopy-seamless",
   "filter": "nearest",
   "tiles": [
     "grass_top",
@@ -32,5 +32,6 @@
     "mossy_stone"
   ],
   "character_assets_available": [],
-  "reconstruction": "Each tier samples the original ImageGen crop directly. No tier is enlarged from Low."
+  "reconstruction": "Reference-derived artwork with opposing border corrections. Central 76.5625 percent preserved exactly.",
+  "runtime_format": "one padded atlas.png per environment quality"
 }

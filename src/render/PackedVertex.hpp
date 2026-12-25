@@ -21,9 +21,9 @@ inline bool packVertex(const MeshVertex& source, PackedVertex& result) {
         out = static_cast<std::uint8_t>(value + 0.5f);
         return static_cast<float>(out) - 0.5f == value;
     };
-    if(source.normal>5)return false;
+    if(source.normal>5 || source.material>3)return false;
     if ((source.u != 0 && source.u != 1) || (source.v != 0 && source.v != 1)) return false;
-    result.uv = static_cast<std::uint8_t>(source.u + 2 * source.v + 4 * source.stone + 8 * source.normal);
+    result.uv = static_cast<std::uint8_t>(source.u + 2 * source.v + 4 * source.stone + 8 * source.normal + 64 * (source.stone?3:source.material));
     return corner(source.x, result.x) && corner(source.y, result.y) && corner(source.z, result.z);
 }
 #endif

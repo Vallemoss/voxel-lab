@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#include "render/Atlas.hpp"
+#include "render/PackedVertex.hpp"
+#include <cassert>
+#include <string>
+int main(int argc,char** argv){
+    assert(argc==2);
+    for(auto pair:{std::pair{"low",16},std::pair{"medium",32},std::pair{"high",64}}){
+        std::vector<unsigned char> layers;
+        const auto path=std::string(argv[1])+"/assets/textures/"+pair.first+"/atlas.png";
+        const int n=pair.second;
+        assert(loadAtlasLayers(path.c_str(),n,layers));
+        assert(layers.size()==std::size_t(4*n*n*4));
+        for(int layer=0;layer<4;++layer){
+            auto pixel=[&](int x,int y,int c){return layers[((layer*n+y)*n+x)*4+c];};
+            for(int i=0;i<n;++i)for(int c=0;c<4;++c){
+                assert(pixel(0,i,c)==pixel(n-1,i,c));
+                if(layer!=0)assert(pixel(i,0,c)==pixel(i,n-1,c));
+                if(layer==0)assert(pixel(i,0,c)==layers[((2*n+n-1)*n+i)*4+c]);
+            }
+        }
+        for(int material=0;material<4;++material)for(int normal=0;normal<6;++normal){
+            MeshVertex vertex{};vertex.x=vertex.y=vertex.z=-0.5f;vertex.material=material;vertex.normal=normal;vertex.stone=material==3;
+            PackedVertex packed{};assert(packVertex(vertex,packed));
+            assert((packed.uv>>6)==material && ((packed.uv>>3)&7)==normal);
+        }
+        auto old=layers;assert(!loadAtlasLayers("missing-atlas.png",n,layers));assert(old==layers);
+    }
+}

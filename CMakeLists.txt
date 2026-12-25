@@ -19,6 +19,13 @@ include(CTest)
 option(VOXEL_BUILD_GAME "Build the OpenGL application" ON)
 option(VOXEL_ENABLE_MESH_EDIT_DEMO "Enable fixed-scene development edit keys" OFF)
 
+add_library(voxel_stb STATIC external/stb/stb_image.cpp)
+target_include_directories(voxel_stb PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/external/stb")
+add_library(voxel_atlas STATIC src/render/Atlas.cpp)
+target_include_directories(voxel_atlas PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(voxel_atlas PUBLIC voxel_stb)
+target_compile_options(voxel_atlas PRIVATE -Wall -Wextra -Wpedantic)
+
 # Shared world data: no graphics dependency
 add_library(voxel_world STATIC
     src/world/World.cpp
@@ -121,8 +128,7 @@ if(VOXEL_BUILD_GAME)
     target_include_directories(voxel_glad PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/external/glad/include")
 
     # Vendored PNG decoder, implemented in one translation unit
-    add_library(voxel_stb STATIC external/stb/stb_image.cpp)
-    target_include_directories(voxel_stb PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/external/stb")
+
 
     # Build context is explicitly a configuration-time snapshot
     set(VOXEL_SOURCE_REVISION "unavailable")
@@ -166,14 +172,14 @@ if(VOXEL_BUILD_GAME)
     target_include_directories(voxel PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
     target_compile_definitions(voxel PRIVATE GLFW_INCLUDE_NONE)
     target_compile_options(voxel PRIVATE -Wall -Wextra -Wpedantic)
-    target_link_libraries(voxel PRIVATE voxel_persistence voxel_terrain_stream voxel_world voxel_mesh voxel_visibility voxel_diagnostics voxel_benchmark voxel_benchmark_scene voxel_glad voxel_stb glfw glm::glm)
+    target_link_libraries(voxel PRIVATE voxel_atlas voxel_persistence voxel_terrain_stream voxel_world voxel_mesh voxel_visibility voxel_diagnostics voxel_benchmark voxel_benchmark_scene voxel_glad voxel_stb glfw glm::glm)
 
     add_executable(exploration_benchmark src/diagnostics/ExplorationRun.cpp
         src/app/Camera.cpp src/app/TerrainLoading.cpp src/render/Renderer.cpp)
     target_include_directories(exploration_benchmark PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
     target_compile_definitions(exploration_benchmark PRIVATE GLFW_INCLUDE_NONE)
     target_compile_options(exploration_benchmark PRIVATE -Wall -Wextra -Wpedantic)
-    target_link_libraries(exploration_benchmark PRIVATE voxel_exploration voxel_terrain_stream voxel_mesh
+    target_link_libraries(exploration_benchmark PRIVATE voxel_atlas voxel_exploration voxel_terrain_stream voxel_mesh
         voxel_visibility voxel_diagnostics voxel_glad voxel_stb glfw glm::glm)
     if(WIN32)
         target_link_libraries(exploration_benchmark PRIVATE psapi)
@@ -191,7 +197,7 @@ if(VOXEL_BUILD_GAME)
         target_include_directories(terrain_gpu_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
         target_compile_definitions(terrain_gpu_tests PRIVATE GLFW_INCLUDE_NONE)
         target_compile_options(terrain_gpu_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
-        target_link_libraries(terrain_gpu_tests PRIVATE voxel_persistence voxel_terrain_stream voxel_mesh
+        target_link_libraries(terrain_gpu_tests PRIVATE voxel_atlas voxel_persistence voxel_terrain_stream voxel_mesh
             voxel_visibility voxel_diagnostics voxel_glad voxel_stb glfw glm::glm)
     endif()
 endif()
@@ -594,4 +600,11 @@ if(BUILD_TESTING)
     target_link_libraries(texture_quality_tests PRIVATE voxel_benchmark)
     add_test(NAME texture_quality_data COMMAND texture_quality_tests)
     set_tests_properties(texture_quality_data PROPERTIES TIMEOUT 45)
+endif()
+
+if(BUILD_TESTING)
+ add_executable(atlas_tests tests/atlas_tests.cpp)
+ target_link_libraries(atlas_tests PRIVATE voxel_atlas voxel_mesh)
+ target_compile_options(atlas_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+ add_test(NAME atlas_data COMMAND atlas_tests "${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
