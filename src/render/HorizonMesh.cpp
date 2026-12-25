@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "HorizonMesh.hpp"
+#include "BlockMaterials.hpp"
 #include "terrain/TerrainChunk.hpp"
 #include "terrain/ViewDistance.hpp"
 #include "terrain/TerrainRegions.hpp"
@@ -29,7 +30,7 @@ void face(HorizonMesh& m,int direction,unsigned material,float x0,float x1,float
 void wall(HorizonMesh& m,int dir,const HorizonColumn& c,int neighbor,bool edge,float x0,float x1,float z0,float z1) {
  float top=c.height+0.5f,bottom=(edge?WorldMinimumY-0.5f:neighbor+0.5f);
  if(top<=bottom)return;
- if(c.type==BlockType::Stone){face(m,dir,3,x0,x1,bottom,top,z0,z1);return;}
+ if(c.type!=BlockType::Grass&&c.type!=BlockType::Dirt){face(m,dir,blockFaceLayer(c.type,unsigned(dir)),x0,x1,bottom,top,z0,z1);return;}
  const float soil=std::max(bottom,top-1);
  face(m,dir,c.type==BlockType::Grass?0u:2u,x0,x1,soil,top,z0,z1);
  const float rock=std::max(bottom,top-4);
@@ -79,7 +80,7 @@ HorizonMesh buildHorizonMesh(const TerrainSettings& settings,int cx,int cz,int s
  m.vertices.reserve(n*n*4);m.indices.reserve(n*n*6);
  for(int z=0;z<n;++z)for(int x=0;x<n;++x){
   const auto c=at(x,z);const float x0=x*step-0.5f,x1=x0+step,z0=z*step-0.5f,z1=z0+step;
-  face(m,2,c.type==BlockType::Stone?3u:c.type==BlockType::Dirt?2u:1u,x0,x1,c.height+0.5f,c.height+0.5f,z0,z1);
+  face(m,2,blockFaceLayer(c.type,2),x0,x1,c.height+0.5f,c.height+0.5f,z0,z1);
   wall(m,0,c,at(x+1,z).height,x==n-1,x0,x1,z0,z1);
   wall(m,1,c,at(x-1,z).height,x==0,x0,x1,z0,z1);
   wall(m,4,c,at(x,z+1).height,z==n-1,x0,x1,z0,z1);

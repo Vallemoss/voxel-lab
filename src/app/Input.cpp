@@ -109,6 +109,10 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS) input.placementType = BlockType::Dirt;
 
     if (glfwGetKey(window, GLFW_KEY_3) == GLFW_PRESS) input.placementType = BlockType::Stone;
+    constexpr std::array<BlockType,5> materials{BlockType::Cobblestone,BlockType::OakPlanks,BlockType::OakLog,BlockType::Sand,BlockType::Gravel};
+    for(int i=0;i<5;++i)if(glfwGetKey(window,GLFW_KEY_4+i)==GLFW_PRESS)input.placementType=materials[i];
+    const bool craftDown=glfwGetKey(window,GLFW_KEY_P)==GLFW_PRESS;
+    input.craftRequested=craftDown&&!input.craftWasDown;input.craftWasDown=craftDown;
 
     // Capture/escape/reset transitions and two-button chords never request a world edit
     if (captureWasActive && input.mouseCaptured && !resetPressed && !(leftMouseDown && rightMouseDown)) {

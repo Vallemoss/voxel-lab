@@ -1,82 +1,642 @@
 {
   "columns": 4,
-  "rows": 3,
+  "rows": 18,
   "gutter": 2,
-  "active_layers": 4,
+  "active_layers": 69,
   "tiles": [
     {
       "id": 0,
       "name": "grass_side",
       "column": 0,
-      "row": 0
+      "row": 0,
+      "alpha": "opaque",
+      "repeat": false
     },
     {
       "id": 1,
       "name": "grass_top",
       "column": 1,
-      "row": 0
+      "row": 0,
+      "alpha": "opaque",
+      "repeat": true
     },
     {
       "id": 2,
       "name": "dirt",
       "column": 2,
-      "row": 0
+      "row": 0,
+      "alpha": "opaque",
+      "repeat": true
     },
     {
       "id": 3,
       "name": "stone",
       "column": 3,
-      "row": 0
+      "row": 0,
+      "alpha": "opaque",
+      "repeat": true
     },
     {
       "id": 4,
       "name": "sand",
       "column": 0,
-      "row": 1
+      "row": 1,
+      "alpha": "opaque",
+      "repeat": true
     },
     {
       "id": 5,
       "name": "gravel",
       "column": 1,
-      "row": 1
+      "row": 1,
+      "alpha": "opaque",
+      "repeat": true
     },
     {
       "id": 6,
       "name": "oak_bark",
       "column": 2,
-      "row": 1
+      "row": 1,
+      "alpha": "opaque",
+      "repeat": true
     },
     {
       "id": 7,
       "name": "oak_end",
       "column": 3,
-      "row": 1
+      "row": 1,
+      "alpha": "opaque",
+      "repeat": true
     },
     {
       "id": 8,
       "name": "leaves",
       "column": 0,
-      "row": 2
+      "row": 2,
+      "alpha": "opaque",
+      "repeat": true
     },
     {
       "id": 9,
       "name": "coal_ore",
       "column": 1,
-      "row": 2
+      "row": 2,
+      "alpha": "opaque",
+      "repeat": true
     },
     {
       "id": 10,
       "name": "copper_ore",
       "column": 2,
-      "row": 2
+      "row": 2,
+      "alpha": "opaque",
+      "repeat": true
     },
     {
       "id": 11,
       "name": "mossy_stone",
       "column": 3,
-      "row": 2
+      "row": 2,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 12,
+      "name": "cobblestone",
+      "column": 0,
+      "row": 3,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 13,
+      "name": "oak_planks",
+      "column": 1,
+      "row": 3,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 14,
+      "name": "water_surface_0",
+      "column": 2,
+      "row": 3,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 15,
+      "name": "lava_surface_0",
+      "column": 3,
+      "row": 3,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 16,
+      "name": "short_grass",
+      "column": 0,
+      "row": 4,
+      "alpha": "cutout",
+      "repeat": false
+    },
+    {
+      "id": 17,
+      "name": "tall_grass_lower",
+      "column": 1,
+      "row": 4,
+      "alpha": "cutout",
+      "repeat": false
+    },
+    {
+      "id": 18,
+      "name": "tall_grass_upper",
+      "column": 2,
+      "row": 4,
+      "alpha": "cutout",
+      "repeat": false
+    },
+    {
+      "id": 19,
+      "name": "flower_daisy",
+      "column": 3,
+      "row": 4,
+      "alpha": "cutout",
+      "repeat": false
+    },
+    {
+      "id": 20,
+      "name": "flower_bell",
+      "column": 0,
+      "row": 5,
+      "alpha": "cutout",
+      "repeat": false
+    },
+    {
+      "id": 21,
+      "name": "flower_poppy",
+      "column": 1,
+      "row": 5,
+      "alpha": "cutout",
+      "repeat": false
+    },
+    {
+      "id": 22,
+      "name": "magma_crust",
+      "column": 2,
+      "row": 5,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 23,
+      "name": "water_flow_0",
+      "column": 3,
+      "row": 5,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 24,
+      "name": "lava_flow_0",
+      "column": 0,
+      "row": 6,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 25,
+      "name": "water_foam_0",
+      "column": 1,
+      "row": 6,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 26,
+      "name": "water_ripple_0",
+      "column": 2,
+      "row": 6,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 27,
+      "name": "water_surface_1",
+      "column": 3,
+      "row": 6,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 28,
+      "name": "water_surface_2",
+      "column": 0,
+      "row": 7,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 29,
+      "name": "water_surface_3",
+      "column": 1,
+      "row": 7,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 30,
+      "name": "water_surface_4",
+      "column": 2,
+      "row": 7,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 31,
+      "name": "water_surface_5",
+      "column": 3,
+      "row": 7,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 32,
+      "name": "water_surface_6",
+      "column": 0,
+      "row": 8,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 33,
+      "name": "water_surface_7",
+      "column": 1,
+      "row": 8,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 34,
+      "name": "lava_surface_1",
+      "column": 2,
+      "row": 8,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 35,
+      "name": "lava_surface_2",
+      "column": 3,
+      "row": 8,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 36,
+      "name": "lava_surface_3",
+      "column": 0,
+      "row": 9,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 37,
+      "name": "lava_surface_4",
+      "column": 1,
+      "row": 9,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 38,
+      "name": "lava_surface_5",
+      "column": 2,
+      "row": 9,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 39,
+      "name": "lava_surface_6",
+      "column": 3,
+      "row": 9,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 40,
+      "name": "lava_surface_7",
+      "column": 0,
+      "row": 10,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 41,
+      "name": "water_flow_1",
+      "column": 1,
+      "row": 10,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 42,
+      "name": "water_flow_2",
+      "column": 2,
+      "row": 10,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 43,
+      "name": "water_flow_3",
+      "column": 3,
+      "row": 10,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 44,
+      "name": "water_flow_4",
+      "column": 0,
+      "row": 11,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 45,
+      "name": "water_flow_5",
+      "column": 1,
+      "row": 11,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 46,
+      "name": "water_flow_6",
+      "column": 2,
+      "row": 11,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 47,
+      "name": "water_flow_7",
+      "column": 3,
+      "row": 11,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 48,
+      "name": "lava_flow_1",
+      "column": 0,
+      "row": 12,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 49,
+      "name": "lava_flow_2",
+      "column": 1,
+      "row": 12,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 50,
+      "name": "lava_flow_3",
+      "column": 2,
+      "row": 12,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 51,
+      "name": "lava_flow_4",
+      "column": 3,
+      "row": 12,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 52,
+      "name": "lava_flow_5",
+      "column": 0,
+      "row": 13,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 53,
+      "name": "lava_flow_6",
+      "column": 1,
+      "row": 13,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 54,
+      "name": "lava_flow_7",
+      "column": 2,
+      "row": 13,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 55,
+      "name": "water_foam_1",
+      "column": 3,
+      "row": 13,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 56,
+      "name": "water_foam_2",
+      "column": 0,
+      "row": 14,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 57,
+      "name": "water_foam_3",
+      "column": 1,
+      "row": 14,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 58,
+      "name": "water_foam_4",
+      "column": 2,
+      "row": 14,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 59,
+      "name": "water_foam_5",
+      "column": 3,
+      "row": 14,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 60,
+      "name": "water_foam_6",
+      "column": 0,
+      "row": 15,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 61,
+      "name": "water_foam_7",
+      "column": 1,
+      "row": 15,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 62,
+      "name": "water_ripple_1",
+      "column": 2,
+      "row": 15,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 63,
+      "name": "water_ripple_2",
+      "column": 3,
+      "row": 15,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 64,
+      "name": "water_ripple_3",
+      "column": 0,
+      "row": 16,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 65,
+      "name": "water_ripple_4",
+      "column": 1,
+      "row": 16,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 66,
+      "name": "water_ripple_5",
+      "column": 2,
+      "row": 16,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 67,
+      "name": "water_ripple_6",
+      "column": 3,
+      "row": 16,
+      "alpha": "blend",
+      "repeat": false
+    },
+    {
+      "id": 68,
+      "name": "water_ripple_7",
+      "column": 0,
+      "row": 17,
+      "alpha": "blend",
+      "repeat": false
     }
   ],
-  "gpu": "2D texture array extracted from the atlas; one layer per active tile",
+  "animations": {
+    "water_surface": {
+      "frames": [
+        14,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33
+      ],
+      "fps": 4
+    },
+    "lava_surface": {
+      "frames": [
+        15,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "fps": 2
+    },
+    "water_flow": {
+      "frames": [
+        23,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "fps": 8
+    },
+    "lava_flow": {
+      "frames": [
+        24,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54
+      ],
+      "fps": 4
+    },
+    "water_foam": {
+      "frames": [
+        25,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61
+      ],
+      "fps": 12
+    },
+    "water_ripple": {
+      "frames": [
+        26,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68
+      ],
+      "fps": 8
+    }
+  },
+  "gpu": "2D texture array extracted from the padded atlas",
   "filter": "nearest, repeat, base level only"
 }

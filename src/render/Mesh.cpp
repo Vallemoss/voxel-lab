@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "Mesh.hpp"
+#include "BlockMaterials.hpp"
 #include "world/World.hpp"
 
 #include <algorithm>
@@ -11,7 +12,7 @@
 namespace {
 
 std::size_t faceMaterial(const ExposedFace& face) {
-    if (face.type == BlockType::Dirt || face.type == BlockType::Stone) return DirtMaterial;
+    if (face.type != BlockType::Grass) return DirtMaterial;
     if (face.direction == FaceDirection::PositiveY) return GrassTopMaterial;
     if (face.direction == FaceDirection::NegativeY) return DirtMaterial;
     return GrassSideMaterial;
@@ -73,7 +74,7 @@ ChunkMeshData buildChunkMesh(const ChunkSurface& surface) {
                 vertex.z += static_cast<float>(local.z);
                 vertex.stone = face.type == BlockType::Stone;
                 vertex.normal = static_cast<std::uint8_t>(face.direction);
-                vertex.material=face.type==BlockType::Stone?3:static_cast<std::uint8_t>(material);
+                vertex.material=static_cast<std::uint8_t>(blockFaceLayer(face.type,static_cast<unsigned>(face.direction)));
                 mesh.vertices.push_back(vertex);
             }
 

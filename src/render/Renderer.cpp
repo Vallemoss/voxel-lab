@@ -162,7 +162,7 @@ bool uploadMesh(GpuChunkMesh& target, const ChunkMeshData& mesh) {
     glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(mesh.vertices.size() * sizeof(PackedVertex)), packed.data(), GL_STATIC_DRAW);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, target.ebo);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(mesh.indices.size() * sizeof(MeshIndex)), mesh.indices.data(), GL_STATIC_DRAW);
-    glVertexAttribIPointer(0, 4, GL_UNSIGNED_BYTE, sizeof(PackedVertex), nullptr);
+    glVertexAttribIPointer(0, 1, GL_UNSIGNED_INT, sizeof(PackedVertex), nullptr);
     glEnableVertexAttribArray(0);
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -347,7 +347,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         if (!checkGlErrors("before renderer setup")) return false;
         // Shader sources
         const char* vertexSource = R"GLSL(#version 330 core
-    layout(location = 0) in uvec4 corner;
+    layout(location = 0) in uint corner;
     layout(location = 1) in vec3 distantPosition;
     layout(location = 2) in vec2 distantUv;
     layout(location = 3) in uint distantFlags;
@@ -362,12 +362,12 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     uniform mat4 projection;
 
     void main() {
-        vec3 position = distantMesh ? distantPosition : vec3(corner.xyz) - vec3(0.5);
+        vec3 position = distantMesh ? distantPosition : vec3(float(corner&31u),float((corner>>5u)&31u),float((corner>>10u)&31u))-vec3(0.5);
         gl_Position = projection * view * model * vec4(position, 1.0);
-        uv = distantMesh ? distantUv : vec2(float(corner.w & 1u), float((corner.w >> 1u) & 1u));
-        material = distantMesh ? distantFlags >> 3u : corner.w >> 6u;
+        uv = distantMesh ? distantUv : vec2(float((corner>>15u)&1u),float((corner>>16u)&1u));
+        material = distantMesh ? distantFlags >> 3u : (corner>>20u)&255u;
         const vec3 normals[6]=vec3[6](vec3(1,0,0),vec3(-1,0,0),vec3(0,1,0),vec3(0,-1,0),vec3(0,0,1),vec3(0,0,-1));
-        faceNormal=normals[int(distantMesh ? distantFlags&7u : (corner.w>>3u)&7u)];
+        faceNormal=normals[int(distantMesh ? distantFlags&7u : (corner>>17u)&7u)];
         worldPosition=vec3(model*vec4(position,1.0));
     }
     )GLSL";
@@ -396,6 +396,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         }
         if(debugMaterialOutput){FragColor=vec4((float(material)+1.0)/255.0,0,0,1);return;}
         vec4 base = texture(blockAtlas, vec3(uv,float(material)));
+        if(base.a<0.5)discard;
         if(lightingEnabled) {
             vec3 normal=distantMesh&&!gl_FrontFacing?-faceNormal:faceNormal;
             float diffuse=max(dot(normal,sunDirection),0.0);

@@ -13,7 +13,7 @@ int main(int argc,char** argv){
         const auto path=std::string(argv[1])+"/assets/textures/"+pair.first+"/atlas.png";
         const int n=pair.second;
         assert(loadAtlasLayers(path.c_str(),n,layers));
-        assert(layers.size()==std::size_t(4*n*n*4));
+        assert(layers.size()==std::size_t(AtlasActiveLayers*n*n*4));
         for(int layer=0;layer<4;++layer){
             auto pixel=[&](int x,int y,int c){return layers[((layer*n+y)*n+x)*4+c];};
             for(int i=0;i<n;++i)for(int c=0;c<4;++c){
@@ -25,7 +25,7 @@ int main(int argc,char** argv){
         for(int material=0;material<4;++material)for(int normal=0;normal<6;++normal){
             MeshVertex vertex{};vertex.x=vertex.y=vertex.z=-0.5f;vertex.material=material;vertex.normal=normal;vertex.stone=material==3;
             PackedVertex packed{};assert(packVertex(vertex,packed));
-            assert((packed.uv>>6)==material && ((packed.uv>>3)&7)==normal);
+            assert(packedMaterial(packed)==unsigned(material) && packedNormal(packed)==unsigned(normal));
         }
         auto old=layers;assert(!loadAtlasLayers("missing-atlas.png",n,layers));assert(old==layers);
     }

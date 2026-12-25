@@ -63,11 +63,11 @@ void verifyBuffers(const World& world, const RendererState& renderer) {
                     for (std::size_t i = 0; i < vertices.size(); ++i) {
                         const auto& v = vertices[i];
                         const auto& ref = cpu.vertices[i];
-                        assert(v.x - 0.5f == ref.x && v.y - 0.5f == ref.y && v.z - 0.5f == ref.z);
-                        assert((v.uv & 1u) == ref.u && ((v.uv >> 1) & 1u) == ref.v);
-                        assert(bool(v.uv & 4u) == ref.stone);
-                        assert(((v.uv >> 3)&7u) == ref.normal);
-                        assert((v.uv>>6)==ref.material);
+                        assert(packedX(v) - 0.5f == ref.x && packedY(v) - 0.5f == ref.y && packedZ(v) - 0.5f == ref.z);
+                        assert((packedUV(v) & 1u) == ref.u && ((packedUV(v) >> 1) & 1u) == ref.v);
+                        assert(bool(packedMaterial(v)==3) == ref.stone);
+                        assert(packedNormal(v) == ref.normal);
+                        assert(packedMaterial(v)==ref.material);
                     }
                     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu->ebo);
                     glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &bytes);
@@ -392,7 +392,7 @@ int main(int argc, char** argv) {
             glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D_ARRAY,renderer.blockAtlas);
             GLint side=0;glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY,0,GL_TEXTURE_WIDTH,&side);
             assert(side==textureSize(quality,AssetDensity::Environment));
-            GLint depth=0;glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY,0,GL_TEXTURE_DEPTH,&depth);assert(depth==4);
+            GLint depth=0;glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY,0,GL_TEXTURE_DEPTH,&depth);assert(depth==AtlasActiveLayers);
             drawFrame(renderer,camera,{},width,height);
             std::vector<unsigned char> frame(width*height*4);
             glReadBuffer(GL_BACK);glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,frame.data());

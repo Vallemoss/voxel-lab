@@ -159,7 +159,7 @@ int run() {
     PackedVertex packed{};
     for (int i = 0; i <= ChunkSize; ++i) for (int bits = 0; bits < 4; ++bits) {
         assert(packVertex({i - 0.5f, -0.5f, ChunkSize - 0.5f, float(bits & 1), float(bits >> 1)}, packed));
-        assert(packed.x == i && packed.y == 0 && packed.z == ChunkSize && packed.uv == bits);
+        assert(packedX(packed) == unsigned(i) && packedY(packed) == 0 && packedZ(packed) == ChunkSize && packedUV(packed) == unsigned(bits));
     }
     assert(!packVertex({0, -0.5f, -0.5f, 0, 0}, packed));
     assert(!packVertex({-0.5f, -0.5f, -0.5f, 0.5f, 0}, packed));

@@ -197,6 +197,7 @@ std::string formatEditResult(const EditResult& result) {
     if (result.status == EditStatus::Applied) {
         text << " at " << result.position.x << ',' << result.position.y << ',' << result.position.z
             << " (" << blockName(result.before) << " -> " << blockName(result.after) << ')';
+        if(result.action==EditAction::Break)text<<" | drop: "<<blockName(brokenBlockDrop(result.before));
     }
     return text.str();
 }

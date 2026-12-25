@@ -73,7 +73,7 @@ BlockType getBlock(const World& world, int x, int y, int z) {
 }
 
 bool setBlock(World& world, int x, int y, int z, BlockType type) {
-    if(y<world.minimumY || y>world.maximumY)return false;
+    if(!isKnownBlock(type)||y<world.minimumY||y>world.maximumY)return false;
     const auto found = world.regions.find(regionKey(blockRegion(x, y, z)));
     if (found == world.regions.end()) {
         return false;

@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 78,
+  "cpp_cases": 79,
   "cases": [
     {
       "group": "diagnostics",
@@ -456,6 +456,12 @@
       "group": "render",
       "case": "visual_cache_equivalence",
       "path": "tests/render/visual_cache_equivalence_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "expanded_material_registry",
+      "path": "tests/render/expanded_material_registry_tests.cpp",
       "previous": null
     }
   ],

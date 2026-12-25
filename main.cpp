@@ -27,6 +27,7 @@
 #include "src/terrain/TerrainStream.hpp"
 #include "src/terrain/SurfaceSurvey.hpp"
 #include "src/player/PlayerView.hpp"
+#include "src/player/BlockInventory.hpp"
 #include "src/diagnostics/RenderBenchmark.hpp"
 #include "src/diagnostics/BenchmarkScene.hpp"
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
@@ -228,6 +229,7 @@ int main(int argc,char* argv[]) {
     }
     PlayerPhysicsState physics;
     InputState input;
+    BlockInventory inventory;
     input.viewDistance=command.viewDistance.value_or(DefaultViewChunks);
     attachInput(window, input);
     std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; 3 Stone; WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset; F3 toggles stats; F4 changes stats size; F10 toggles visual interpolation; F12 increases view distance, Shift-F12 decreases it" << '\n';
@@ -279,6 +281,7 @@ int main(int argc,char* argv[]) {
             previousTime = glfwGetTime();
             continue;
         }
+        if(input.craftRequested)std::cout<<(craftOakPlanks(inventory)?"Crafted 4 Oak Planks":"Crafting requires one Oak Log and inventory space")<<'\n';
         renderer.environment.effectsEnabled=input.effectsEnabled;
         renderer.environment.lightingEnabled=input.lightingEnabled;
         renderer.environment.fogEnabled=input.fogEnabled;
@@ -350,6 +353,7 @@ int main(int argc,char* argv[]) {
             const EditResult edit = applyPlayerViewEdit(world, player, physics, input.interpolationEnabled, input.editAction,
                 {editDirection.x, editDirection.y, editDirection.z}, input.placementType);
             std::cout << formatEditResult(edit) << '\n';
+            if(edit.status==EditStatus::Applied&&edit.action==EditAction::Break)collectBrokenBlock(inventory,edit.before);
             // Reverting the last edit in a region can free a cache slot.
             if (terrain && edit.status == EditStatus::Applied) {
                 if(!refreshVolumeEdit(renderer,stream.regions,edit.position)){applicationFailed=true;break;}

@@ -2,31 +2,24 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
-#ifndef VOXEL_LAB_BLOCK_HPP
-#define VOXEL_LAB_BLOCK_HPP
-
-// Prototype cell types; these values are not a save-file format
+#pragma once
 #include <cstdint>
-
+// Stable appended IDs; world files store these numeric values as one byte.
 enum class BlockType : std::uint8_t {
-    Air = 0,
-    Grass = 1,
-    Dirt = 2,
-    Stone = 3
+ Air=0,Grass=1,Dirt=2,Stone=3,Cobblestone=4,OakPlanks=5,OakLog=6,Sand=7,Gravel=8,Water=9,Lava=10
 };
-
-constexpr bool isOpaqueFullCube(BlockType type) {
-    return type == BlockType::Grass || type == BlockType::Dirt || type == BlockType::Stone;
+inline constexpr unsigned BlockTypeCount=11;
+constexpr bool isKnownBlock(BlockType type){return static_cast<unsigned>(type)<BlockTypeCount;}
+constexpr bool isFluid(BlockType type){return type==BlockType::Water||type==BlockType::Lava;}
+constexpr bool isOpaqueFullCube(BlockType type){return static_cast<unsigned>(type)>=1&&static_cast<unsigned>(type)<=8;}
+constexpr bool isCollidableBlock(BlockType type){return isOpaqueFullCube(type)||!isKnownBlock(type);}
+constexpr bool isRayTargetBlock(BlockType type){return isOpaqueFullCube(type);}
+constexpr BlockType brokenBlockDrop(BlockType type){return type==BlockType::Stone?BlockType::Cobblestone:isOpaqueFullCube(type)?type:BlockType::Air;}
+constexpr const char* blockName(BlockType type){
+ switch(type){
+ case BlockType::Air:return "Air";case BlockType::Grass:return "Grass";case BlockType::Dirt:return "Dirt";
+ case BlockType::Stone:return "Stone";case BlockType::Cobblestone:return "Cobblestone";case BlockType::OakPlanks:return "Oak Planks";
+ case BlockType::OakLog:return "Oak Log";case BlockType::Sand:return "Sand";case BlockType::Gravel:return "Gravel";
+ case BlockType::Water:return "Water";case BlockType::Lava:return "Lava";
+ }return "Unknown";
 }
-
-constexpr const char* blockName(BlockType type) {
-    switch (type) {
-        case BlockType::Air: return "Air";
-        case BlockType::Grass: return "Grass";
-        case BlockType::Dirt: return "Dirt";
-        case BlockType::Stone: return "Stone";
-    }
-    return "Unknown";
-}
-
-#endif
