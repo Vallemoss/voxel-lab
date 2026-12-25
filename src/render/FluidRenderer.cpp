@@ -9,7 +9,8 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <algorithm>
 bool uploadFluidMesh(GpuFluidMesh& target,const FluidMeshData& data){
- if(!data.ready)return false;if(data.indices.empty())return true;
+ if(!data.ready)return false;
+ if(data.indices.empty())return true;
  GpuFluidMesh next;
  glGenVertexArrays(1,&next.vao);glGenBuffers(1,&next.vbo);glGenBuffers(1,&next.ebo);
  glBindVertexArray(next.vao);glBindBuffer(GL_ARRAY_BUFFER,next.vbo);
@@ -29,15 +30,16 @@ void setFluidAnimations(const RendererState& r){
  glUniform4iv(r.liquidFramesLocation,1,layers);
 }
 void drawFluids(const RendererState& r,const std::array<float,3>& eye,const Frustum& frustum,RenderCounters& counters){
- struct Entry{const GpuChunkMesh* mesh;float distance;};std::vector<Entry> entries;entries.reserve(528);
+ struct Entry{const GpuChunkMesh* mesh;float distance;};std::array<Entry,1152> entries{};std::size_t entryCount=0;
  auto append=[&](const GpuChunkMesh& mesh){
-  if(!mesh.fluid.vao)return;Bounds3 bounds;
+  if(!mesh.fluid.vao)return;
+  Bounds3 bounds;
   if(r.frustumCullingEnabled&&translateBounds(mesh.fluid.bounds,{mesh.translation[0],mesh.translation[1],mesh.translation[2]},bounds)&&!mayIntersectFrustum(frustum,bounds))return;
-  float distance=0;for(int i=0;i<3;++i){float d=mesh.translation[i]+7.5f-eye[i];distance+=d*d;}entries.push_back({&mesh,distance});
+  float distance=0;for(int i=0;i<3;++i){float d=mesh.translation[i]+7.5f-eye[i];distance+=d*d;}if(entryCount<entries.size())entries[entryCount++]={&mesh,distance};
  };
  for(const auto& mesh:r.meshes)if(!r.volumeColumns.contains({mesh.chunk.x,mesh.chunk.z}))append(mesh);
  for(const auto& [key,meshes]:r.volumeColumns){(void)key;for(const auto& mesh:meshes)append(mesh);}
- if(entries.empty())return;
+ if(entryCount==0)return;
  glUseProgram(r.shaderProgram);glUniform1i(r.featureLocation,GL_TRUE);glUniform1i(r.fluidLocation,GL_TRUE);glUniform1i(r.distantLocation,GL_FALSE);setFluidAnimations(r);
  const bool cull=glIsEnabled(GL_CULL_FACE);glDisable(GL_CULL_FACE);
  auto submit=[&](const Entry& entry,bool water){
@@ -47,10 +49,10 @@ void drawFluids(const RendererState& r,const std::array<float,3>& eye,const Frus
   auto offset=water?0:mesh.fluid.water*4;
   glDrawElements(GL_TRIANGLES,count,GL_UNSIGNED_INT,reinterpret_cast<void*>(std::size_t(offset)));recordIndexedDraw(counters,count);
  };
- for(const auto& entry:entries)submit(entry,false);
- std::sort(entries.begin(),entries.end(),[](const auto& a,const auto& b){return a.distance>b.distance;});
+ for(std::size_t i=0;i<entryCount;++i)submit(entries[i],false);
+ std::sort(entries.begin(),entries.begin()+entryCount,[](const auto& a,const auto& b){return a.distance>b.distance;});
  glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
- for(const auto& entry:entries)submit(entry,true);
+ for(std::size_t i=0;i<entryCount;++i)submit(entries[i],true);
  glDepthMask(GL_TRUE);glDisable(GL_BLEND);if(cull)glEnable(GL_CULL_FACE);
  glUniform1i(r.featureLocation,GL_FALSE);glUniform1i(r.fluidLocation,GL_FALSE);
 }

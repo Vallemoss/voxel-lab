@@ -341,3 +341,18 @@ foreach(target voxel exploration_benchmark terrain_gpu_tests wide_world_benchmar
   target_sources(${target} PRIVATE src/render/WaterEffectRenderer.cpp)
  endif()
 endforeach()
+
+add_executable(surface_survey tools/surface_survey.cpp)
+target_link_libraries(surface_survey PRIVATE voxel_terrain)
+
+if(VOXEL_BUILD_GAME)
+ add_executable(surface_features_benchmark tools/surface_features_benchmark.cpp
+  src/app/Camera.cpp src/render/Renderer.cpp src/render/HorizonRenderer.cpp
+  src/render/VolumeRenderer.cpp src/render/FeatureRenderer.cpp src/render/FluidRenderer.cpp
+  src/render/WaterEffectRenderer.cpp)
+ target_include_directories(surface_features_benchmark PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+ target_compile_definitions(surface_features_benchmark PRIVATE GLFW_INCLUDE_NONE)
+ target_compile_options(surface_features_benchmark PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+ target_link_libraries(surface_features_benchmark PRIVATE voxel_features voxel_terrain_visual
+  voxel_horizon voxel_atlas voxel_terrain_stream voxel_visibility voxel_diagnostics voxel_glad glfw glm::glm)
+endif()

@@ -20,7 +20,8 @@ std::vector<PlantInstance> gatherWaterImpacts(const World& world,const std::arra
    for(int y=0;y<16;++y)for(int z=0;z<16;++z)for(int x=0;x<16;++x){
     if(getChunkBlock(*chunk,x,y,z)!=BlockType::Water)continue;
     const int xx=chunkKey.x*16+x,yy=chunkKey.y*16+y,zz=chunkKey.z*16+z;
-    if(!water(xx,yy+1,zz))continue;
+    const double dx=xx-eye[0],dy=yy-eye[1],dz=zz-eye[2];
+    if(dx*dx+dy*dy+dz*dz>radius*radius||!water(xx,yy+1,zz))continue;
     int contacts=0;
     for(auto d:std::array<std::array<int,2>,4>{{{{1,0}},{{-1,0}},{{0,1}},{{0,-1}}}})
      contacts+=water(xx+d[0],yy,zz+d[1])&&air(xx+d[0],yy+1,zz+d[1]);

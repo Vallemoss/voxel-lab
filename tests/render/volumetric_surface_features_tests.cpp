@@ -19,7 +19,8 @@ int run(){
  TerrainRegionSet source(terrainPreset(TerrainProfile::Plains,1337));
  for(int z=-1;z<=0;++z)for(int x=-1;x<=0;++x)for(int y=0;y<2;++y)assert(activateTerrainRegion(source,{x,y,z})==TerrainRegionStatus::Generated);
  auto plants=gatherSurfacePlants(source,{0,12,0});std::size_t count=0;
- for(auto& kind:plants)count+=kind.size();assert(count>0&&count<400);
+ for(auto& kind:plants)count+=kind.size();
+ assert(count>0&&count<400);
  auto next=gatherSurfacePlants(source,{0,12,0});for(unsigned k=0;k<5;++k)assert(plants[k].size()==next[k].size());
  assert(buildPlantGeometry({},0,true).indices.empty());
 return 0;

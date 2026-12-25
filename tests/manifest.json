@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 83,
+  "cpp_cases": 84,
   "cases": [
     {
       "group": "diagnostics",
@@ -486,6 +486,12 @@
       "group": "render",
       "case": "waterfall_impact_effects",
       "path": "tests/render/waterfall_impact_effects_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "terrain",
+      "case": "submerged_columns_and_spawn",
+      "path": "tests/terrain/submerged_columns_and_spawn_tests.cpp",
       "previous": null
     }
   ],

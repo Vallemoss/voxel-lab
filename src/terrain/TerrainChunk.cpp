@@ -5,6 +5,7 @@
 #include "TerrainChunk.hpp"
 #include "ViewDistance.hpp"
 #include <cstdint>
+#include <algorithm>
 #include <limits>
 
 namespace {
@@ -24,7 +25,7 @@ TerrainChunkStatus sampleTerrainChunk(const TerrainSettings& settings,
         || !blockOrigin(chunkPosition.z,origin.z)) return TerrainChunkStatus::CoordinateOutOfRange;
 
     // Check the coordinates first, even if this chunk consists entirely of air.
-    if (origin.y > settings.maximumSurfaceY || origin.y + (ChunkSize-1) < (hasSignedTerrain(settings.profile)?WorldMinimumY:0)) {
+    if (origin.y > (isLandscapeTerrain(settings.profile)?std::max(settings.maximumSurfaceY,SeaLevelY):settings.maximumSurfaceY) || origin.y + (ChunkSize-1) < (hasSignedTerrain(settings.profile)?WorldMinimumY:0)) {
         output = Chunk{};
         return TerrainChunkStatus::Ready;
     }

@@ -25,9 +25,8 @@ bool uploadFeaturePrototype(PlantGpu& gpu,const PlantGeometry& mesh){return uplo
 void releaseFeaturePrototype(PlantGpu& gpu){release(gpu);}
 bool updateSurfaceFeatures(RendererState& r,const TerrainRegionSet& source,const std::array<double,3>& eye){
  try{
-  auto center=splitBlockPosition({int(std::floor(eye[0]/4))*4,0,int(std::floor(eye[2]/4))*4}).chunk;
   // The exact four-block anchor, not a chunk center, controls instance refresh.
-  HorizonKey anchor{int(std::floor(eye[0]/4)),int(std::floor(eye[2]/4))};(void)center;
+  HorizonKey anchor{int(std::floor(eye[0]/4)),int(std::floor(eye[2]/4))};
   if(r.vegetationMode==VegetationQuality::Off)return true;
   if(!r.featuresReady){
    std::vector<unsigned char> layers;if(!loadAtlasLayers("assets/textures/low/atlas.png",16,layers))return false;

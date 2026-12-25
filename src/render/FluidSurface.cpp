@@ -25,7 +25,9 @@ void face(FluidMeshData& mesh,int x,int y,int z,unsigned normal,BlockType type){
 }
 }
 FluidMeshData buildFluidSurface(const TerrainRegionSet& source,GridPosition key,TerrainVisualCache* cache){
- FluidMeshData result;std::array<Chunk,7> chunks;
+ FluidMeshData result;
+ for(int c:{key.x,key.y,key.z})if(c<INT32_MIN/16+1||c>INT32_MAX/16-1)return result;
+ std::array<Chunk,7> chunks;
  for(unsigned i=0;i<7;++i){auto d=Steps[i];if(!readTerrainVisualChunk(source,{key.x+d.x,key.y+d.y,key.z+d.z},chunks[i],cache))return result;}
  for(auto type:{BlockType::Water,BlockType::Lava}){
   auto begin=result.indices.size();
