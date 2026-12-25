@@ -105,6 +105,8 @@ bool initializeRenderer(RendererState& renderer, World& world);
 MeshProgress prepareMeshes(RendererState& renderer, const World& world, MeshBatch& batch,
                            std::size_t maxChunks, std::size_t maxKeys, LoadingTimings* timings=nullptr);
 MeshUpdateStats commitMeshes(RendererState& renderer, World& world, MeshBatch& batch) noexcept;
+// Patch staged work after a local edit without restarting region generation.
+bool invalidatePreparedMeshes(MeshBatch& batch,const WorldChanges& delta);
 // Stage replacements before committing; failure preserves old meshes and pending changes
 bool synchronizeMeshes(RendererState& renderer, World& world, MeshUpdateStats& stats);
 RenderCounters drawFrame(const RendererState& renderer, const CameraState& camera, const RaycastResult& selection, int frameBufferWidth, int frameBufferHeight);

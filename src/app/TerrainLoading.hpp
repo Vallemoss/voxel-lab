@@ -17,9 +17,11 @@ struct TerrainLoading {
     std::optional<TerrainTransition> job;
     MeshBatch meshes;
 
-    // Always cancel before changing the input World or releasing the GL context.
+    // Local edits use rebaseTerrainEdit. Reset/replacement and GL shutdown still cancel.
     void cancel() noexcept;
 };
+
+bool rebaseTerrainEdit(TerrainLoading&,const GridPosition&,BlockType before,BlockType after);
 
 StreamStatus advanceTerrainLoading(TerrainLoading& loading, TerrainStream& stream, RendererState& renderer,
                                    const PlayerBody& player, LoadingTimings* timings=nullptr);

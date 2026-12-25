@@ -347,7 +347,7 @@ int main(int argc,char* argv[]) {
             // Reverting the last edit in a region can free a cache slot.
             if (terrain && edit.status == EditStatus::Applied) {
                 invalidateHorizon(renderer.horizon,edit.position);
-                loading.cancel();
+                if(!rebaseTerrainEdit(loading,edit.position,edit.before,edit.after))loading.cancel();
                 stream.blockedTarget.reset();
                 streamStatus = StreamStatus::Stable;
             }

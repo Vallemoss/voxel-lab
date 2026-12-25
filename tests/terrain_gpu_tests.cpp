@@ -241,12 +241,13 @@ void visualBenchmark(GLFWwindow* window,RendererState& renderer,CameraState came
 
 int main(int argc, char** argv) {
     const bool measure = argc >= 2 && std::string_view(argv[1]) == "--panel-benchmark";
+    const bool fast=argc==3 && std::string_view(argv[1])=="--fast-dig-probe";
     const bool cave=argc==3 && std::string_view(argv[1])=="--cave-probe";
     const bool wide=argc==3 && std::string_view(argv[1])=="--horizon-probe";
     const bool textureReview=argc==3 && std::string_view(argv[1])=="--texture-review";
     const bool visual = argc==3 && std::string_view(argv[1])=="--visual-benchmark";
     const bool frontierFrame = argc == 3 && (std::string_view(argv[1]) == "--frontier-frame" || visual || textureReview);
-    const bool terrainFrame = cave || wide || frontierFrame || (argc == 3 && std::string_view(argv[1]) == "--world-frame");
+    const bool terrainFrame = fast || cave || wide || frontierFrame || (argc == 3 && std::string_view(argv[1]) == "--world-frame");
     if (terrainFrame && std::filesystem::exists(argv[2])) return 3;
     if (argc > 3 || (!measure && !terrainFrame && argc != 1 && (argc != 3 || std::string_view(argv[1]) != "--frames"))) return 2;
     if (!glfwInit()) {
@@ -264,7 +265,7 @@ int main(int argc, char** argv) {
     glfwSwapInterval(0);
     std::cout << "GPU: " << glGetString(GL_RENDERER) << '\n';
 
-    TerrainStream stream(cave ? TerrainSettings{1337,0,0,TerrainProfile::Reaches} : terrainFrame ? terrainPreset(wide ? TerrainProfile::Reaches : frontierFrame ? TerrainProfile::Frontier : TerrainProfile::Hollows,1337) : TerrainSettings{});
+    TerrainStream stream(fast ? TerrainSettings{1337,-80,-80,TerrainProfile::Reaches} : cave ? TerrainSettings{1337,0,0,TerrainProfile::Reaches} : terrainFrame ? terrainPreset(wide ? TerrainProfile::Reaches : frontierFrame ? TerrainProfile::Frontier : TerrainProfile::Hollows,1337) : TerrainSettings{});
     PlayerBody player;
     auto& world = stream.regions.active;
     assert(resetTerrainStream(stream, player) == StreamStatus::Updated);
@@ -277,6 +278,30 @@ int main(int argc, char** argv) {
     camera.yawDegrees = glm::degrees(std::atan2(direction.z, direction.x));
     camera.pitchDegrees = glm::degrees(std::asin(direction.y));
 
+    if(fast){
+        for(int y=-95;y<=-80;++y)assert(setBlock(world,0,y,0,BlockType::Air));
+        sync(renderer,world);player.feet={0,-83.5,0};TerrainLoading loading;
+        int fixedFrames=0;
+        for(bool rebase:{false,true}){
+            bool complete=false;
+            for(int frame=0;frame<200;++frame){
+                if(frame%2==0){
+                    const auto old=getBlock(world,0,-79,0);const auto next=old==BlockType::Stone?BlockType::Air:BlockType::Stone;
+                    assert(setBlock(world,0,-79,0,next));
+                    if(!rebase)loading.cancel();else assert(rebaseTerrainEdit(loading,{0,-79,0},old,next));
+                    sync(renderer,world);
+                }
+                const auto status=advanceTerrainLoading(loading,stream,renderer,player);
+                assert(status==StreamStatus::Preparing||status==StreamStatus::Ready||status==StreamStatus::Updated);
+                if(status==StreamStatus::Updated){complete=true;fixedFrames=frame+1;break;}
+            }
+            if(!rebase){assert(!complete);loading.cancel();}
+            else assert(complete);
+        }
+        verifyBuffers(world,renderer);assert(terrainBodyFits(world,player));
+        std::ofstream output(argv[2]);output<<"cancellation_reference_frames=200\nrebased_completion_frames="<<fixedFrames<<'\n';output.close();assert(output);
+        shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 0;
+    }
     if(cave){
         for(int y=-32;y<0;++y)for(int z=-1;z<=1;++z)for(int x=-32;x<32;++x)assert(setBlock(world,x,y,z,BlockType::Air));
         sync(renderer,world);renderer.farPlane=240;

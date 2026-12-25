@@ -499,6 +499,7 @@ MeshProgress prepareMeshes(RendererState& renderer, const World& world, MeshBatc
             batch.pending.reserve(keys.size());
             renderer.meshes.reserve(renderer.meshes.size() + keys.size());
         }
+        renderer.meshes.reserve(renderer.meshes.size()+batch.keys.size());
         std::size_t rebuilt = 0;
         const auto first = batch.cursor;
         while (batch.cursor < batch.keys.size() && batch.cursor - first < maxKeys && rebuilt < maxChunks) {
@@ -536,6 +537,19 @@ MeshProgress prepareMeshes(RendererState& renderer, const World& world, MeshBatc
         std::cerr << "CPU allocation failed while staging changed chunk meshes" << '\n';
         return MeshProgress::Failed;
     }
+}
+
+bool invalidatePreparedMeshes(MeshBatch& batch,const WorldChanges& delta) {
+    if(batch.keys.empty())return true;
+    try {
+        auto keys=batch.keys;
+        for(const auto& key:delta.chunks)
+            if(std::find(keys.begin()+static_cast<std::ptrdiff_t>(batch.cursor),keys.end(),key)==keys.end())keys.push_back(key);
+        for(auto it=batch.pending.begin();it!=batch.pending.end();) {
+            if(delta.chunks.contains({it->chunk.x,it->chunk.y,it->chunk.z})){releaseMesh(*it);it=batch.pending.erase(it);}else ++it;
+        }
+        batch.keys.swap(keys);batch.stats.queuedChunks=batch.keys.size();return true;
+    }catch(const std::bad_alloc&){return false;}
 }
 
 MeshUpdateStats commitMeshes(RendererState& renderer, World& world, MeshBatch& batch) noexcept {
