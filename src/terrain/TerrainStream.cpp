@@ -74,7 +74,7 @@ StreamStatus step(const TerrainStream& stream, TerrainTransition& job, double* g
     if (job.phase == Phase::Activate) {
         job.phase = Phase::TrimOld;
     }
-    while (next.inactive.size() + job.outgoing.size() > TerrainInactiveRegionLimit) {
+    while (next.inactive.size() + job.outgoing.size() > next.inactiveLimit) {
         auto it = job.lastChecked ? next.inactive.upper_bound(*job.lastChecked) : next.inactive.begin();
         if (it == next.inactive.end()) {
             if (job.phase == Phase::TrimOutgoing) {

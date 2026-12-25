@@ -18,7 +18,7 @@ std::unique_ptr<TerrainRegionSet> restoreWorldSave(const WorldSave& save) {
         else {
             auto cached=result->inactive.find(key);
             if(cached==result->inactive.end()){
-                if(result->inactive.size()>=TerrainInactiveRegionLimit)return {};
+                if(result->inactive.size()>=result->inactiveLimit)return {};
                 TerrainRegionSet single(save.settings);
                 if(activateTerrainRegion(single,address.region)!=TerrainRegionStatus::Generated)return {};
                 auto node=single.active.regions.extract(key);

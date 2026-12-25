@@ -5,7 +5,7 @@
 #include "Save.hpp"
 #include <algorithm>
 bool captureWorldSave(const TerrainRegionSet& regions,WorldSave& output) {
-    if(regions.active.regions.size()>WorldRegionLimit || regions.inactive.size()>TerrainInactiveRegionLimit)return false;
+    if(regions.active.regions.size()>WorldRegionLimit || regions.inactive.size()>regions.inactiveLimit)return false;
     WorldSave next;next.settings=regions.settings;
     for(const auto* map:{&regions.active.regions,&regions.inactive})
         for(const auto& [key,region]:*map) {

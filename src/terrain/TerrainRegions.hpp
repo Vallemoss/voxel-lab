@@ -19,10 +19,11 @@ inline constexpr std::size_t TerrainRegionPendingChunkLimit = 512;
 // Block edits still use the tracked World APIs on active; cached data is not queryable there.
 struct TerrainRegionSet {
     const TerrainSettings settings;
+    const std::size_t inactiveLimit;
     World active;
     std::map<RegionKey, Region> inactive;
 
-    explicit TerrainRegionSet(const TerrainSettings& initialSettings = {}) : settings(initialSettings) {
+    explicit TerrainRegionSet(const TerrainSettings& initialSettings = {}) : settings(initialSettings),inactiveLimit(initialSettings.profile==TerrainProfile::Reaches?32:TerrainInactiveRegionLimit) {
         if(settings.profile==TerrainProfile::Reaches){active.minimumY=WorldMinimumY;active.maximumY=WorldMaximumY;}
     }
     TerrainRegionSet(const TerrainRegionSet&) = delete;

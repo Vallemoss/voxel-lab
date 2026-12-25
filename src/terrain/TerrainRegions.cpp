@@ -29,7 +29,7 @@ bool validRegionPosition(const GridPosition& position) {
 
 bool validState(const TerrainRegionSet& regions) {
     if (regions.active.regions.size() > WorldRegionLimit ||
-        regions.inactive.size() > TerrainInactiveRegionLimit) {
+        regions.inactive.size() > regions.inactiveLimit) {
         return false;
     }
     for (const auto& [key, region] : regions.active.regions) {
@@ -160,7 +160,7 @@ TerrainRegionStatus deactivateTerrainRegion(TerrainRegionSet& regions, const Gri
     if (found == regions.active.regions.end()) {
         return TerrainRegionStatus::NotActive;
     }
-    if (regions.inactive.size() >= TerrainInactiveRegionLimit) {
+    if (regions.inactive.size() >= regions.inactiveLimit) {
         return TerrainRegionStatus::InactiveLimit;
     }
     try {
