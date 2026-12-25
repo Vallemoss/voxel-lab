@@ -37,7 +37,7 @@ StreamStatus step(const TerrainStream& stream, TerrainTransition& job, double* g
     }
     if (job.phase == Phase::Snapshot) {
         constexpr int bound = std::numeric_limits<int>::max() / TerrainRegionSide;
-        if ((next.settings.profile==TerrainProfile::Reaches ? (job.target.y < -8 || job.target.y > 7) : job.target.y != 0) || job.target.x < -bound || job.target.x > bound || job.target.z < -bound ||
+        if ((hasSignedTerrain(next.settings.profile) ? (job.target.y < -8 || job.target.y > 7) : job.target.y != 0) || job.target.x < -bound || job.target.x > bound || job.target.z < -bound ||
             job.target.z > bound) {
             return StreamStatus::InvalidTerrain;
         }
@@ -178,7 +178,7 @@ StreamStatus terrainDestination(TerrainStream& stream, const PlayerBody& player,
     if (stream.regions.active.regions.empty() || !playerBounds(player, bounds)) {
         return StreamStatus::UnsafePlayer;
     }
-    const int lowerY=stream.regions.settings.profile==TerrainProfile::Reaches ? std::clamp(followAxis(stream.center.y+1,player.feet[1])-1,-8,7) : 0;
+    const int lowerY=hasSignedTerrain(stream.regions.settings.profile) ? std::clamp(followAxis(stream.center.y+1,player.feet[1])-1,-8,7) : 0;
     target = {followAxis(stream.center.x, player.feet[0]), lowerY, followAxis(stream.center.z, player.feet[2])};
     if (samePosition(target, stream.center)) {
         stream.blockedTarget.reset();

@@ -145,7 +145,7 @@ int main(int argc,char* argv[]) {
     if(command.loadWorld && !readWorldSave(*command.loadWorld,loaded)) {
         std::cerr << "Failed to read world save\n";glfwTerminate();return 1;
     }
-    const auto terrainSettings = command.loadWorld ? loaded.settings : terrainPreset(command.world.value_or(TerrainProfile::Reaches),
+    const auto terrainSettings = command.loadWorld ? loaded.settings : terrainPreset(command.world.value_or(TerrainProfile::Wilds),
                                                command.seed.value_or(1337));
     World fixtureWorld;
     TerrainStream stream(terrainSettings);

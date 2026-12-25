@@ -58,14 +58,14 @@ std::unique_ptr<World> createTerrainWorld(const TerrainSettings& settings) {
     try {
         auto world=std::make_unique<World>();
         const int lower=terrainOriginLowerRegion(settings);
-        if(settings.profile==TerrainProfile::Reaches){world->minimumY=WorldMinimumY;world->maximumY=WorldMaximumY;}
+        if(hasSignedTerrain(settings.profile)){world->minimumY=WorldMinimumY;world->maximumY=WorldMaximumY;}
         for (int y:{lower,lower+1})for (int z:{-1,0})for (int x:{-1,0})
             if (!ensureRegion(*world,{x,y,z})) return nullptr;
         // The footprint is chunk-aligned; newly allocated cells start as known Air.
         const int firstChunk=-TerrainSceneHalfSize/ChunkSize;
         const int endChunk=TerrainSceneHalfSize/ChunkSize;
-        const int firstChunkY=settings.profile==TerrainProfile::Reaches?lower*RegionHeight:0;
-        const int lastChunkY=settings.profile==TerrainProfile::Reaches?(lower+2)*RegionHeight-1:settings.maximumSurfaceY/ChunkSize;
+        const int firstChunkY=hasSignedTerrain(settings.profile)?lower*RegionHeight:0;
+        const int lastChunkY=hasSignedTerrain(settings.profile)?(lower+2)*RegionHeight-1:settings.maximumSurfaceY/ChunkSize;
         for (int cy=firstChunkY;cy<=lastChunkY;++cy)for (int cz=firstChunk;cz<endChunk;++cz)
             for (int cx=firstChunk;cx<endChunk;++cx) {
                 Chunk generated;

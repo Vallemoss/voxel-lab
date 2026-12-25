@@ -51,8 +51,8 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
    if(!upload(it->second,c.tiles.at(key))){if(inserted)r.horizonMeshes.erase(it);return false;}
   }
  }catch(const std::bad_alloc&){return false;}
- const double y0=std::max(settings.profile==TerrainProfile::Reaches?double(WorldMinimumY)-0.5:double(detailedCenter.y*32)-0.5,double(detailedCenter.y*32)-0.5);
- const double y1=std::min(settings.profile==TerrainProfile::Reaches?double(WorldMaximumY)+0.5:double((detailedCenter.y+2)*32)-0.5,double((detailedCenter.y+2)*32)-0.5);
+ const double y0=std::max(hasSignedTerrain(settings.profile)?double(WorldMinimumY)-0.5:double(detailedCenter.y*32)-0.5,double(detailedCenter.y*32)-0.5);
+ const double y1=std::min(hasSignedTerrain(settings.profile)?double(WorldMaximumY)+0.5:double((detailedCenter.y+2)*32)-0.5,double((detailedCenter.y+2)*32)-0.5);
  const auto low=worldToRenderPoint({((double(detailedCenter.x)-1.0)*32)-0.5,y0,((double(detailedCenter.z)-1.0)*32)-0.5});
  const auto high=worldToRenderPoint({((double(detailedCenter.x)+1.0)*32)-0.5,y1,((double(detailedCenter.z)+1.0)*32)-0.5});
  for(int i=0;i<3;++i){r.detailedMin[i]=float(low[i]);r.detailedMax[i]=float(high[i]);}

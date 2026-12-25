@@ -39,7 +39,7 @@ void wall(HorizonMesh& m,int dir,const HorizonColumn& c,int neighbor,bool edge,f
 }
 bool sampleHorizonColumn(const TerrainSettings& settings,int x,int z,HorizonColumn& output,const TerrainRegionSet* source) {
  int top;if(!sampleTerrainHeight(settings,x,z,top))return false;
- const int bottom=settings.profile==TerrainProfile::Reaches?WorldMinimumY:0;
+ const int bottom=hasSignedTerrain(settings.profile)?WorldMinimumY:0;
  std::vector<const Region*> stored;
  if(source){
   if(source->settings.seed!=settings.seed||source->settings.profile!=settings.profile||source->settings.minimumSurfaceY!=settings.minimumSurfaceY||source->settings.maximumSurfaceY!=settings.maximumSurfaceY)return false;
@@ -49,7 +49,7 @@ bool sampleHorizonColumn(const TerrainSettings& settings,int x,int z,HorizonColu
     stored.push_back(&value);
     top=std::max(top,int(std::int64_t(key[1])*32+31));
    }
-  if(settings.profile==TerrainProfile::Reaches)top=std::min(top,WorldMaximumY);
+  if(hasSignedTerrain(settings.profile))top=std::min(top,WorldMaximumY);
  }
  int y=top;
  while(y>=bottom){

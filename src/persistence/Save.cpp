@@ -9,7 +9,7 @@ bool validWorldSave(const WorldSave& save) {
     std::array<int,3> previous{};
     bool first=true;
     for (const auto& e:save.edits) {
-        if(save.settings.profile==TerrainProfile::Reaches && (e.position.y < -256 || e.position.y > 256))return false;
+        if(hasSignedTerrain(save.settings.profile) && (e.position.y < -256 || e.position.y > 256))return false;
         if (e.type!=BlockType::Air && !isOpaqueFullCube(e.type)) return false;
         const std::array<int,3> key{e.position.x,e.position.y,e.position.z};
         if (!first && key<=previous) return false;

@@ -23,8 +23,8 @@ struct TerrainRegionSet {
     World active;
     std::map<RegionKey, Region> inactive;
 
-    explicit TerrainRegionSet(const TerrainSettings& initialSettings = {}) : settings(initialSettings),inactiveLimit(initialSettings.profile==TerrainProfile::Reaches?32:TerrainInactiveRegionLimit) {
-        if(settings.profile==TerrainProfile::Reaches){active.minimumY=WorldMinimumY;active.maximumY=WorldMaximumY;}
+    explicit TerrainRegionSet(const TerrainSettings& initialSettings = {}) : settings(initialSettings),inactiveLimit(hasSignedTerrain(initialSettings.profile)?32:TerrainInactiveRegionLimit) {
+        if(hasSignedTerrain(settings.profile)){active.minimumY=WorldMinimumY;active.maximumY=WorldMaximumY;}
     }
     TerrainRegionSet(const TerrainRegionSet&) = delete;
     TerrainRegionSet& operator=(const TerrainRegionSet&) = delete;

@@ -14,7 +14,14 @@ inline constexpr std::uint32_t TerrainAlgorithmVersion=1;
 inline constexpr int TerrainLatticeSpacing=16;
 inline constexpr int TerrainMaximumSurfaceY=31;
 
-enum class TerrainProfile : std::uint32_t { Classic = 1, Uplands = 2, Strata = 3, Hollows = 4, FrontierLegacy = 5, Frontier = 6, Reaches = 7 };
+enum class TerrainProfile : std::uint32_t { Classic = 1, Uplands = 2, Strata = 3, Hollows = 4, FrontierLegacy = 5, Frontier = 6, Reaches = 7, Wilds = 8, Plains = 9, Highlands = 10 };
+
+inline constexpr bool isBiomeTerrain(TerrainProfile p) {
+ return p==TerrainProfile::Wilds || p==TerrainProfile::Plains || p==TerrainProfile::Highlands;
+}
+inline constexpr bool hasSignedTerrain(TerrainProfile p) {
+ return p==TerrainProfile::Reaches || isBiomeTerrain(p);
+}
 
 struct TerrainSettings {
     std::uint32_t seed=1337;

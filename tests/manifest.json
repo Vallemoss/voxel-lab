@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 70,
+  "cpp_cases": 71,
   "cases": [
     {
       "group": "diagnostics",
@@ -408,6 +408,12 @@
       "group": "terrain",
       "case": "biome_fields",
       "path": "tests/terrain/biome_fields_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "terrain",
+      "case": "biome_generation",
+      "path": "tests/terrain/biome_generation_tests.cpp",
       "previous": null
     }
   ],
