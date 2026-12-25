@@ -8,6 +8,7 @@
 #include "diagnostics/DebugView.hpp"
 #include "TextureQuality.hpp"
 #include "PackedVertex.hpp"
+#include "VolumeRenderer.hpp"
 #include "diagnostics/LoadingTimings.hpp"
 #include "Frustum.hpp"
 #include "app/Camera.hpp"
@@ -333,6 +334,11 @@ void drawSky(const RendererState& r,const glm::mat4& clip,const CameraState& cam
 }
 }
 
+bool uploadChunkMesh(GpuChunkMesh& target,const ChunkMeshData& data,const ChunkKey& key) {
+    placeMesh(target,key);return uploadMesh(target,data);
+}
+void releaseChunkMesh(GpuChunkMesh& mesh){releaseMesh(mesh);}
+
 bool initializeRenderer(RendererState& renderer, World& world) {
     try {
         if(!textureQualityAvailable(renderer.textureQuality)) {
@@ -372,6 +378,9 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     in vec3 worldPosition;
     uniform bool lightingEnabled,fogEnabled,distantMesh,horizonFog;
     uniform vec3 detailedMin,detailedMax;
+    uniform int volumeColumnCount;
+    uniform vec4 volumeColumns[32];
+    uniform bool debugMaterialOutput;
     uniform vec3 fogColor,cameraEye;
     uniform vec2 fogRange;
     uniform vec3 sunDirection,ambientLight,sunColor;
@@ -381,6 +390,11 @@ bool initializeRenderer(RendererState& renderer, World& world) {
 
     void main() {
         if(distantMesh && all(greaterThanEqual(worldPosition,detailedMin-vec3(0.001))) && all(lessThanEqual(worldPosition,detailedMax+vec3(0.001))))discard;
+        if(distantMesh)for(int i=0;i<volumeColumnCount;++i) {
+            vec4 column=volumeColumns[i];
+            if(worldPosition.x>=column.x && worldPosition.z>=column.y && worldPosition.x<=column.z && worldPosition.z<=column.w)discard;
+        }
+        if(debugMaterialOutput){FragColor=vec4((float(material)+1.0)/255.0,0,0,1);return;}
         vec4 base = texture(blockAtlas, vec3(uv,float(material)));
         if(lightingEnabled) {
             vec3 normal=distantMesh&&!gl_FrontFacing?-faceNormal:faceNormal;
@@ -413,6 +427,9 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             return false;
         }
 
+        renderer.volumeCountLocation=glGetUniformLocation(renderer.shaderProgram,"volumeColumnCount");
+        renderer.volumeColumnsLocation=glGetUniformLocation(renderer.shaderProgram,"volumeColumns");
+        renderer.debugMaterialLocation=glGetUniformLocation(renderer.shaderProgram,"debugMaterialOutput");
         renderer.horizonFogLocation=glGetUniformLocation(renderer.shaderProgram,"horizonFog");
         renderer.distantLocation=glGetUniformLocation(renderer.shaderProgram,"distantMesh");
         renderer.detailMinLocation=glGetUniformLocation(renderer.shaderProgram,"detailedMin");
@@ -624,6 +641,11 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
         ++counters.drawCalls;++counters.nonIndexedTriangles;
     }
     glUseProgram(renderer.shaderProgram);
+    glUniform1i(renderer.debugMaterialLocation,renderer.debugMaterialOutput);
+    std::vector<std::array<float,4>> columns;columns.reserve(renderer.volumeColumns.size());
+    for(const auto& [key,meshes]:renderer.volumeColumns){(void)meshes;columns.push_back({key[0]*16.0f-.501f,key[1]*16.0f-.501f,key[0]*16.0f+15.501f,key[1]*16.0f+15.501f});}
+    glUniform1i(renderer.volumeCountLocation,static_cast<GLint>(columns.size()));
+    if(!columns.empty())glUniform4fv(renderer.volumeColumnsLocation,static_cast<GLsizei>(columns.size()),columns.front().data());
     glUniform1i(renderer.horizonFogLocation,renderer.horizonEnabled);
     glUniform1i(renderer.distantLocation,GL_FALSE);
     const auto sun=sampleSun(renderer.environment.clock.phase);
@@ -643,14 +665,14 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     // Offset filled depth for stable unit-cube edges; restore before the line pass
     glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(renderer.outlineDepthFactor, renderer.outlineDepthUnits);
-    for (const GpuChunkMesh& mesh : renderer.meshes) {
+    const auto submitMesh=[&](const GpuChunkMesh& mesh) {
         ++counters.meshesConsidered;
         Bounds3 renderedBounds;
         if (renderer.frustumCullingEnabled
             && translateBounds(mesh.localBounds, {mesh.translation[0], mesh.translation[1], mesh.translation[2]}, renderedBounds)
             && !mayIntersectFrustum(frustum, renderedBounds)) {
             ++counters.meshesCulled;
-            continue;
+            return;
         }
         ++counters.meshesSubmitted;
         const glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(mesh.translation[0], mesh.translation[1], mesh.translation[2]));
@@ -663,7 +685,9 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
             glDrawElements(GL_TRIANGLES,static_cast<GLsizei>(count),GL_UNSIGNED_SHORT,nullptr);
             recordIndexedDraw(counters,count);
         }
-    }
+        };
+    for(const auto& mesh:renderer.meshes)if(!renderer.volumeColumns.contains({mesh.chunk.x,mesh.chunk.z}))submitMesh(mesh);
+    for(const auto& [key,meshes]:renderer.volumeColumns){(void)key;for(const auto& mesh:meshes)submitMesh(mesh);}
     if(renderer.horizonEnabled){
         counters.viewDistanceChunks=renderer.horizon.radius;counters.horizonCoverageChunks=renderer.horizon.coverage;
         counters.horizonResident=renderer.horizonMeshes.size();counters.horizonPending=renderer.horizon.queue.size()-renderer.horizon.cursor;
@@ -677,11 +701,12 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
         glUniform3f(renderer.lineColorLocation,1,.75f,.15f);glDrawArrays(GL_LINES,renderer.borderChunkVertices,renderer.borderRegionVertices);recordLineDraw(counters,renderer.borderRegionVertices);
         glDepthMask(GL_TRUE);glEnable(GL_DEPTH_TEST);
     }
-    drawSelectionLines(renderer, selection, projection * view, frameBufferWidth, frameBufferHeight, counters);
+    if(!renderer.debugMaterialOutput)drawSelectionLines(renderer, selection, projection * view, frameBufferWidth, frameBufferHeight, counters);
     return counters;
 }
 
 void shutdownRenderer(RendererState& renderer) {
+    releaseVolumeRenderer(renderer);
     glDeleteVertexArrays(1,&renderer.borderVao);glDeleteBuffers(1,&renderer.borderVbo);renderer.borderVao=renderer.borderVbo=0;renderer.bordersReady=false;
     releaseHorizonRenderer(renderer);
     glDeleteProgram(renderer.skyProgram);glDeleteVertexArrays(1,&renderer.skyVao);

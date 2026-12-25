@@ -60,6 +60,12 @@ struct GpuHorizonTile {
  Bounds3 bounds;std::size_t count=0,bytes=0;
 };
 struct RendererState {
+ std::map<HorizonKey,std::vector<GpuChunkMesh>> volumeColumns;
+ std::optional<HorizonKey> volumePendingKey;
+ std::vector<GpuChunkMesh> volumePending;
+ int volumeNextY=-16;
+ GLint volumeCountLocation=-1,volumeColumnsLocation=-1,debugMaterialLocation=-1;
+ bool debugMaterialOutput=false;
  HorizonCache horizon;
  std::map<HorizonKey,GpuHorizonTile> horizonMeshes;
  bool horizonEnabled=false;
@@ -103,6 +109,8 @@ struct RendererState {
     RendererState& operator=(const RendererState&) = delete;
 };
 
+bool uploadChunkMesh(GpuChunkMesh&,const ChunkMeshData&,const ChunkKey&);
+void releaseChunkMesh(GpuChunkMesh&);
 bool updateChunkBorders(RendererState&,GridPosition center);
 // Fresh state, current context and loaded GLAD; include all present chunks
 bool initializeRenderer(RendererState& renderer, World& world);

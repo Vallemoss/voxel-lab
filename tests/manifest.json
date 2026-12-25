@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 74,
+  "cpp_cases": 75,
   "cases": [
     {
       "group": "diagnostics",
@@ -432,6 +432,12 @@
       "group": "persistence",
       "case": "biome_roundtrip",
       "path": "tests/persistence/biome_roundtrip_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "vertical_visual_geometry",
+      "path": "tests/render/vertical_visual_geometry_tests.cpp",
       "previous": null
     }
   ],

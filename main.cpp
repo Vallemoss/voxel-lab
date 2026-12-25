@@ -14,6 +14,7 @@
 #include "src/app/TerrainLoading.hpp"
 #include "src/render/Renderer.hpp"
 #include "src/render/HorizonRenderer.hpp"
+#include "src/render/VolumeRenderer.hpp"
 #include "src/render/StatsOverlay.hpp"
 #include "src/world/World.hpp"
 #include "src/diagnostics/Performance.hpp"
@@ -205,6 +206,10 @@ int main(int argc,char* argv[]) {
         return 1;
     }
 
+    if(terrainGameplay&&hasSignedTerrain(terrainSettings.profile)) {
+        for(int i=0;i<32&&!volumeWindowReady(renderer,stream.center);++i)
+            if(!updateVolumeRenderer(renderer,stream.regions,stream.center,player.feet,64)){shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
+    }
     std::cout << "Frustum culling: " << (renderer.frustumCullingEnabled ? "on" : "off") << '\n';
     if (command.enabled) {
         const int result=runRenderBenchmark(window,renderer,command,BenchmarkPlan{});
@@ -347,6 +352,7 @@ int main(int argc,char* argv[]) {
             std::cout << formatEditResult(edit) << '\n';
             // Reverting the last edit in a region can free a cache slot.
             if (terrain && edit.status == EditStatus::Applied) {
+                if(!refreshVolumeEdit(renderer,stream.regions,edit.position)){applicationFailed=true;break;}
                 invalidateHorizon(renderer.horizon,edit.position);
                 if(!rebaseTerrainEdit(loading,edit.position,edit.before,edit.after))loading.cancel();
                 stream.blockedTarget.reset();
@@ -410,6 +416,7 @@ int main(int argc,char* argv[]) {
         }
         const bool selectionPrintWasDownForFrame = selectionPrintWasDown;
         selectionPrintWasDown = printSelection;
+        if(terrain&&hasSignedTerrain(terrainSettings.profile)&&!updateVolumeRenderer(renderer,stream.regions,stream.center,view.eye,2)){applicationFailed=true;break;}
         if(terrain)renderer.horizon.source=&stream.regions;
         if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,input.viewDistance,horizonWorkBudget(renderer.horizon,loading.job.has_value()),input.frameSeconds)) {
             std::cerr << "Failed to prepare distant terrain\n";applicationFailed=true;break;

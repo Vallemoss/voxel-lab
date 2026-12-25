@@ -6,6 +6,7 @@
 #include "BuildInfo.hpp"
 #include "render/Renderer.hpp"
 #include "render/HorizonRenderer.hpp"
+#include "render/VolumeRenderer.hpp"
 #include "render/SceneSpace.hpp"
 #include "render/PackedVertex.hpp"
 #include "render/StatsOverlay.hpp"
@@ -243,11 +244,12 @@ int main(int argc, char** argv) {
     const bool measure = argc >= 2 && std::string_view(argv[1]) == "--panel-benchmark";
     const bool fast=argc==3 && std::string_view(argv[1])=="--fast-dig-probe";
     const bool cave=argc==3 && std::string_view(argv[1])=="--cave-probe";
+    const bool depthProbe=argc==3&&std::string_view(argv[1])=="--depth-probe";
     const bool wide=argc==3 && std::string_view(argv[1])=="--horizon-probe";
     const bool textureReview=argc==3 && std::string_view(argv[1])=="--texture-review";
     const bool visual = argc==3 && std::string_view(argv[1])=="--visual-benchmark";
     const bool frontierFrame = argc == 3 && (std::string_view(argv[1]) == "--frontier-frame" || visual || textureReview);
-    const bool terrainFrame = fast || cave || wide || frontierFrame || (argc == 3 && std::string_view(argv[1]) == "--world-frame");
+    const bool terrainFrame = depthProbe || fast || cave || wide || frontierFrame || (argc == 3 && std::string_view(argv[1]) == "--world-frame");
     if (terrainFrame && std::filesystem::exists(argv[2])) return 3;
     if (argc > 3 || (!measure && !terrainFrame && argc != 1 && (argc != 3 || std::string_view(argv[1]) != "--frames"))) return 2;
     if (!glfwInit()) {
@@ -265,7 +267,7 @@ int main(int argc, char** argv) {
     glfwSwapInterval(0);
     std::cout << "GPU: " << glGetString(GL_RENDERER) << '\n';
 
-    TerrainStream stream(fast ? TerrainSettings{1337,-80,-80,TerrainProfile::Reaches} : cave ? TerrainSettings{1337,0,0,TerrainProfile::Reaches} : terrainFrame ? terrainPreset(wide ? TerrainProfile::Reaches : frontierFrame ? TerrainProfile::Frontier : TerrainProfile::Hollows,1337) : TerrainSettings{});
+    TerrainStream stream(depthProbe ? TerrainSettings{1337,0,0,TerrainProfile::Reaches} : fast ? TerrainSettings{1337,-80,-80,TerrainProfile::Reaches} : cave ? TerrainSettings{1337,0,0,TerrainProfile::Reaches} : terrainFrame ? terrainPreset(wide ? TerrainProfile::Reaches : frontierFrame ? TerrainProfile::Frontier : TerrainProfile::Hollows,1337) : TerrainSettings{});
     PlayerBody player;
     auto& world = stream.regions.active;
     assert(resetTerrainStream(stream, player) == StreamStatus::Updated);
@@ -277,6 +279,37 @@ int main(int argc, char** argv) {
     const auto direction = glm::normalize(glm::vec3(0, 8, 0) - camera.position);
     camera.yawDegrees = glm::degrees(std::atan2(direction.z, direction.x));
     camera.pitchDegrees = glm::degrees(std::asin(direction.y));
+
+    if(depthProbe) {
+        assert(std::filesystem::create_directories(argv[2]));
+        const std::filesystem::path folder(argv[2]);
+        for(int y=0;y>=-150;--y){
+            for(int yy=y;yy<=y+2;++yy)for(int x=0;x<=1;++x)
+                if((x==0||yy<-16)&&queryBlock(world,x,yy,0).status==BlockQueryStatus::Available)assert(setBlock(world,x,yy,0,BlockType::Air));
+            player.feet={0,double(y)-.49,0};world.changes.chunks.clear();
+            const auto status=followTerrainPlayer(stream,player);assert(status==StreamStatus::Stable||status==StreamStatus::Updated);
+        }
+        shutdownRenderer(renderer);assert(initializeRenderer(renderer,world));renderer.crosshairHalfSizePixels=0;
+        renderer.horizon.source=&stream.regions;
+        for(int i=0;i<5000&&renderer.horizon.coverage<12;++i)assert(updateHorizonRenderer(renderer,stream.regions.settings,stream.center,{1,-100,0},12,64));
+        renderer.debugMaterialOutput=true;
+        auto setEye=[&](double x,double y){auto p=worldToRenderPoint({x,y,0});camera.position={float(p[0]),float(p[1]),float(p[2])};camera.yawDegrees=0;camera.pitchDegrees=89.99f;};
+        auto readId=[&](){image(renderer,camera);std::array<unsigned char,4> pixel{};glReadPixels(160,90,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel.data());return int(pixel[0]);};
+        setEye(1,-100);const int before=readId();
+        std::cout<<"Original surface-proxy material code: "<<before<<'\n';
+        renderer.debugMaterialOutput=false;auto beforePixels=image(renderer,camera);
+        std::ofstream beforeFile(folder/"before.rgba",std::ios::binary);beforeFile.write(reinterpret_cast<const char*>(beforePixels.data()),beforePixels.size());beforeFile.close();
+        for(int i=0;i<32&&!volumeWindowReady(renderer,stream.center);++i)assert(updateVolumeRenderer(renderer,stream.regions,stream.center,{1,-100,0},64));
+        assert(volumeWindowReady(renderer,stream.center)&&renderer.volumeColumns.size()==16);
+        renderer.debugMaterialOutput=true;
+        for(double y:{-40.0,-80.0,-130.0}){setEye(1,y);int id=readId();std::cout<<"Stone roof at eye Y "<<y<<": material code "<<id<<'\n';assert(id==4);}
+        renderer.debugMaterialOutput=false;setEye(1,-100);auto pixels=image(renderer,camera);
+        std::ofstream file(folder/"after.rgba",std::ios::binary);file.write(reinterpret_cast<const char*>(pixels.data()),pixels.size());file.close();
+        setEye(0,-140);image(renderer,camera);float depth=0;glReadPixels(160,90,1,1,GL_DEPTH_COMPONENT,GL_FLOAT,&depth);assert(depth==1.0f);
+        assert(before!=4); // The fixture must actually expose the former material substitution.
+        assert(glGetError()==GL_NO_ERROR);shutdownRenderer(renderer);assert(renderer.volumeColumns.empty());
+        glfwDestroyWindow(window);glfwTerminate();return 0;
+    }
 
     if(fast){
         for(int y=-95;y<=-80;++y)assert(setBlock(world,0,y,0,BlockType::Air));
