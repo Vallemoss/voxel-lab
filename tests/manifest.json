@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 84,
+  "cpp_cases": 85,
   "cases": [
     {
       "group": "diagnostics",
@@ -492,6 +492,12 @@
       "group": "terrain",
       "case": "submerged_columns_and_spawn",
       "path": "tests/terrain/submerged_columns_and_spawn_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "diagnostics",
+      "case": "texture_arguments",
+      "path": "tests/diagnostics/texture_arguments_tests.cpp",
       "previous": null
     }
   ],

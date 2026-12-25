@@ -74,7 +74,7 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
             if(result.viewDistance || ++i>=argc || !argv[i])return invalidCommand("expected one view distance");
             result.viewDistance=parseViewDistance(argv[i]);
             if(!result.viewDistance)return invalidCommand("view distance must be 12..32 chunks");
-        } else if(arg=="--textures") {
+        } else if(arg=="--texture-quality" || arg=="--textures") {
             if(result.textureQuality || ++i>=argc || !argv[i])return invalidCommand("expected one texture quality");
             const std::string_view quality(argv[i]);
             if(quality=="low")result.textureQuality=TextureQuality::Low;

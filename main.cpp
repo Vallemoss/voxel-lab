@@ -84,10 +84,25 @@ const char* obstacleLabel(CollisionStatus status) {
 int main(int argc,char* argv[]) {
     const auto command=parseBenchmarkArguments(argc,argv);
     if (!command.valid) {
-        std::cerr << "Invalid arguments: " << command.error << '\n';return 2;
+        std::cerr << "Invalid arguments: " << command.error
+                  << "\nRun voxel.exe --help for usage.\n";
+        return 2;
     }
     if (command.help) {
-        std::cout << "Usage: voxel.exe [--world classic|uplands|strata|hollows|frontier|frontier-legacy|reaches] [--seed N] [--textures low|medium|high] [--view-distance 12..32] [--load PATH] [--save NEW_PATH] [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
+        std::cout
+            << "Usage: voxel.exe [options]\n"
+            << "  --world natural|plains-v2|highlands-v2|wilds|plains|highlands|\n"
+            << "          classic|uplands|strata|hollows|frontier|frontier-legacy|reaches\n"
+            << "  --seed N                         Unsigned 32-bit seed\n"
+            << "  --texture-quality low|medium|high (alias: --textures; default: low)\n"
+            << "  --view-distance 12..32            Visual radius in chunks\n"
+            << "  --load PATH --save NEW_PATH       Load settings and save to a new file\n"
+            << "  --no-frustum                     Disable frustum culling\n"
+            << "  --benchmark overview|away\n"
+            << "    --benchmark-scene arena|islands8|islands64\n"
+            << "    --no-vsync --gpu-timing --host-timing\n"
+            << "Fixed benchmarks use their own world and Low textures.\n";
+        return 0;
     }
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
