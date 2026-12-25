@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 90,
+  "cpp_cases": 91,
   "cases": [
     {
       "group": "diagnostics",
@@ -528,6 +528,12 @@
       "group": "render",
       "case": "vegetation_reach_and_lod",
       "path": "tests/render/vegetation_reach_and_lod_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "terrain",
+      "case": "prepared_vertical_ranges",
+      "path": "tests/terrain/prepared_vertical_ranges_tests.cpp",
       "previous": null
     }
   ],

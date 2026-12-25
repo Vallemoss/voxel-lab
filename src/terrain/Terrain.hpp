@@ -8,6 +8,7 @@
 #include "world/Block.hpp"
 #include "world/Coordinates.hpp"
 #include <cstdint>
+#include <span>
 
 // Version the sampling rule separately from future world/save formats.
 inline constexpr std::uint32_t TerrainAlgorithmVersion=1;
@@ -42,5 +43,7 @@ bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height
 BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& position, int height);
 // Predict the generator's type; this does not query stored/edited World data.
 bool sampleTerrainBlock(const TerrainSettings& settings,const GridPosition& position,BlockType& type);
+
+bool sampleTerrainRange(const TerrainSettings&,int x,int z,int firstY,std::span<BlockType> output);
 
 #endif

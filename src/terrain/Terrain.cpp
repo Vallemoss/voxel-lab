@@ -335,3 +335,34 @@ bool sampleTerrainBlock(const TerrainSettings& settings,const GridPosition& posi
     type=terrainLayer(settings,position,height);
     return true;
 }
+
+bool sampleTerrainRange(const TerrainSettings& settings,int x,int z,int firstY,std::span<BlockType> output) {
+ const auto lastWide=std::int64_t(firstY)+std::int64_t(output.size())-1;
+ if(output.empty()||output.size()>513||lastWide>INT32_MAX||lastWide<INT32_MIN||!validTerrainSettings(settings))return false;
+ int height=0;if(!sampleTerrainHeight(settings,x,z,height))return false;
+ if(!hasSignedTerrain(settings.profile)){
+  for(std::size_t i=0;i<output.size();++i)output[i]=terrainLayer(settings,{x,int(std::int64_t(firstY)+i),z},height);
+  return true;
+ }
+ std::fill(output.begin(),output.end(),BlockType::Air);
+ int first=std::max(firstY,WorldMinimumY),last=std::min(int(lastWide),WorldMaximumY);
+ if(first>last)return true;
+ bool natural=isLandscapeTerrain(settings.profile);
+ auto top=isBiomeTerrain(settings.profile)?groundSurface(settings,x,z,height):sampleClimate(settings.seed,x,z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
+ for(int y=first;y<=last;++y){
+  if(y>height){if(natural&&y<=SeaLevelY)output[y-firstY]=BlockType::Water;continue;}
+  output[y-firstY]=y==height?top:y<=height-4||(natural&&top==BlockType::Stone)?BlockType::Stone:natural&&top==BlockType::Sand?BlockType::Sand:BlockType::Dirt;
+ }
+ const bool entry=!natural&&isBiomeTerrain(settings.profile)&&sampleBiomeFields(settings.seed,x,z,biomeMode(settings.profile)).entranceCandidate;
+ int end=std::min(last,isBiomeTerrain(settings.profile)&&!entry?height-6:height);
+ int y=std::max(first,WorldMinimumY+3);
+ if(y>end||protectedColumn(x,z))return true;
+ const bool lava=natural&&y<=-232&&gradientNoise2D(settings.seed^0x7137u,x,z,32)>38000;
+ int plane=int(splitAxis(y,CaveStep).cell),lower=cavePlane(settings.seed,x,z,plane);
+ while(y<=end){
+  int upper=cavePlane(settings.seed,x,z,plane+1),limit=std::min(end,(plane+1)*CaveStep-1);
+  for(;y<=limit;++y)if(caveOpening(lower,upper,y-plane*CaveStep))output[y-firstY]=lava&&y<=-232?BlockType::Lava:BlockType::Air;
+  lower=upper;++plane;
+ }
+ return true;
+}

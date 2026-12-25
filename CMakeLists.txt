@@ -366,3 +366,7 @@ if(VOXEL_BUILD_GAME)
  target_compile_options(streaming_probe PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
  target_link_libraries(streaming_probe PRIVATE voxel_features voxel_terrain_visual voxel_horizon voxel_atlas voxel_terrain_stream voxel_visibility voxel_diagnostics voxel_glad glfw glm::glm)
 endif()
+
+add_executable(terrain_range_benchmark tools/terrain_range_benchmark.cpp)
+target_link_libraries(terrain_range_benchmark PRIVATE voxel_terrain)
+target_compile_options(terrain_range_benchmark PRIVATE -UNDEBUG)

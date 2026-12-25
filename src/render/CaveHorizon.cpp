@@ -24,12 +24,12 @@ void add(HorizonMesh& mesh,unsigned n,BlockType type,float a,float b,float c,flo
  for(unsigned i:{0u,1u,2u,2u,3u,0u})mesh.indices.push_back(std::uint16_t(start+i));
 }
 bool column(const TerrainSettings& settings,int x,int z,std::array<BlockType,513>& out,const TerrainRegionSet* source){
+ if(!sampleTerrainRange(settings,x,z,-256,out))return false;
  for(int base=-256;base<=256;base+=16){
   TerrainColumn cells;const Chunk* stored=nullptr;const auto address=splitBlockPosition({x,base,z});auto region=splitChunkPosition(address.chunk).region;
   if(source)for(const auto* map:{&source->active.regions,&source->inactive})if(auto found=map->find({region.x,region.y,region.z});found!=map->end()){stored=findRegionChunk(found->second,address.chunk);if(stored)break;}
   if(stored){for(int y=0;y<16;++y)cells[y]=getChunkBlock(*stored,address.local.x,y,address.local.z);}
-  else if(!sampleTerrainColumn(settings,{x,base,z},cells))return false;
-  for(int y=0;y<16&&base+y<=256;++y)out[base+y+256]=cells[y];
+  if(stored)for(int y=0;y<16&&base+y<=256;++y)out[base+y+256]=cells[y];
  }
  return true;
 }
