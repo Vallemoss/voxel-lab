@@ -98,6 +98,12 @@ TerrainSettings terrainPreset(TerrainProfile profile, std::uint32_t seed) {
     return {seed,4,30,profile};
 }
 
+int terrainOriginLowerRegion(const TerrainSettings& settings) {
+    if(settings.profile!=TerrainProfile::Reaches)return 0;
+    int height=0;if(!sampleTerrainHeight(settings,0,0,height))return 0;
+    return int(splitAxis(height+16,32).cell)-1;
+}
+
 const char* terrainName(TerrainProfile profile) {
     switch (profile) {
         case TerrainProfile::Classic: return "classic";

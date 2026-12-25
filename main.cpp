@@ -81,7 +81,7 @@ int main(int argc,char* argv[]) {
         std::cerr << "Invalid arguments: " << command.error << '\n';return 2;
     }
     if (command.help) {
-        std::cout << "Usage: voxel.exe [--world classic|uplands|strata|hollows|frontier|frontier-legacy] [--seed N] [--textures low|medium|high] [--load PATH] [--save NEW_PATH] [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
+        std::cout << "Usage: voxel.exe [--world classic|uplands|strata|hollows|frontier|frontier-legacy|reaches] [--seed N] [--textures low|medium|high] [--load PATH] [--save NEW_PATH] [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
     }
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
@@ -144,7 +144,7 @@ int main(int argc,char* argv[]) {
     if(command.loadWorld && !readWorldSave(*command.loadWorld,loaded)) {
         std::cerr << "Failed to read world save\n";glfwTerminate();return 1;
     }
-    const auto terrainSettings = command.loadWorld ? loaded.settings : terrainPreset(command.world.value_or(TerrainProfile::Hollows),
+    const auto terrainSettings = command.loadWorld ? loaded.settings : terrainPreset(command.world.value_or(TerrainProfile::Reaches),
                                                command.seed.value_or(1337));
     World fixtureWorld;
     TerrainStream stream(terrainSettings);
@@ -160,6 +160,7 @@ int main(int argc,char* argv[]) {
                 if(restored) {
                     stream.regions.active.regions.swap(restored->active.regions);
                     stream.regions.inactive.swap(restored->inactive);
+                    stream.center={0,terrainOriginLowerRegion(terrainSettings),0};
                     markAllChunksChanged(world);
                     worldReady=resetPlayerPose(world,player,camera,terrain);
                 }

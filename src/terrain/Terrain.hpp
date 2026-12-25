@@ -25,6 +25,8 @@ struct TerrainSettings {
 
 TerrainSettings terrainPreset(TerrainProfile profile, std::uint32_t seed);
 const char* terrainName(TerrainProfile profile);
+// Lower Y region of the initial two-region vertical window.
+int terrainOriginLowerRegion(const TerrainSettings& settings);
 bool validTerrainSettings(const TerrainSettings& settings);
 // Upper envelope before carving. Query the stored world for actual ground or edits.
 bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height);

@@ -11,9 +11,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
-- 60 C++ tests, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
+- 61 C++ tests, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.81 Save decoding now reconstructs signed elevation settings without changing the existing little-endian format or earlier profiles. [Wide worlds](https://github.com/Vallemoss/voxel-lab/wiki/Wide-Worlds) records contracts, limitations and measurements.
+Checkpoint 3.82 The default new-world profile is reaches. [Wide worlds](https://github.com/Vallemoss/voxel-lab/wiki/Wide-Worlds) records contracts, limitations and measurements.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -38,7 +38,7 @@ Run each command after the previous one succeeds. Start the executable from the 
 
 ## World generation
 
-Use `.\build\release\voxel.exe --world hollows --seed 1337` to repeat the default landscape. Choose `uplands` for ridges, `strata` for layered rock or `hollows` for caves. The default is `hollows`. Pass `--world classic` for the original landscape. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
+Use `.\build\release\voxel.exe --world reaches --seed 1337` to repeat the default landscape. Choose `uplands` for ridges, `strata` for layered rock or `hollows` for caves. The default is `reaches`, with signed elevation and sea reference Y=0. Pass `--world classic` for the original landscape. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
 
 ## Controls
 

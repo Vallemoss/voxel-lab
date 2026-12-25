@@ -6,6 +6,9 @@
 #include "TerrainChunk.hpp"
 #include "player/PlayerPhysics.hpp"
 #include <new>
+#include <algorithm>
+#include <limits>
+#include "ViewDistance.hpp"
 
 namespace {
 bool supportedSceneLayout() {
@@ -14,7 +17,23 @@ bool supportedSceneLayout() {
 }
 
 bool placeOnColumn(const World& world,int x,int z,PlayerBody& player,TerrainSpawnResult& result) {
-    for (int y=TerrainSceneKnownTop;y>=0;--y) {
+    int top=TerrainSceneKnownTop,bottom=0;
+    if(world.minimumY==WorldMinimumY && world.maximumY==WorldMaximumY) {
+    top=std::numeric_limits<int>::min();bottom=std::numeric_limits<int>::max();
+    const auto column=splitChunkPosition(splitBlockPosition({x,0,z}).chunk).region;
+    for(const auto& [key,region]:world.regions) {
+        (void)region;
+        if(key[0]!=column.x || key[2]!=column.z)continue;
+        const auto lo=std::int64_t(key[1])*RegionHeight*ChunkSize;
+        const auto hi=lo+RegionHeight*ChunkSize-1;
+        if(lo<std::numeric_limits<int>::min() || hi>std::numeric_limits<int>::max())continue;
+        bottom=std::min(bottom,int(lo));top=std::max(top,int(hi));
+    }
+    top=std::min(top,world.maximumY);bottom=std::max(bottom,world.minimumY);
+    if(top==std::numeric_limits<int>::min())return false;
+    }
+    for (std::int64_t yy=top;yy>=bottom;--yy) {
+        const int y=static_cast<int>(yy);
         const auto cell=queryBlock(world,x,y,z);++result.queriedCells;
         if (cell.status!=BlockQueryStatus::Available) return false;
         if (cell.type==BlockType::Air) continue;
@@ -38,14 +57,16 @@ std::unique_ptr<World> createTerrainWorld(const TerrainSettings& settings) {
     if (!validTerrainSettings(settings) || !supportedSceneLayout()) return nullptr;
     try {
         auto world=std::make_unique<World>();
-        // Eight known regions provide lateral Air padding and clearance above Y=31.
-        for (int y:{0,1})for (int z:{-1,0})for (int x:{-1,0})
+        const int lower=terrainOriginLowerRegion(settings);
+        if(settings.profile==TerrainProfile::Reaches){world->minimumY=WorldMinimumY;world->maximumY=WorldMaximumY;}
+        for (int y:{lower,lower+1})for (int z:{-1,0})for (int x:{-1,0})
             if (!ensureRegion(*world,{x,y,z})) return nullptr;
         // The footprint is chunk-aligned; newly allocated cells start as known Air.
         const int firstChunk=-TerrainSceneHalfSize/ChunkSize;
         const int endChunk=TerrainSceneHalfSize/ChunkSize;
-        const int lastChunkY=settings.maximumSurfaceY/ChunkSize;
-        for (int cy=0;cy<=lastChunkY;++cy)for (int cz=firstChunk;cz<endChunk;++cz)
+        const int firstChunkY=settings.profile==TerrainProfile::Reaches?lower*RegionHeight:0;
+        const int lastChunkY=settings.profile==TerrainProfile::Reaches?(lower+2)*RegionHeight-1:settings.maximumSurfaceY/ChunkSize;
+        for (int cy=firstChunkY;cy<=lastChunkY;++cy)for (int cz=firstChunk;cz<endChunk;++cz)
             for (int cx=firstChunk;cx<endChunk;++cx) {
                 Chunk generated;
                 if (sampleTerrainChunk(settings,{cx,cy,cz},generated)!=TerrainChunkStatus::Ready) return nullptr;

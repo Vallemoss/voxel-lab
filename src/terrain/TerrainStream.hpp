@@ -14,7 +14,7 @@ inline constexpr double TerrainShiftThreshold = TerrainRegionSide / 2.0 + 2.0;
 
 struct TerrainStream {
     TerrainRegionSet regions;
-    // The window covers X/Z regions [center-1, center] and Y regions [0, 1].
+    // X/Z cover [center-1,center]. Y covers [center.y,center.y+1]. Legacy profiles keep Y=0.
     GridPosition center{};
     std::optional<GridPosition> blockedTarget;
 

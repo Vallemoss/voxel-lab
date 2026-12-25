@@ -6,6 +6,7 @@
 #include "TerrainScene.hpp"
 
 #include <limits>
+#include <algorithm>
 #include <new>
 
 namespace {
@@ -15,7 +16,7 @@ using RegionStatus = TerrainRegionStatus;
 
 bool inside(const GridPosition& center, const GridPosition& region) {
     return region.x >= center.x - 1 && region.x <= center.x && region.z >= center.z - 1 &&
-           region.z <= center.z && region.y >= 0 && region.y <= 1;
+           region.z <= center.z && region.y >= center.y && region.y <= center.y+1;
 }
 
 StreamStatus failure(RegionStatus status) {
@@ -36,7 +37,7 @@ StreamStatus step(const TerrainStream& stream, TerrainTransition& job, double* g
     }
     if (job.phase == Phase::Snapshot) {
         constexpr int bound = std::numeric_limits<int>::max() / TerrainRegionSide;
-        if (job.target.y != 0 || job.target.x < -bound || job.target.x > bound || job.target.z < -bound ||
+        if ((next.settings.profile==TerrainProfile::Reaches ? (job.target.y < -8 || job.target.y > 7) : job.target.y != 0) || job.target.x < -bound || job.target.x > bound || job.target.z < -bound ||
             job.target.z > bound) {
             return StreamStatus::InvalidTerrain;
         }
@@ -59,7 +60,7 @@ StreamStatus step(const TerrainStream& stream, TerrainTransition& job, double* g
     // Y varies first, then X and Z. Retained regions need no generation.
     while (job.slot < 8) {
         const int i = job.slot++;
-        const GridPosition position{job.target.x - 1 + (i / 2) % 2, i % 2, job.target.z - 1 + i / 4};
+        const GridPosition position{job.target.x - 1 + (i / 2) % 2, job.target.y+i % 2, job.target.z - 1 + i / 4};
         const auto status = activateTerrainRegionTimed(next, position, generation);
         if (status == RegionStatus::AlreadyActive) {
             continue;
@@ -161,8 +162,9 @@ void publishTerrain(TerrainStream& stream, TerrainTransition& job) noexcept {
 }
 
 StreamStatus resetTerrainStream(TerrainStream& stream, PlayerBody& player) {
-    if (stream.regions.active.regions.empty() || !samePosition(stream.center, {})) {
-        return changeWindow(stream, {}, player, &player);
+    const GridPosition origin{0,terrainOriginLowerRegion(stream.regions.settings),0};
+    if (stream.regions.active.regions.empty() || !samePosition(stream.center, origin)) {
+        return changeWindow(stream, origin, player, &player);
     }
     if (trySpawnTerrainPlayer(stream.regions.active, player).status != TerrainSpawnStatus::Placed) {
         return StreamStatus::NoSpawn;
@@ -176,7 +178,8 @@ StreamStatus terrainDestination(TerrainStream& stream, const PlayerBody& player,
     if (stream.regions.active.regions.empty() || !playerBounds(player, bounds)) {
         return StreamStatus::UnsafePlayer;
     }
-    target = {followAxis(stream.center.x, player.feet[0]), 0, followAxis(stream.center.z, player.feet[2])};
+    const int lowerY=stream.regions.settings.profile==TerrainProfile::Reaches ? std::clamp(followAxis(stream.center.y+1,player.feet[1])-1,-8,7) : 0;
+    target = {followAxis(stream.center.x, player.feet[0]), lowerY, followAxis(stream.center.z, player.feet[2])};
     if (samePosition(target, stream.center)) {
         stream.blockedTarget.reset();
         return StreamStatus::Stable;
