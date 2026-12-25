@@ -63,6 +63,8 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  r.horizonEnabled=true;r.farPlane=float((radius+3)*16);return true;
 }
 void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& counters) {
+ const bool culling=glIsEnabled(GL_CULL_FACE)==GL_TRUE;
+ glDisable(GL_CULL_FACE);
  glUniform1i(r.distantLocation,GL_TRUE);
  glUniform3fv(r.detailMinLocation,1,r.detailedMin.data());glUniform3fv(r.detailMaxLocation,1,r.detailedMax.data());
  for(const auto& [key,tile]:r.horizonMeshes) {
@@ -75,6 +77,7 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
   glBindVertexArray(tile.vao);glDrawElements(GL_TRIANGLES,GLsizei(tile.count),GL_UNSIGNED_SHORT,nullptr);recordIndexedDraw(counters,tile.count);
  }
  glUniform1i(r.distantLocation,GL_FALSE);
+ if(culling)glEnable(GL_CULL_FACE);
 }
 void releaseHorizonRenderer(RendererState& r) {
  for(auto& [key,tile]:r.horizonMeshes){(void)key;release(tile);}

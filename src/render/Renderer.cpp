@@ -382,7 +382,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         if(distantMesh && all(greaterThanEqual(worldPosition,detailedMin-vec3(0.001))) && all(lessThanEqual(worldPosition,detailedMax+vec3(0.001))))discard;
         vec4 base = texture(blockAtlas, vec3(uv,float(material)));
         if(lightingEnabled) {
-            float diffuse=max(dot(faceNormal,sunDirection),0.0);
+            vec3 normal=distantMesh&&!gl_FrontFacing?-faceNormal:faceNormal;
+            float diffuse=max(dot(normal,sunDirection),0.0);
             float daylight=smoothstep(-0.12,0.08,sunDirection.y);
             vec3 linear=mix(base.rgb/12.92,pow((base.rgb+0.055)/1.055,vec3(2.4)),step(vec3(0.04045),base.rgb));
             linear*=ambientLight+sunColor*diffuse*daylight;

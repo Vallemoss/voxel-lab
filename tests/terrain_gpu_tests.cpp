@@ -241,11 +241,12 @@ void visualBenchmark(GLFWwindow* window,RendererState& renderer,CameraState came
 
 int main(int argc, char** argv) {
     const bool measure = argc >= 2 && std::string_view(argv[1]) == "--panel-benchmark";
+    const bool cave=argc==3 && std::string_view(argv[1])=="--cave-probe";
     const bool wide=argc==3 && std::string_view(argv[1])=="--horizon-probe";
     const bool textureReview=argc==3 && std::string_view(argv[1])=="--texture-review";
     const bool visual = argc==3 && std::string_view(argv[1])=="--visual-benchmark";
     const bool frontierFrame = argc == 3 && (std::string_view(argv[1]) == "--frontier-frame" || visual || textureReview);
-    const bool terrainFrame = wide || frontierFrame || (argc == 3 && std::string_view(argv[1]) == "--world-frame");
+    const bool terrainFrame = cave || wide || frontierFrame || (argc == 3 && std::string_view(argv[1]) == "--world-frame");
     if (terrainFrame && std::filesystem::exists(argv[2])) return 3;
     if (argc > 3 || (!measure && !terrainFrame && argc != 1 && (argc != 3 || std::string_view(argv[1]) != "--frames"))) return 2;
     if (!glfwInit()) {
@@ -263,7 +264,7 @@ int main(int argc, char** argv) {
     glfwSwapInterval(0);
     std::cout << "GPU: " << glGetString(GL_RENDERER) << '\n';
 
-    TerrainStream stream(terrainFrame ? terrainPreset(wide ? TerrainProfile::Reaches : frontierFrame ? TerrainProfile::Frontier : TerrainProfile::Hollows,1337) : TerrainSettings{});
+    TerrainStream stream(cave ? TerrainSettings{1337,0,0,TerrainProfile::Reaches} : terrainFrame ? terrainPreset(wide ? TerrainProfile::Reaches : frontierFrame ? TerrainProfile::Frontier : TerrainProfile::Hollows,1337) : TerrainSettings{});
     PlayerBody player;
     auto& world = stream.regions.active;
     assert(resetTerrainStream(stream, player) == StreamStatus::Updated);
@@ -276,6 +277,27 @@ int main(int argc, char** argv) {
     camera.yawDegrees = glm::degrees(std::atan2(direction.z, direction.x));
     camera.pitchDegrees = glm::degrees(std::asin(direction.y));
 
+    if(cave){
+        for(int y=-32;y<0;++y)for(int z=-1;z<=1;++z)for(int x=-32;x<32;++x)assert(setBlock(world,x,y,z,BlockType::Air));
+        sync(renderer,world);renderer.farPlane=240;
+        const auto eye=worldToRenderPoint({70,-24,3});camera.position={float(eye[0]),float(eye[1]),float(eye[2])};
+        camera.yawDegrees=0;camera.pitchDegrees=89.9f;
+        renderer.horizon.source=&stream.regions;
+        for(int i=0;i<5000&&renderer.horizon.coverage<12;++i)assert(updateHorizonRenderer(renderer,stream.regions.settings,stream.center,{0,-24,0},12,64));
+        auto pixels=image(renderer,camera);
+        float depth=1;glReadPixels(160,90,1,1,GL_DEPTH_COMPONENT,GL_FLOAT,&depth);
+        std::ofstream output(argv[2],std::ios::binary);output.write(reinterpret_cast<const char*>(pixels.data()),pixels.size());output.close();assert(output);
+        std::cout<<"Cave ceiling center depth: "<<depth<<'\n';
+        assert(depth<0.999f && glIsEnabled(GL_CULL_FACE));
+        // A real shaft remains open after its stored blocks are removed.
+        for(int y=0;y<32;++y)assert(setBlock(world,0,y,0,BlockType::Air));
+        sync(renderer,world);invalidateHorizon(renderer.horizon,{0,0,0});
+        for(int i=0;i<5000;++i){assert(updateHorizonRenderer(renderer,stream.regions.settings,stream.center,{0,-24,0},12,64));if(renderer.horizon.cursor==renderer.horizon.queue.size())break;}
+        const auto shaft=worldToRenderPoint({0,-24,0});camera.position={float(shaft[0]),float(shaft[1]),float(shaft[2])};
+        camera.pitchDegrees=89.9f;pixels=image(renderer,camera);glReadPixels(160,90,1,1,GL_DEPTH_COMPONENT,GL_FLOAT,&depth);
+        assert(depth==1.0f && glGetError()==GL_NO_ERROR);
+        shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 0;
+    }
     if(wide){
         const auto eye=worldToRenderPoint({player.feet[0]+36,player.feet[1]+70,player.feet[2]+60});
         camera.position={float(eye[0]),float(eye[1]),float(eye[2])};camera.yawDegrees=-120;camera.pitchDegrees=-32;
