@@ -10,7 +10,8 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
-- Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
+- Player-driven 3D terrain streaming, safe spawn, back-face culling and frustum culling.
+- A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
 - 67 C++ tests, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
 Checkpoint 3.88 adds a repeatable 12/20/32-chunk GPU and cache benchmark with provenance, per-update loading timings, geometry payload, process memory and movement/eviction checks. [Wide worlds](https://github.com/Vallemoss/voxel-lab/wiki/Wide-Worlds) records contracts, limitations and measurements.
@@ -95,4 +96,4 @@ Environment art is packaged as one padded atlas PNG per quality. [Texture atlas 
 
 ## Wide worlds
 
-New games use reaches generator profile 7 with block heights in Y=-256..256 and sea reference Y=0. Water and entity simulation remain planned. Use --view-distance 12..32, default 12. Nearby voxels retain the bounded editable/collidable window. Distant terrain uses incrementally generated 1/2/4-block heightfield meshes and adaptive horizon fog. Distant caves and overhangs are approximate. The finite edited-region cache can still refuse shifts when full. F3 reports visual radius, complete rings and pending work. [Contracts and measurements](https://github.com/Vallemoss/voxel-lab/wiki/Wide-Worlds) and the [geography/habitat catalog](https://github.com/Vallemoss/voxel-lab/wiki/Geography-and-Habitats) document this stage.
+New games use reaches generator profile 7 with block heights in Y=-256..256 and sea reference Y=0. Water and entity simulation remain planned. Use --view-distance 12..32, default 12. Nearby voxels retain the bounded editable/collidable window. Distant terrain uses incrementally generated 1/2/4-block heightfield meshes and adaptive horizon fog. Distant caves and overhangs are approximate, and coarse LOD can omit small edits visually. Stored edits remain available when their detailed region is restored. The finite edited-region cache can still refuse shifts when full. F3 reports visual radius, complete rings and pending work. [Contracts and measurements](https://github.com/Vallemoss/voxel-lab/wiki/Wide-Worlds) and the [geography/habitat catalog](https://github.com/Vallemoss/voxel-lab/wiki/Geography-and-Habitats) document this stage.
