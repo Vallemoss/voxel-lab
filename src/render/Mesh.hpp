@@ -25,6 +25,7 @@ struct MeshVertex {
     float x, y, z;
     float u, v;
     bool stone = false;
+    std::uint8_t normal = 0;
 };
 
 // Units are indices here; convert to bytes only at the OpenGL draw call

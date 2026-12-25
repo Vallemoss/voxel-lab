@@ -11,9 +11,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
-- 48 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
+- 49 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.71 replaces the procedural blue slate treatment with the original warm-gray 16px stone texture. [Visual foundation](https://github.com/Vallemoss/voxel-lab/wiki/Visual-Foundation) documents the implementation.
+Checkpoint 3.72 encodes six outward face directions in three spare packed-vertex bits. [Visual foundation](https://github.com/Vallemoss/voxel-lab/wiki/Visual-Foundation) documents the implementation.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -48,7 +48,7 @@ Click once to capture the cursor. That click does not edit the world. Gravity co
 | --- | --- |
 | WASD, mouse, Space | Walk, look around and jump from the ground. |
 | Left / right click | Break or place one block per press while captured. |
-| 1 / 2 / 3 | Select grass, dirt or slate. |
+| 1 / 2 / 3 | Select grass, dirt or stone. |
 | Escape | Release the cursor. |
 | R | Request a safe reset to the origin. A blocked spawn or a full cache of edits can prevent a reset. |
 | F3 / F4 | Toggle the lower-right statistics panel or change its size. |

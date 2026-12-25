@@ -62,6 +62,7 @@ void verifyBuffers(const World& world, const RendererState& renderer) {
                         assert(v.x - 0.5f == ref.x && v.y - 0.5f == ref.y && v.z - 0.5f == ref.z);
                         assert((v.uv & 1u) == ref.u && ((v.uv >> 1) & 1u) == ref.v);
                         assert(bool(v.uv & 4u) == ref.stone);
+                        assert((v.uv >> 3) == ref.normal);
                     }
                     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu->ebo);
                     glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &bytes);

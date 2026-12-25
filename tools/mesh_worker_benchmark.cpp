@@ -86,7 +86,7 @@ bool equal(const ChunkMeshData& a, const ChunkMeshData& b) {
     for (std::size_t i = 0; i < a.vertices.size(); ++i) {
         const auto& l = a.vertices[i];
         const auto& r = b.vertices[i];
-        if (l.x != r.x || l.y != r.y || l.z != r.z || l.u != r.u || l.v != r.v || l.stone != r.stone) return false;
+        if (l.x != r.x || l.y != r.y || l.z != r.z || l.u != r.u || l.v != r.v || l.stone != r.stone || l.normal != r.normal) return false;
     }
     return true;
 }

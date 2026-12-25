@@ -38,7 +38,7 @@ int main() {
         assert(packVertex(v,packed));
         if (v.stone) {
             found = true;
-            assert(packed.uv >= 4 && packed.uv <= 7);
+            assert((packed.uv & 7u) >= 4 && (packed.uv & 7u) <= 7);
         }
     }
     assert(found);
