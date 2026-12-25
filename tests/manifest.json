@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 91,
+  "cpp_cases": 92,
   "cases": [
     {
       "group": "diagnostics",
@@ -534,6 +534,12 @@
       "group": "terrain",
       "case": "prepared_vertical_ranges",
       "path": "tests/terrain/prepared_vertical_ranges_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "diagnostics",
+      "case": "streaming_pending_label",
+      "path": "tests/diagnostics/streaming_pending_label_tests.cpp",
       "previous": null
     }
   ],

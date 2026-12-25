@@ -8,7 +8,8 @@
 #include <cassert>
 namespace voxel_tests::prepared_vertical_ranges {
 int run(){
- for(auto profile:{TerrainProfile::Classic,TerrainProfile::Reaches,TerrainProfile::Wilds,TerrainProfile::Natural,TerrainProfile::Crags}){
+ for(unsigned id=1;id<=13;++id){
+  auto profile=static_cast<TerrainProfile>(id);
   auto settings=terrainPreset(profile,1337);
   for(int x:{-35,-1,0,19,74})for(int z:{-17,11}){
    std::array<BlockType,513> range;assert(sampleTerrainRange(settings,x,z,-256,range));
@@ -20,6 +21,15 @@ int run(){
  }
  std::array<BlockType,1> keep{BlockType::OakPlanks};
  assert(!sampleTerrainRange(TerrainSettings{},0,0,INT32_MAX,std::span<BlockType>()));
+ assert(keep[0]==BlockType::OakPlanks);
+ std::array<BlockType,514> oversized;oversized.fill(BlockType::OakPlanks);
+ assert(!sampleTerrainRange(TerrainSettings{},0,0,-256,oversized));
+ for(auto type:oversized)assert(type==BlockType::OakPlanks);
+ std::array<BlockType,2> overflow{BlockType::OakPlanks,BlockType::OakPlanks};
+ assert(!sampleTerrainRange(TerrainSettings{},0,0,INT32_MAX,overflow));
+ for(auto type:overflow)assert(type==BlockType::OakPlanks);
+ auto invalid=TerrainSettings{};invalid.profile=static_cast<TerrainProfile>(0);
+ assert(!sampleTerrainRange(invalid,0,0,0,keep));
  assert(keep[0]==BlockType::OakPlanks);
 return 0;
 }

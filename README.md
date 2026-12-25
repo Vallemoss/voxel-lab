@@ -12,9 +12,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven 3D terrain streaming, safe spawn, back-face culling and frustum culling.
 - A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
-- 91 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
+- 92 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.117 distant volumetric columns now prepare height, material and cave-plane context once for the full signed vertical span, then overlay stored edits. [Caves and biomes](https://github.com/Vallemoss/voxel-lab/wiki/Caves-and-Biomes) records contracts, limitations and measurements.
+Checkpoint 3.118 the durable GPU regression now checks source hit distance and material, moving-camera coverage, natural surface boundaries and the fallback-only ceiling beside a known-Air physical window. [Caves and biomes](https://github.com/Vallemoss/voxel-lab/wiki/Caves-and-Biomes) records contracts, limitations and measurements.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -41,7 +41,7 @@ Run each command after the previous one succeeds. Start the executable from the 
 
 ## World generation
 
-Use .\build\release\voxel.exe --world wilds --seed 1337 to repeat the default landscape. Wilds blends Plains and Highlands. Use --world plains or --world highlands for controlled biome fixtures; --world reaches preserves the previous signed generator. Older profiles remain available for compatible saves. Heights span Y=-256..+256, with sea reference Y=0. Water and entities are still planned. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
+Use .\build\release\voxel.exe --world natural --seed 1337 to repeat the default landscape. Natural blends the current Plains and Highlands terrain. Use --world plains-v2 or --world highlands-v2 for current biome fixtures; --world reaches preserves the previous signed generator. Older profiles remain available for compatible saves. Heights span Y=-256..+256, with sea reference Y=0. Water and lava render from stored material cells; fluid simulation and entities remain planned. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
 
 ## Controls
 

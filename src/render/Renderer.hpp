@@ -115,8 +115,7 @@ struct RendererState {
     GLuint lineVbo = 0;
     GLint lineTransformLocation = -1;
     GLint lineColorLocation = -1;
-    float outlineDepthFactor = 1.0f;
-    float outlineDepthUnits = 1.0f;
+    GLint lineDepthBiasLocation = -1;
     float crosshairHalfSizePixels = 6.0f;
 
     GLint modelLocation = -1;

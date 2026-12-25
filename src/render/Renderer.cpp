@@ -200,7 +200,11 @@ bool initializeLinePass(RendererState& renderer) {
     const char* vertexSource = R"GLSL(#version 330 core
 layout(location = 0) in vec3 position;
 uniform mat4 transform;
-void main() { gl_Position = transform * vec4(position, 1.0); }
+uniform float depthBias;
+void main() {
+ gl_Position = transform * vec4(position, 1.0);
+ gl_Position.z -= depthBias * gl_Position.w;
+}
 )GLSL";
     const char* fragmentSource = R"GLSL(#version 330 core
 uniform vec3 color;
@@ -211,7 +215,8 @@ void main() { FragColor = vec4(color, 1.0); }
     if (renderer.lineProgram == 0) return false;
     renderer.lineTransformLocation = glGetUniformLocation(renderer.lineProgram, "transform");
     renderer.lineColorLocation = glGetUniformLocation(renderer.lineProgram, "color");
-    if (renderer.lineTransformLocation == -1 || renderer.lineColorLocation == -1) return false;
+    renderer.lineDepthBiasLocation = glGetUniformLocation(renderer.lineProgram, "depthBias");
+    if (renderer.lineTransformLocation == -1 || renderer.lineColorLocation == -1 || renderer.lineDepthBiasLocation == -1) return false;
 
     // Twelve cube edges, then two unit crosshair segments; positions only
     const float vertices[] = {
@@ -248,11 +253,13 @@ void drawSelectionLines(const RendererState& renderer, const RaycastResult& sele
         glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(center[0], center[1], center[2]));
         const glm::mat4 transform = viewProjection * model;
         glDepthFunc(GL_LEQUAL);
+        glUniform1f(renderer.lineDepthBiasLocation, 0.00001f);
         glUniformMatrix4fv(renderer.lineTransformLocation, 1, GL_FALSE, glm::value_ptr(transform));
         glUniform3f(renderer.lineColorLocation, 1.0f, 0.85f, 0.2f);
         glDrawArrays(GL_LINES, 0, 24);
         recordLineDraw(counters, 24);
     }
+    glUniform1f(renderer.lineDepthBiasLocation, 0.0f);
     // Pixel-sized crosshair in clip space, independent of world depth and FOV
     glDisable(GL_DEPTH_TEST);
     const glm::mat4 crosshair = glm::scale(glm::mat4(1.0f),
@@ -398,7 +405,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     out vec4 FragColor;
 
     void main() {
-        if(distantMesh && all(greaterThanEqual(worldPosition,detailedMin-vec3(0.001))) && all(lessThanEqual(worldPosition,detailedMax+vec3(0.001))))discard;
+        vec3 ownerPoint = worldPosition - faceNormal * 0.002;
+        if(distantMesh && all(greaterThan(ownerPoint,detailedMin)) && all(lessThan(ownerPoint,detailedMax)))discard;
         if(debugMaterialOutput){FragColor=vec4((float(material)+1.0)/255.0,0,0,1);return;}
         if(vegetationPass>0) {
             float distanceXZ=length(worldPosition.xz-cameraEye.xz);
@@ -687,9 +695,8 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     glUniformMatrix4fv(renderer.projectionLocation, 1, GL_FALSE, glm::value_ptr(projection));
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D_ARRAY,renderer.blockAtlas);
-    // Offset filled depth for stable unit-cube edges; restore before the line pass
-    glEnable(GL_POLYGON_OFFSET_FILL);
-    glPolygonOffset(renderer.outlineDepthFactor, renderer.outlineDepthUnits);
+    // Preserve geometric depth; only selection lines receive a small clip-space bias.
+    glDisable(GL_POLYGON_OFFSET_FILL);
     const auto submitMesh=[&](const GpuChunkMesh& mesh) {
         ++counters.meshesConsidered;
         Bounds3 renderedBounds;

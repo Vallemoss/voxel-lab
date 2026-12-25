@@ -39,6 +39,7 @@ def main():
     if options.gpu:
         executable = str(build / "terrain_gpu_tests.exe")
         commands += [("graphics", [executable]),
+                     ("streaming_coverage", [str(build / "streaming_probe.exe"), str(output / "streaming"), "--live"]),
                      ("surface_features_and_liquids", [str(build / "surface_features_benchmark.exe"), str(output / "surface-features"), "--smoke"]),
                      ("sealed_ceiling_and_real_shaft", [executable, "--cave-probe", str(output / "ceiling.rgba")]),
                      ("rapid_edit_loading", [executable, "--fast-dig-probe", str(output / "rapid-edit.txt")]),

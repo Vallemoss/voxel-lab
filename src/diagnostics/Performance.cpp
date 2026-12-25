@@ -88,6 +88,6 @@ std::string formatPerformanceTitle(const FrameStatistics& statistics) {
         title << " | meshes " << statistics.lastFrame.meshesSubmitted << '/'
             << statistics.lastFrame.meshesConsidered << " | culled " << statistics.lastFrame.meshesCulled;
     }
-    if(statistics.lastFrame.viewDistanceChunks)title<<" | view "<<statistics.lastFrame.viewDistanceChunks<<" | far "<<statistics.lastFrame.horizonTilesSubmitted<<" | pending "<<statistics.lastFrame.horizonPending;
+    if(statistics.lastFrame.viewDistanceChunks)title<<" | view "<<statistics.lastFrame.viewDistanceChunks<<" | far "<<statistics.lastFrame.horizonTilesSubmitted<<" | far pending "<<statistics.lastFrame.horizonPending;
     return title.str();
 }

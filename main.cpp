@@ -430,6 +430,11 @@ int main(int argc,char* argv[]) {
                     << " | staged keys: " << loading.meshes.cursor << '/' << loading.meshes.keys.size()
                     << " | staged chunks: " << loading.meshes.stats.rebuiltChunks << '\n';
             }
+            std::cout << "Visual coverage: exact columns " << renderer.volumeColumns.size()
+                << " | target " << (renderer.volumeTarget ? renderer.volumeTarget->size() : 0)
+                << " | pending slices " << (renderer.volumePendingKey ? 33-renderer.volumeNextIndex : 0)
+                << " | far pending " << renderer.horizon.queue.size()-renderer.horizon.cursor
+                << " | distant mode " << (renderer.horizon.volumeMode ? "density" : "surface") << '\n';
             for (const auto& mesh:renderer.meshes) {
                 Bounds3 rendered;
                 if (!translateBounds(mesh.localBounds,{mesh.translation[0],mesh.translation[1],mesh.translation[2]},rendered)) continue;
