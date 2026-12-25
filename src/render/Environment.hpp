@@ -1,0 +1,44 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#pragma once
+#include <array>
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+struct DayClock {
+    double phase=0.45;
+    double durationSeconds=1200;
+    bool running=true;
+};
+inline bool advanceDayClock(DayClock& clock,double seconds) {
+    if(!std::isfinite(seconds) || seconds<0 || !std::isfinite(clock.phase)
+      || clock.phase<0 || clock.phase>=1 || !std::isfinite(clock.durationSeconds) || clock.durationSeconds<=0)return false;
+    if(!clock.running)return true;
+    const double next=clock.phase+std::fmod(seconds,clock.durationSeconds)/clock.durationSeconds;
+    clock.phase=next-std::floor(next);return true;
+}
+struct SunState {
+    std::array<float,3> direction;
+    std::array<float,3> ambient;
+    std::array<float,3> color;
+    float daylight;
+};
+inline SunState sampleSun(double phase) {
+    const auto angle=(phase-0.25)*2*std::numbers::pi;
+    const float y=static_cast<float>(std::sin(angle)),c=static_cast<float>(std::cos(angle));
+    const float day=std::clamp((y+0.12f)/0.40f,0.0f,1.0f);
+    const float warm=1-std::clamp(y*3,0.0f,1.0f);
+    return {{c*0.6f,y,c*0.8f},{0.12f+day*0.25f,0.15f+day*0.24f,0.23f+day*0.17f},
+            {0.78f,0.77f-warm*0.18f,0.69f-warm*0.25f},day};
+}
+struct Environment {
+    DayClock clock;
+    bool effectsEnabled=false;
+    bool lightingEnabled=true;
+    bool skyEnabled=true;
+    bool fogEnabled=true;
+    float fogStart=32;
+    float fogEnd=100;
+};
