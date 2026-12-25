@@ -188,6 +188,7 @@ if(VOXEL_BUILD_GAME)
             src/app/TerrainLoading.cpp
             src/render/Renderer.cpp
         )
+        target_include_directories(terrain_gpu_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
         target_compile_definitions(terrain_gpu_tests PRIVATE GLFW_INCLUDE_NONE)
         target_compile_options(terrain_gpu_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
         target_link_libraries(terrain_gpu_tests PRIVATE voxel_persistence voxel_terrain_stream voxel_mesh
@@ -577,4 +578,12 @@ if(BUILD_TESTING)
     target_link_libraries(checkpoint_77_tests PRIVATE voxel_persistence)
     add_test(NAME checkpoint_77_data COMMAND checkpoint_77_tests)
     set_tests_properties(checkpoint_77_data PROPERTIES TIMEOUT 45)
+endif()
+
+if(BUILD_TESTING)
+    add_executable(checkpoint_78_tests tests/checkpoint_78_tests.cpp)
+    target_compile_options(checkpoint_78_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(checkpoint_78_tests PRIVATE voxel_persistence)
+    add_test(NAME checkpoint_78_data COMMAND checkpoint_78_tests)
+    set_tests_properties(checkpoint_78_data PROPERTIES TIMEOUT 45)
 endif()

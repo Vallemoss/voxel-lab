@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "app/TerrainLoading.hpp"
+#include "BuildInfo.hpp"
 #include "render/Renderer.hpp"
 #include "render/PackedVertex.hpp"
 #include "render/StatsOverlay.hpp"
@@ -159,9 +160,59 @@ void panelBenchmark(GLFWwindow* window, const RendererState& renderer, const Cam
 }
 } // namespace
 
+
+void visualBenchmark(GLFWwindow* window,RendererState& renderer,CameraState camera,const char* destination) {
+    const std::filesystem::path root(destination);
+    assert(!std::filesystem::exists(root) && std::filesystem::create_directories(root));
+    glfwSetWindowSize(window,960,540);glfwPollEvents();glfwSwapBuffers(window);
+    int width=0,height=0;glfwGetFramebufferSize(window,&width,&height);assert(width==960 && height==540);
+    camera.position={18,24,20};camera.yawDegrees=-130;camera.pitchDegrees=-38;
+    struct Mode {const char* name;double phase;bool effects,lighting,sky,fog;};
+    const Mode modes[]{{"off",.5,false,false,false,false},{"noon",.5,true,true,true,true},
+        {"dawn",.25,true,true,true,true},{"night",0,true,true,true,true},
+        {"lighting_only",.5,true,true,false,false},{"sky_only",.5,true,false,true,false},
+        {"fog_only",.5,true,false,false,true}};
+    std::ofstream metadata(root/"metadata.txt");
+    metadata<<"revision="<<VoxelSourceRevisionAtConfigure<<"\nstate="<<VoxelSourceTreeAtConfigure<<"\nbuild="<<VoxelBuildConfiguration
+            <<"\nrenderer="<<glGetString(GL_RENDERER)<<"\nprofile=6\nseed=1337\ntextures=low16\nresolution=960x540\nswap_interval=0\nscope=synchronous_gpu_query_per_frame\n";
+    metadata.close();assert(metadata);
+    std::ofstream csv(root/"samples.csv");
+    csv<<"mode,sample,phase,lighting,sky,fog,host_submit_ms,gpu_ms,synchronous_frame_ms,draws,triangles,blocks\n";
+    GLuint query=0;glGenQueries(1,&query);assert(query);
+    for(const auto& mode:modes) {
+        renderer.environment.clock.phase=mode.phase;renderer.environment.effectsEnabled=mode.effects;
+        renderer.environment.lightingEnabled=mode.lighting;renderer.environment.skyEnabled=mode.sky;
+        renderer.environment.fogEnabled=mode.fog;
+        for(int i=-64;i<240;++i){
+            glfwPollEvents();
+            const auto begin=std::chrono::steady_clock::now();
+            glBeginQuery(GL_TIME_ELAPSED,query);
+            const auto stats=drawFrame(renderer,camera,{},width,height);
+            glEndQuery(GL_TIME_ELAPSED);
+            const auto submit=std::chrono::steady_clock::now();
+            GLuint64 elapsed=0;glGetQueryObjectui64v(query,GL_QUERY_RESULT,&elapsed);
+            glfwSwapBuffers(window);
+            const auto end=std::chrono::steady_clock::now();
+            assert(glGetError()==GL_NO_ERROR);
+            if(i>=0)csv<<mode.name<<','<<i<<','<<mode.phase<<','<<mode.lighting<<','<<mode.sky<<','<<mode.fog<<','
+                <<std::chrono::duration<double,std::milli>(submit-begin).count()<<','<<elapsed/1000000.0<<','
+                <<std::chrono::duration<double,std::milli>(end-begin).count()<<','<<stats.drawCalls<<','
+                <<submittedTriangles(stats)<<','<<stats.blocksSubmitted<<"\n";
+        }
+        drawFrame(renderer,camera,{},width,height);
+        std::vector<unsigned char> frame(width*height*4);
+        glReadBuffer(GL_BACK);glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,frame.data());
+        std::ofstream image(root/(std::string(mode.name)+".rgba"),std::ios::binary);
+        image.write(reinterpret_cast<const char*>(frame.data()),frame.size());image.close();assert(image);
+    }
+    csv.close();assert(csv);
+    glDeleteQueries(1,&query);
+}
+
 int main(int argc, char** argv) {
     const bool measure = argc >= 2 && std::string_view(argv[1]) == "--panel-benchmark";
-    const bool frontierFrame = argc == 3 && std::string_view(argv[1]) == "--frontier-frame";
+    const bool visual = argc==3 && std::string_view(argv[1])=="--visual-benchmark";
+    const bool frontierFrame = argc == 3 && (std::string_view(argv[1]) == "--frontier-frame" || visual);
     const bool terrainFrame = frontierFrame || (argc == 3 && std::string_view(argv[1]) == "--world-frame");
     if (terrainFrame && std::filesystem::exists(argv[2])) return 3;
     if (argc > 3 || (!measure && !terrainFrame && argc != 1 && (argc != 3 || std::string_view(argv[1]) != "--frames"))) return 2;
@@ -192,6 +243,10 @@ int main(int argc, char** argv) {
     const auto direction = glm::normalize(glm::vec3(0, 8, 0) - camera.position);
     camera.yawDegrees = glm::degrees(std::atan2(direction.z, direction.x));
     camera.pitchDegrees = glm::degrees(std::asin(direction.y));
+    if(visual) {
+        visualBenchmark(window,renderer,camera,argv[2]);
+        shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 0;
+    }
     if (terrainFrame) {
         glfwSetWindowSize(window, 960, 540);
         glfwPollEvents();

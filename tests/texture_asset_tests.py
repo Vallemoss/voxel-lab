@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Vallemoss
+# SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+# See LICENSE for local-use permissions and redistribution restrictions.
+
 import json,struct
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]

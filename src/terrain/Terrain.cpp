@@ -149,6 +149,8 @@ bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height
 namespace {
 BlockType groundSurface(const TerrainSettings& s,int x,int z,int height) {
     if(s.profile!=TerrainProfile::Frontier)return BlockType::Grass;
+    const auto mask=(std::uint32_t(x)*0x9e3779b9u ^ std::uint32_t(z)*0x85ebca6bu ^ s.seed)&7u;
+    if(mask>=2 || height<s.minimumSurfaceY+6)return sampleClimate(s.seed,x,z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
     int relief=0,other=0;
     for(auto delta:std::array<std::array<int,2>,4>{{{{4,0}},{{-4,0}},{{0,4}},{{0,-4}}}}) {
         const auto xx=std::int64_t(x)+delta[0],zz=std::int64_t(z)+delta[1];
@@ -156,8 +158,8 @@ BlockType groundSurface(const TerrainSettings& s,int x,int z,int height) {
           || zz<std::numeric_limits<int>::min() || zz>std::numeric_limits<int>::max())continue;
         if(sampleTerrainHeight(s,int(xx),int(zz),other))relief=std::max(relief,height-other);
     }
-    const auto mask=(std::uint32_t(x)*0x9e3779b9u ^ std::uint32_t(z)*0x85ebca6bu ^ s.seed)&7u;
-    if(relief>=3 && height>=s.minimumSurfaceY+6 && mask<2)return BlockType::Stone;
+
+    if(relief>=3)return BlockType::Stone;
     return sampleClimate(s.seed,x,z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
 }
 BlockType materialAtDepth(const TerrainSettings& settings, int y, int height) {

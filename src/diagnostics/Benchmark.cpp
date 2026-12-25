@@ -23,7 +23,7 @@ BenchmarkCommand invalidCommand(const char* reason) {
 bool sameCounters(const RenderCounters& a,const RenderCounters& b) {
     return a.blocksSubmitted==b.blocksSubmitted && a.drawCalls==b.drawCalls
         && a.indicesSubmitted==b.indicesSubmitted && a.lineVerticesSubmitted==b.lineVerticesSubmitted
-        && a.meshesConsidered==b.meshesConsidered && a.meshesSubmitted==b.meshesSubmitted && a.meshesCulled==b.meshesCulled;
+        && a.meshesConsidered==b.meshesConsidered && a.meshesSubmitted==b.meshesSubmitted && a.meshesCulled==b.meshesCulled && a.nonIndexedTriangles==b.nonIndexedTriangles;
 }
 std::string oneLine(std::string value) {
     for (char& c:value) if (c=='\r' || c=='\n') c=' ';
