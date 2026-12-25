@@ -10,6 +10,7 @@
 #include "Environment.hpp"
 #include "HorizonCache.hpp"
 #include "TerrainVisual.hpp"
+#include "VisualCoverage.hpp"
 #include "TextureQuality.hpp"
 #include "SurfaceFeatures.hpp"
 #include "world/WorldChanges.hpp"
@@ -80,6 +81,8 @@ struct RendererState {
  std::optional<HorizonKey> volumePendingKey;
  std::vector<GpuChunkMesh> volumePending;
  int volumeNextY=-16;
+ int exactRadiusChunks=0;
+ std::optional<VisualColumnWindow> volumeTarget;
  TerrainVisualCache volumeCpuCache;
  bool volumeCachingEnabled=true;
  GLint debugMaterialLocation=-1;

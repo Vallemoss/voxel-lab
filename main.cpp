@@ -210,6 +210,7 @@ int main(int argc,char* argv[]) {
     std::cout << "World storage: " << regionCount << " regions; " << regionCount * RegionChunkCount
         << " allocated chunks; " << regionCount * RegionCellCount << " cell capacity" << '\n';
     RendererState renderer;
+    renderer.exactRadiusChunks=MaximumExactRadius;
     renderer.textureQuality=command.textureQuality.value_or(TextureQuality::Low);
     renderer.environment.effectsEnabled=!command.enabled;
     renderer.frustumCullingEnabled = command.frustumCullingEnabled;
@@ -225,7 +226,7 @@ int main(int argc,char* argv[]) {
     }
 
     if(terrainGameplay&&hasSignedTerrain(terrainSettings.profile)) {
-        for(int i=0;i<32&&!volumeWindowReady(renderer,stream.center);++i)
+        for(int i=0;i<128&&!volumeWindowReady(renderer,stream.center);++i)
             if(!updateVolumeRenderer(renderer,stream.regions,stream.center,player.feet,64)){shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
     }
     std::cout << "Frustum culling: " << (renderer.frustumCullingEnabled ? "on" : "off") << '\n';

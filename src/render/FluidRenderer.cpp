@@ -30,7 +30,7 @@ void setFluidAnimations(const RendererState& r){
  glUniform4iv(r.liquidFramesLocation,1,layers);
 }
 void drawFluids(const RendererState& r,const std::array<float,3>& eye,const Frustum& frustum,RenderCounters& counters){
- struct Entry{const GpuChunkMesh* mesh;float distance;};std::array<Entry,1152> entries{};std::size_t entryCount=0;
+ struct Entry{const GpuChunkMesh* mesh;float distance;};std::array<Entry,MaximumExactColumns*33+WorldRegionLimit*RegionChunkCount> entries{};std::size_t entryCount=0;
  auto append=[&](const GpuChunkMesh& mesh){
   if(!mesh.fluid.vao)return;
   Bounds3 bounds;

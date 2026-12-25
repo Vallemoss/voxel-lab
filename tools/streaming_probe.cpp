@@ -43,7 +43,7 @@ int main(int argc,char** argv){
  for(int y:{-3,-2})for(int z:{-1,0})for(int x:{-1,0})assert(activateTerrainRegion(source,{x,y,z})==TerrainRegionStatus::Generated);
  for(int y=-95;y<=-33;++y)for(int z=-32;z<32;++z)for(int x=-32;x<32;++x)assert(setBlock(source.active,x,y,z,BlockType::Air));
  for(int y:{-3,-2})for(int z:{-1,0})for(int x:{1,2,3})source.inactive.emplace(RegionKey{x,y,z},Region{{x,y,z}});
- RendererState renderer;assert(initializeRenderer(renderer,source.active));renderer.debugMaterialOutput=true;renderer.farPlane=240;renderer.horizon.source=&source;
+ RendererState renderer;renderer.exactRadiusChunks=MaximumExactRadius;assert(initializeRenderer(renderer,source.active));renderer.debugMaterialOutput=true;renderer.outlineDepthFactor=0;renderer.outlineDepthUnits=0;renderer.farPlane=240;renderer.horizon.source=&source;
  CameraState camera;std::ofstream rows(root/"rays.csv");rows<<"x,y,pitch,reference_material,gpu_material,reference_distance,gpu_distance,distance_error,load_ms,gpu_ms,draws,triangles,columns\n";
  GLuint query;glGenQueries(1,&query);int mismatches=0,poses=0;
  for(double x:{0.0,15.0,24.0,31.0})for(double y:{-80.0,-64.0})for(float pitch:{30.f,60.f,89.99f}){

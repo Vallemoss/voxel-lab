@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 86,
+  "cpp_cases": 87,
   "cases": [
     {
       "group": "diagnostics",
@@ -504,6 +504,12 @@
       "group": "render",
       "case": "surface_lod_boundaries",
       "path": "tests/render/surface_lod_boundaries_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "camera_visual_coverage",
+      "path": "tests/render/camera_visual_coverage_tests.cpp",
       "previous": null
     }
   ],
