@@ -160,7 +160,8 @@ void panelBenchmark(GLFWwindow* window, const RendererState& renderer, const Cam
 
 int main(int argc, char** argv) {
     const bool measure = argc >= 2 && std::string_view(argv[1]) == "--panel-benchmark";
-    const bool terrainFrame = argc == 3 && std::string_view(argv[1]) == "--world-frame";
+    const bool frontierFrame = argc == 3 && std::string_view(argv[1]) == "--frontier-frame";
+    const bool terrainFrame = frontierFrame || (argc == 3 && std::string_view(argv[1]) == "--world-frame");
     if (terrainFrame && std::filesystem::exists(argv[2])) return 3;
     if (argc > 3 || (!measure && !terrainFrame && argc != 1 && (argc != 3 || std::string_view(argv[1]) != "--frames"))) return 2;
     if (!glfwInit()) {
@@ -178,7 +179,7 @@ int main(int argc, char** argv) {
     glfwSwapInterval(0);
     std::cout << "GPU: " << glGetString(GL_RENDERER) << '\n';
 
-    TerrainStream stream(terrainFrame ? terrainPreset(TerrainProfile::Hollows,1337) : TerrainSettings{});
+    TerrainStream stream(terrainFrame ? terrainPreset(frontierFrame ? TerrainProfile::Frontier : TerrainProfile::Hollows,1337) : TerrainSettings{});
     PlayerBody player;
     auto& world = stream.regions.active;
     assert(resetTerrainStream(stream, player) == StreamStatus::Updated);

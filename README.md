@@ -13,7 +13,7 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
 - 45 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.67 adds opt-in generator profile 5 through --world frontier. [World storage and generation](https://github.com/Vallemoss/voxel-lab/wiki/World-Storage) documents the implementation and tests.
+Checkpoint 3.68 adds a hidden OpenGL capture for the frontier profile. [World storage and generation](https://github.com/Vallemoss/voxel-lab/wiki/World-Storage) documents the implementation and tests.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
