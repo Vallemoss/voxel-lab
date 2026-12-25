@@ -4,6 +4,8 @@
 
 #include "VolumeRenderer.hpp"
 #include "TerrainVisual.hpp"
+#include "FluidRenderer.hpp"
+#include "SceneSpace.hpp"
 #include <algorithm>
 #include <cmath>
 #include <tuple>
@@ -16,11 +18,17 @@ void release(std::vector<GpuChunkMesh>& meshes){for(auto& mesh:meshes)releaseChu
 bool replace(std::vector<GpuChunkMesh>& meshes,const TerrainRegionSet& source,ChunkKey key,TerrainVisualCache* cache) {
  auto data=buildTerrainVisualMesh(source,{key[0],key[1],key[2]},cache);
  if(data.status!=SurfaceStatus::Ready||data.missingNeighborFaces)return false;
+ auto fluids=buildFluidSurface(source,{key[0],key[1],key[2]},cache);
+ if(!fluids.ready)return false;
  GpuChunkMesh next;
+ next.chunk={key[0],key[1],key[2]};
+ const auto origin=worldToRenderPoint({double(key[0])*16,double(key[1])*16,double(key[2])*16});
+ for(int axis=0;axis<3;++axis)next.translation[axis]=float(origin[axis]);
  if(!data.indices.empty()&&!uploadChunkMesh(next,data,key)){releaseChunkMesh(next);return false;}
+ if(!uploadFluidMesh(next.fluid,fluids)){releaseChunkMesh(next);return false;}
  auto old=std::find_if(meshes.begin(),meshes.end(),[&](const auto& m){return samePosition(m.chunk,{key[0],key[1],key[2]});});
- if(old!=meshes.end()){releaseChunkMesh(*old);if(next.vao)*old=next;else meshes.erase(old);}
- else if(next.vao){try{meshes.push_back(next);}catch(...){releaseChunkMesh(next);throw;}}
+ if(old!=meshes.end()){releaseChunkMesh(*old);if(next.vao||next.fluid.vao)*old=next;else meshes.erase(old);}
+ else if(next.vao||next.fluid.vao){try{meshes.push_back(next);}catch(...){releaseChunkMesh(next);throw;}}
  return true;
 }
 }

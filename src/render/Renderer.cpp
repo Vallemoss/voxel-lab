@@ -4,6 +4,7 @@
 
 #include "Renderer.hpp"
 #include "FeatureRenderer.hpp"
+#include "FluidRenderer.hpp"
 #include "Atlas.hpp"
 #include "HorizonRenderer.hpp"
 #include "diagnostics/DebugView.hpp"
@@ -178,6 +179,7 @@ bool uploadMesh(GpuChunkMesh& target, const ChunkMeshData& mesh) {
 
 // Handles are owned by RendererState or by the temporary staging list
 void releaseMesh(GpuChunkMesh& mesh) {
+    releaseFluidMesh(mesh.fluid);
     glDeleteVertexArrays(1, &mesh.vao);
     glDeleteBuffers(1, &mesh.vbo);
     glDeleteBuffers(1, &mesh.ebo);
@@ -379,7 +381,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     in vec2 uv;
     flat in vec3 faceNormal;
     in vec3 worldPosition;
-    uniform bool lightingEnabled,fogEnabled,distantMesh,horizonFog;
+    uniform bool lightingEnabled,fogEnabled,distantMesh,horizonFog,fluidMesh;
+    uniform ivec4 liquidFrames;
     uniform vec3 detailedMin,detailedMax;
     uniform int volumeColumnCount;
     uniform vec4 volumeColumns[32];
@@ -398,9 +401,13 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             if(worldPosition.x>=column.x && worldPosition.z>=column.y && worldPosition.x<=column.z && worldPosition.z<=column.w)discard;
         }
         if(debugMaterialOutput){FragColor=vec4((float(material)+1.0)/255.0,0,0,1);return;}
-        vec4 base = texture(blockAtlas, vec3(uv,float(material)));
+        uint layer=material;
+        if(material==14u)layer=uint(abs(faceNormal.y)>.5?liquidFrames.x:liquidFrames.z);
+        if(material==15u)layer=uint(abs(faceNormal.y)>.5?liquidFrames.y:liquidFrames.w);
+        vec4 base = texture(blockAtlas, vec3(uv,float(layer)));
+        if(fluidMesh&&material==14u)base.a=.72;
         if(base.a<0.5)discard;
-        if(lightingEnabled) {
+        if(lightingEnabled&&material!=15u) {
             vec3 normal=distantMesh&&!gl_FrontFacing?-faceNormal:faceNormal;
             float diffuse=max(dot(normal,sunDirection),0.0);
             float daylight=smoothstep(-0.12,0.08,sunDirection.y);
@@ -435,6 +442,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         renderer.volumeColumnsLocation=glGetUniformLocation(renderer.shaderProgram,"volumeColumns");
         renderer.debugMaterialLocation=glGetUniformLocation(renderer.shaderProgram,"debugMaterialOutput");
         renderer.horizonFogLocation=glGetUniformLocation(renderer.shaderProgram,"horizonFog");
+        renderer.fluidLocation=glGetUniformLocation(renderer.shaderProgram,"fluidMesh");
+        renderer.liquidFramesLocation=glGetUniformLocation(renderer.shaderProgram,"liquidFrames");
         renderer.featureLocation=glGetUniformLocation(renderer.shaderProgram,"featureMesh");
         renderer.instancedLocation=glGetUniformLocation(renderer.shaderProgram,"instancedMesh");
         renderer.distantLocation=glGetUniformLocation(renderer.shaderProgram,"distantMesh");
@@ -648,6 +657,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     }
     glUseProgram(renderer.shaderProgram);
     glUniform1i(renderer.debugMaterialLocation,renderer.debugMaterialOutput);
+    setFluidAnimations(renderer);
     std::array<std::array<float,4>,32> columns{};std::size_t columnCount=0;
     for(const auto& [key,meshes]:renderer.volumeColumns){(void)meshes;columns[columnCount++]={key[0]*16.0f-.501f,key[1]*16.0f-.501f,key[0]*16.0f+15.501f,key[1]*16.0f+15.501f};}
     glUniform1i(renderer.volumeCountLocation,static_cast<GLint>(columnCount));
@@ -701,6 +711,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
     drawSurfaceFeatures(renderer,counters);
+    drawFluids(renderer,{camera.position.x,camera.position.y,camera.position.z},frustum,counters);
     if(renderer.showChunkBorders&&renderer.bordersReady){
         glUseProgram(renderer.lineProgram);glBindVertexArray(renderer.borderVao);glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);
         const auto transform=projection*view;glUniformMatrix4fv(renderer.lineTransformLocation,1,GL_FALSE,glm::value_ptr(transform));

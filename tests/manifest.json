@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 81,
+  "cpp_cases": 82,
   "cases": [
     {
       "group": "diagnostics",
@@ -474,6 +474,12 @@
       "group": "render",
       "case": "volumetric_surface_features",
       "path": "tests/render/volumetric_surface_features_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "fluid_surface_seams",
+      "path": "tests/render/fluid_surface_seams_tests.cpp",
       "previous": null
     }
   ],

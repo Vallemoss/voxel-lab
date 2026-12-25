@@ -283,6 +283,7 @@ int main(int argc,char* argv[]) {
             continue;
         }
         if(input.craftRequested)std::cout<<(craftOakPlanks(inventory)?"Crafted 4 Oak Planks":"Crafting requires one Oak Log and inventory space")<<'\n';
+        renderer.animationSeconds=std::fmod(renderer.animationSeconds+std::min(input.frameSeconds,.25),3600.0);
         renderer.vegetationMode=VegetationQuality(input.vegetationMode);
         renderer.environment.effectsEnabled=input.effectsEnabled;
         renderer.environment.lightingEnabled=input.lightingEnabled;

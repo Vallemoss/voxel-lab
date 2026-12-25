@@ -20,7 +20,9 @@ struct CameraState;
 struct LoadingTimings;
 
 // Passive handle records owned by a staged batch or the live renderer
+struct GpuFluidMesh {GLuint vao=0,vbo=0,ebo=0;GLsizei water=0,lava=0;Bounds3 bounds;};
 struct GpuChunkMesh {
+    GpuFluidMesh fluid;
     GridPosition chunk;
     std::array<float, 3> translation{};
     Bounds3 localBounds; // Copied with the committed mesh, not recomputed while drawing
@@ -68,6 +70,8 @@ struct RendererState {
  bool featuresReady=false,featuresDirty=true;
  HorizonKey featureAnchor{};double featureEyeY=0;
  GLint featureLocation=-1,instancedLocation=-1;
+ GLint fluidLocation=-1,liquidFramesLocation=-1;
+ double animationSeconds=0;
  std::map<HorizonKey,std::vector<GpuChunkMesh>> volumeColumns;
  std::optional<HorizonKey> volumePendingKey;
  std::vector<GpuChunkMesh> volumePending;

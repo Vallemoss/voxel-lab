@@ -37,6 +37,7 @@ bool placeOnColumn(const World& world,int x,int z,PlayerBody& player,TerrainSpaw
         const auto cell=queryBlock(world,x,y,z);++result.queriedCells;
         if (cell.status!=BlockQueryStatus::Available) return false;
         if (cell.type==BlockType::Air) continue;
+        if(isFluid(cell.type))return false;
         PlayerBody candidate=player;
         candidate.feet={static_cast<double>(x),static_cast<double>(y)+0.5,static_cast<double>(z)};
         Aabb box;CollisionVector eye;
