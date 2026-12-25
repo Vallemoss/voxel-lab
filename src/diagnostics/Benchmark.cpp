@@ -69,6 +69,13 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
         if (arg=="--help") {
             if (argc!=2) return invalidCommand("--help must be used alone");
             result.help=true;
+        } else if(arg=="--textures") {
+            if(result.textureQuality || ++i>=argc || !argv[i])return invalidCommand("expected one texture quality");
+            const std::string_view quality(argv[i]);
+            if(quality=="low")result.textureQuality=TextureQuality::Low;
+            else if(quality=="medium")result.textureQuality=TextureQuality::Medium;
+            else if(quality=="high")result.textureQuality=TextureQuality::High;
+            else return invalidCommand("texture quality must be low, medium or high");
         } else if (arg=="--world") {
             if (result.world || ++i>=argc || !argv[i]) return invalidCommand("expected one world profile");
             const std::string_view name(argv[i]);
@@ -127,6 +134,7 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
     if (haveGpuFlag && !result.enabled) return invalidCommand("--gpu-timing requires --benchmark");
     if (haveSceneFlag && !result.enabled) return invalidCommand("--benchmark-scene requires --benchmark");
     if (haveSwapFlag && !result.enabled) return invalidCommand("--no-vsync requires --benchmark");
+    if(result.enabled && result.textureQuality)return invalidCommand("fixed render benchmarks use low textures");
     result.valid=true;
     return result;
 }

@@ -10,10 +10,12 @@
     "high": 128
   },
   "available": [
-    "low"
+    "low",
+    "medium",
+    "high"
   ],
-  "master_format": "Aseprite",
-  "source_location": "private art/earth-canopy-low",
+  "master_format": "GIMP XCF",
+  "source_location": "private art/earth-canopy-reference",
   "filter": "nearest",
   "tiles": [
     "grass_top",
@@ -28,5 +30,7 @@
     "coal_ore",
     "copper_ore",
     "mossy_stone"
-  ]
+  ],
+  "character_assets_available": [],
+  "reconstruction": "Each tier samples the original ImageGen crop directly. No tier is enlarged from Low."
 }

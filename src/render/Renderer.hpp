@@ -8,6 +8,7 @@
 #include <glad/gl.h>
 #include "Mesh.hpp"
 #include "Environment.hpp"
+#include "TextureQuality.hpp"
 #include "world/WorldChanges.hpp"
 #include "diagnostics/Performance.hpp"
 #include "player/Raycast.hpp"
@@ -56,6 +57,7 @@ enum class MeshProgress { Pending, Ready, Failed };
 struct RendererState {
     GLuint skyProgram=0,skyVao=0;
     GLint skyInverse=-1,skyEye=-1,skySun=-1,skyTop=-1,skyHorizon=-1;
+    TextureQuality textureQuality=TextureQuality::Low;
     Environment environment;
     GLint fogLocation=-1,fogColorLocation=-1,fogRangeLocation=-1,eyeLocation=-1;
     GLint lightingLocation=-1,sunLocation=-1,ambientLocation=-1,sunColorLocation=-1;

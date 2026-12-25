@@ -81,7 +81,7 @@ int main(int argc,char* argv[]) {
         std::cerr << "Invalid arguments: " << command.error << '\n';return 2;
     }
     if (command.help) {
-        std::cout << "Usage: voxel.exe [--world classic|uplands|strata|hollows|frontier|frontier-legacy] [--seed N] [--load PATH] [--save NEW_PATH] [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
+        std::cout << "Usage: voxel.exe [--world classic|uplands|strata|hollows|frontier|frontier-legacy] [--seed N] [--textures low|medium|high] [--load PATH] [--save NEW_PATH] [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
     }
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
@@ -188,6 +188,7 @@ int main(int argc,char* argv[]) {
     std::cout << "World storage: " << regionCount << " regions; " << regionCount * RegionChunkCount
         << " allocated chunks; " << regionCount * RegionCellCount << " cell capacity" << '\n';
     RendererState renderer;
+    renderer.textureQuality=command.textureQuality.value_or(TextureQuality::Low);
     renderer.environment.effectsEnabled=!command.enabled;
     renderer.frustumCullingEnabled = command.frustumCullingEnabled;
     if (command.enabled) {

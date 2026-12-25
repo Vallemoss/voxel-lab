@@ -96,7 +96,7 @@ GLuint createShaderProgram(const char* vertexSource, const char* fragmentSource)
 }
 
 // Block texture loading
-GLuint loadBlockTexture(const char* path) {
+GLuint loadBlockTexture(const char* path,TextureQuality quality) {
     int width = 0;
     int height = 0;
     int sourceChannels = 0;
@@ -113,8 +113,8 @@ GLuint loadBlockTexture(const char* path) {
         return 0;
     }
 
-    if (width != textureSize(TextureQuality::Low,AssetDensity::Environment) || height != textureSize(TextureQuality::Low,AssetDensity::Environment)) {
-        std::cerr << "Expected a native 16x16 low texture: " << path << " (got " << width << "x" << height << ")" << '\n';
+    if (width != textureSize(quality,AssetDensity::Environment) || height != textureSize(quality,AssetDensity::Environment)) {
+        std::cerr << "Unexpected texture dimensions for selected quality: " << path << " (got " << width << "x" << height << ")" << '\n';
         stbi_image_free(pixels);
         return 0;
     }
@@ -361,6 +361,9 @@ void drawSky(const RendererState& r,const glm::mat4& clip,const CameraState& cam
 
 bool initializeRenderer(RendererState& renderer, World& world) {
     try {
+        if(!textureQualityAvailable(renderer.textureQuality)) {
+            std::cerr<<"Unsupported texture quality\n";return false;
+        }
         if (!checkGlErrors("before renderer setup")) return false;
         // Shader sources
         const char* vertexSource = R"GLSL(#version 330 core
@@ -441,13 +444,14 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         renderer.sunColorLocation=glGetUniformLocation(renderer.shaderProgram,"sunColor");
         if(renderer.lightingLocation<0 || renderer.sunLocation<0 || renderer.ambientLocation<0 || renderer.sunColorLocation<0)return false;
         // Face materials: sides, top and bottom
-        const char* texturePaths[BlockMaterialCount] = {
-            "assets/textures/low/blocks/grass_side.png",
-            "assets/textures/low/blocks/grass_top.png",
-            "assets/textures/low/blocks/dirt.png"
+        const std::string basePath=std::string("assets/textures/")+textureQualityName(renderer.textureQuality)+"/blocks/";
+        const std::string texturePaths[BlockMaterialCount] = {
+            basePath+"grass_side.png",
+            basePath+"grass_top.png",
+            basePath+"dirt.png"
         };
         for (std::size_t i = 0; i < BlockMaterialCount; ++i) {
-            renderer.blockTextures[i] = loadBlockTexture(texturePaths[i]);
+            renderer.blockTextures[i] = loadBlockTexture(texturePaths[i].c_str(),renderer.textureQuality);
             if (renderer.blockTextures[i] == 0) {
                 shutdownRenderer(renderer);
                 return false;
@@ -462,7 +466,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         glUseProgram(renderer.shaderProgram);
         glUniform1i(textureLocation, 0);
         glUniform1i(glGetUniformLocation(renderer.shaderProgram,"stoneTexture"),1);
-        renderer.stoneTexture=loadBlockTexture("assets/textures/low/blocks/stone.png");
+        renderer.stoneTexture=loadBlockTexture((basePath+"stone.png").c_str(),renderer.textureQuality);
         if(!renderer.stoneTexture){shutdownRenderer(renderer);return false;}
         glUseProgram(0);
 

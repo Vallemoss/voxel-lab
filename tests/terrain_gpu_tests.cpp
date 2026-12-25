@@ -238,8 +238,9 @@ void visualBenchmark(GLFWwindow* window,RendererState& renderer,CameraState came
 
 int main(int argc, char** argv) {
     const bool measure = argc >= 2 && std::string_view(argv[1]) == "--panel-benchmark";
+    const bool textureReview=argc==3 && std::string_view(argv[1])=="--texture-review";
     const bool visual = argc==3 && std::string_view(argv[1])=="--visual-benchmark";
-    const bool frontierFrame = argc == 3 && (std::string_view(argv[1]) == "--frontier-frame" || visual);
+    const bool frontierFrame = argc == 3 && (std::string_view(argv[1]) == "--frontier-frame" || visual || textureReview);
     const bool terrainFrame = frontierFrame || (argc == 3 && std::string_view(argv[1]) == "--world-frame");
     if (terrainFrame && std::filesystem::exists(argv[2])) return 3;
     if (argc > 3 || (!measure && !terrainFrame && argc != 1 && (argc != 3 || std::string_view(argv[1]) != "--frames"))) return 2;
@@ -270,6 +271,33 @@ int main(int argc, char** argv) {
     const auto direction = glm::normalize(glm::vec3(0, 8, 0) - camera.position);
     camera.yawDegrees = glm::degrees(std::atan2(direction.z, direction.x));
     camera.pitchDegrees = glm::degrees(std::asin(direction.y));
+
+    if(textureReview){
+        std::filesystem::path root(argv[2]);
+        assert(std::filesystem::create_directories(root));
+        glfwSetWindowSize(window,960,540);glfwPollEvents();glfwSwapBuffers(window);
+        int width=0,height=0;glfwGetFramebufferSize(window,&width,&height);assert(width==960 && height==540);
+        camera.position={18,24,20};camera.yawDegrees=-130;camera.pitchDegrees=-38;
+        std::vector<unsigned char> previous;
+        for(auto quality:{TextureQuality::Low,TextureQuality::Medium,TextureQuality::High}){
+            if(quality!=TextureQuality::Low){
+                renderer.textureQuality=quality;
+                assert(initializeRenderer(renderer,world));
+            }
+            glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,renderer.stoneTexture);
+            GLint side=0;glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&side);
+            assert(side==textureSize(quality,AssetDensity::Environment));
+            drawFrame(renderer,camera,{},width,height);
+            std::vector<unsigned char> frame(width*height*4);
+            glReadBuffer(GL_BACK);glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,frame.data());
+            assert(glGetError()==GL_NO_ERROR);
+            assert(previous.empty() || frame!=previous);
+            std::ofstream file(root/(std::string(textureQualityName(quality))+".rgba"),std::ios::binary);
+            file.write(reinterpret_cast<const char*>(frame.data()),frame.size());file.close();assert(file);
+            previous=frame;shutdownRenderer(renderer);
+        }
+        glfwDestroyWindow(window);glfwTerminate();return 0;
+    }
     if(visual) {
         visualBenchmark(window,renderer,camera,argv[2]);
         shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 0;

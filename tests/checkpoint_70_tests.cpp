@@ -11,5 +11,5 @@ int main(){
 static_assert(textureSize(TextureQuality::Low,AssetDensity::Environment)==16);
 static_assert(textureSize(TextureQuality::Medium,AssetDensity::Environment)==32);
 static_assert(textureSize(TextureQuality::High,AssetDensity::Character)==128);
-assert(textureQualityAvailable(TextureQuality::Low) && !textureQualityAvailable(TextureQuality::High));
+assert(textureQualityAvailable(TextureQuality::Low) && textureQualityAvailable(TextureQuality::High));
 }

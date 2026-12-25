@@ -6,12 +6,12 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
-- Native 16 × 16 block textures and cached exposed-face meshes with tight spatial bounds.
+- Reference-derived 16/32/64 block textures and cached exposed-face meshes with tight spatial bounds.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
-- 55 C++ tests, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
+- 56 C++ tests, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
 Checkpoint 3.78 adds a fixed hidden 960x540 frontier capture with seven visual modes. [Visual foundation](https://github.com/Vallemoss/voxel-lab/wiki/Visual-Foundation) documents the implementation.
 
@@ -84,6 +84,8 @@ Create a local directory with `New-Item -ItemType Directory -Force world-saves`.
 
 The opt-in `--world frontier --seed 1337` profile combines climate, biome-dependent surface materials, hills and caves. It is generator profile 5. The default remains hollows.
 
-Block and furniture texture tiers are 16/32/64 pixels. Character, equipment and tool tiers are 32/64/128 pixels. Only Low is currently authored and supported. Runtime files use assets/textures/low; editable masters stay private under art/.
+Block and furniture texture tiers are 16/32/64 pixels. Character, equipment and tool tiers are 32/64/128 pixels. Low, Medium and High environment textures are available with --textures low|medium|high. Low remains the default. Character textures are planned separately. Runtime exports use `assets/textures/{low,medium,high}/blocks`. GIMP XCF masters stay private under `art/earth-canopy-reference/`.
 
 Visual controls use F5 for the effects master switch, F6 to pause the day cycle, F7 for directional lighting, F8 for distance fog and F11 for the procedural sky. F5 off presents the unlit artwork with the flat background. The 20-minute cycle pauses when the application is inactive. Normal gameplay enables effects; controlled benchmark modes keep them off.
+
+The current block textures are reconstructed directly from the approved ImageGen source through GIMP. Use --textures high for the closest 64px rendition, or medium for 32px. All tiers are independent samples of the same original crop. Resizing to a smaller grid necessarily removes detail. F5 disables optional lighting/sky/fog when comparing raw artwork.

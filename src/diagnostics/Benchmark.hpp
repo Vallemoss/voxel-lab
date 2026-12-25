@@ -7,6 +7,7 @@
 
 #include "Performance.hpp"
 #include "terrain/Terrain.hpp"
+#include "render/TextureQuality.hpp"
 #include "BenchmarkScene.hpp"
 #include <filesystem>
 #include <optional>
@@ -21,6 +22,7 @@ struct BenchmarkCommand {
     bool enabled=false;
     bool help=false;
     std::optional<TerrainProfile> world;
+    std::optional<TextureQuality> textureQuality;
     std::optional<std::uint32_t> seed;
     std::optional<std::filesystem::path> loadWorld, saveWorld;
     BenchmarkCase scene=BenchmarkCase::Overview;

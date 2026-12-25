@@ -10,4 +10,10 @@ constexpr int textureSize(TextureQuality quality,AssetDensity density) {
     if(q<0 || q>2)return 0;
     return (density==AssetDensity::Environment?16:32)*(1<<q);
 }
-constexpr bool textureQualityAvailable(TextureQuality quality){return quality==TextureQuality::Low;}
+constexpr bool textureQualityAvailable(TextureQuality quality,AssetDensity density=AssetDensity::Environment){
+    return density==AssetDensity::Environment && textureSize(quality,density)>0;
+}
+constexpr const char* textureQualityName(TextureQuality quality){
+    switch(quality){case TextureQuality::Low:return "low";case TextureQuality::Medium:return "medium";case TextureQuality::High:return "high";}
+    return "invalid";
+}
