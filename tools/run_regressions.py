@@ -41,7 +41,8 @@ def main():
         commands += [("graphics", [executable]),
                      ("sealed_ceiling_and_real_shaft", [executable, "--cave-probe", str(output / "ceiling.rgba")]),
                      ("rapid_edit_loading", [executable, "--fast-dig-probe", str(output / "rapid-edit.txt")]),
-                     ("horizon_and_borders", [executable, "--horizon-probe", str(output / "horizon.rgba")])]
+                     ("horizon_and_borders", [executable, "--horizon-probe", str(output / "horizon.rgba")]),
+                     ("vertical_material_continuity", [executable, "--depth-probe", str(output / "vertical-material")])]
     success = True
     for name, command in commands:
         start = time.perf_counter()
