@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 93,
+  "cpp_cases": 94,
   "cases": [
     {
       "group": "diagnostics",
@@ -546,6 +546,12 @@
       "group": "player",
       "case": "walk_and_sprint",
       "path": "tests/player/walk_and_sprint_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "incremental_plant_placement",
+      "path": "tests/render/incremental_plant_placement_tests.cpp",
       "previous": null
     }
   ],

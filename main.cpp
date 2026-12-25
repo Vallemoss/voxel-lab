@@ -377,6 +377,7 @@ int main(int argc,char* argv[]) {
             // Reverting the last edit in a region can free a cache slot.
             if (terrain && edit.status == EditStatus::Applied) {
                 invalidateTerrainVisualCache(renderer.plantSourceCache,edit.position);
+                invalidatePlantPlacement(renderer.plantPlacementCache,edit.position);
                 {renderer.featuresDirty=true;renderer.waterEffectsDirty=true;}
                 if(!refreshVolumeEdit(renderer,stream.regions,edit.position)){applicationFailed=true;break;}
                 invalidateHorizon(renderer.horizon,edit.position);
