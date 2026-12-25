@@ -21,3 +21,6 @@ bool validWorldSave(const WorldSave& save);
 std::vector<unsigned char> encodeWorldSave(const WorldSave& save);
 
 bool decodeWorldSave(std::span<const unsigned char> bytes, WorldSave& output);
+
+bool writeWorldSave(const std::filesystem::path& path, const WorldSave& save);
+bool readWorldSave(const std::filesystem::path& path, WorldSave& output);
