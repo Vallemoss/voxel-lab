@@ -218,7 +218,17 @@ void visualBenchmark(GLFWwindow* window,RendererState& renderer,CameraState came
         std::vector<unsigned char> pixels(width*height*4);
         glReadBuffer(GL_BACK);glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
         assert(glGetError()==GL_NO_ERROR);
+
+        if(i==1) {
+            int starPixels=0;
+            for(int y=0;y<height;++y)for(int x=0;x<width;++x){
+                if(std::abs(x-width/2)<12 && std::abs(y-height/2)<12)continue;
+                if(pixels[(y*width+x)*4]>135)++starPixels;
+            }
+            assert(starPixels>3);
+        }
         std::ofstream preview(root/(i==0?"sky_day.rgba":"sky_night.rgba"),std::ios::binary);
+
         preview.write(reinterpret_cast<const char*>(pixels.data()),pixels.size());preview.close();assert(preview);
     }
 

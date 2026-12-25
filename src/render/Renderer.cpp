@@ -315,7 +315,21 @@ void main(){
  color+=vec3(0.20,0.07,0.01)*dusk;
  color+=vec3(1.0,0.79,0.42)*smoothstep(0.9990,0.9997,dot(ray,sun))*daylight;
  color+=vec3(0.42,0.49,0.64)*smoothstep(0.9992,0.99975,dot(ray,-sun))*(1.0-daylight);
- float stars=step(0.9987,fract(sin(dot(floor(ray*230.0),vec3(12.9898,78.233,33.151)))*43758.5453));
+
+ // A cube-projected integer cell field avoids precision loss at sparse star thresholds.
+ vec3 axis=abs(ray);
+ vec2 starPlane;
+ uint face;
+ if(axis.y>=axis.x && axis.y>=axis.z){starPlane=ray.xz/axis.y;face=1u;}
+ else if(axis.x>=axis.z){starPlane=ray.yz/axis.x;face=2u;}
+ else {starPlane=ray.xy/axis.z;face=3u;}
+ vec2 grid=starPlane*160.0;
+ uvec2 cell=uvec2(ivec2(floor(grid)));
+ uint hash=cell.x*73856093u ^ cell.y*19349663u ^ face*83492791u;
+ hash^=hash>>13u;hash*=0x85ebca6bu;hash^=hash>>16u;
+ float starShape=1.0-smoothstep(0.05,0.27,length(fract(grid)-vec2(0.5)));
+ float stars=((hash&1023u)<6u)?starShape:0.0;
+
  color+=vec3(0.6,0.63,0.7)*stars*(1.0-daylight)*smoothstep(0.0,0.2,ray.y);
  FragColor=vec4(color,1);
 }
