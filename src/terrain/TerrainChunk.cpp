@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "TerrainChunk.hpp"
+#include "ViewDistance.hpp"
 #include <cstdint>
 #include <limits>
 
@@ -23,7 +24,7 @@ TerrainChunkStatus sampleTerrainChunk(const TerrainSettings& settings,
         || !blockOrigin(chunkPosition.z,origin.z)) return TerrainChunkStatus::CoordinateOutOfRange;
 
     // Check the coordinates first, even if this chunk consists entirely of air.
-    if (origin.y > settings.maximumSurfaceY || origin.y + (ChunkSize-1) < 0) {
+    if (origin.y > settings.maximumSurfaceY || origin.y + (ChunkSize-1) < (settings.profile==TerrainProfile::Reaches?WorldMinimumY:0)) {
         output = Chunk{};
         return TerrainChunkStatus::Ready;
     }

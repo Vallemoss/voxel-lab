@@ -4,6 +4,7 @@
 
 #include "TerrainChunk.hpp"
 #include "Climate.hpp"
+#include "ViewDistance.hpp"
 #include <cstdint>
 #include <algorithm>
 #include <array>
@@ -92,6 +93,7 @@ int relief(std::uint32_t seed, int x, int z) {
 } // namespace
 
 TerrainSettings terrainPreset(TerrainProfile profile, std::uint32_t seed) {
+    if (profile == TerrainProfile::Reaches) return {seed,-64,160,profile};
     if (profile == TerrainProfile::Classic) return {seed,8,20,profile};
     return {seed,4,30,profile};
 }
@@ -104,11 +106,13 @@ const char* terrainName(TerrainProfile profile) {
         case TerrainProfile::Hollows: return "hollows";
         case TerrainProfile::FrontierLegacy: return "frontier-legacy";
         case TerrainProfile::Frontier: return "frontier";
+        case TerrainProfile::Reaches: return "reaches";
     }
     return "invalid";
 }
 
 bool validTerrainSettings(const TerrainSettings& settings) {
+    if(settings.profile==TerrainProfile::Reaches)return settings.minimumSurfaceY>=WorldMinimumY+3 && settings.maximumSurfaceY<=WorldMaximumY-3 && settings.minimumSurfaceY<=settings.maximumSurfaceY;
     return (settings.profile == TerrainProfile::Classic || settings.profile == TerrainProfile::Uplands
             || settings.profile == TerrainProfile::Strata || settings.profile == TerrainProfile::Hollows || settings.profile == TerrainProfile::FrontierLegacy || settings.profile == TerrainProfile::Frontier)
         && settings.minimumSurfaceY>=0
@@ -120,6 +124,13 @@ bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height
     if (!validTerrainSettings(settings)) return false;
     if (settings.minimumSurfaceY==settings.maximumSurfaceY) {
         height=settings.minimumSurfaceY;return true;
+    }
+    if(settings.profile==TerrainProfile::Reaches) {
+        const int continental=(3*octave(settings.seed^0x67235u,x,z,512)+octave(settings.seed^0x97c51u,x,z,256))/4;
+        const int span=settings.maximumSurfaceY-settings.minimumSurfaceY;
+        height=std::clamp(settings.minimumSurfaceY+continental*span/255+(relief(settings.seed,x,z)-128)/5,
+                          settings.minimumSurfaceY,settings.maximumSurfaceY);
+        return true;
     }
     if (settings.profile != TerrainProfile::Classic) {
         const int span = settings.maximumSurfaceY - settings.minimumSurfaceY;
@@ -179,6 +190,10 @@ bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, Ter
     int height = 0;
     if (!sampleTerrainHeight(settings,base.x,base.z,height)) return false;
     column.fill(BlockType::Air);
+    if(settings.profile==TerrainProfile::Reaches) {
+        for(int i=0;i<ChunkSize;++i)column[i]=terrainLayer(settings,{base.x,base.y+i,base.z},height);
+        return true;
+    }
     if (base.y > height || base.y < 1 - ChunkSize) return true;
     const int first = std::max(0,base.y);
     const int last = std::min(height,base.y + ChunkSize - 1);
@@ -208,6 +223,16 @@ bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, Ter
 }
 
 BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& position, int height) {
+    if(settings.profile==TerrainProfile::Reaches) {
+        if(!insideVerticalDomain(position.y) || position.y>height)return BlockType::Air;
+        if(position.y>=WorldMinimumY+3 && !protectedColumn(position.x,position.z)) {
+            const auto axis=splitAxis(position.y,CaveStep);
+            if(caveOpening(cavePlane(settings.seed,position.x,position.z,int(axis.cell)),
+                           cavePlane(settings.seed,position.x,position.z,int(axis.cell)+1),int(axis.local)))return BlockType::Air;
+        }
+        if(position.y==height)return sampleClimate(settings.seed,position.x,position.z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
+        return position.y<=height-4?BlockType::Stone:BlockType::Dirt;
+    }
     if (position.y < 0 || position.y > height) return BlockType::Air;
     if ((settings.profile == TerrainProfile::Hollows || settings.profile == TerrainProfile::FrontierLegacy || settings.profile == TerrainProfile::Frontier) && carved(settings.seed,position))
         return BlockType::Air;
