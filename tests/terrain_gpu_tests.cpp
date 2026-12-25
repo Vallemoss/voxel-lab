@@ -226,7 +226,13 @@ int main(int argc, char** argv) {
     const auto intact = image(renderer, camera);
     renderer.environment.effectsEnabled=true;
     assert(renderer.skyProgram && renderer.skyVao);
+    renderer.environment.fogEnabled=false;
+    auto unfogged=image(renderer,camera);
+    renderer.environment.fogEnabled=true;
+    renderer.environment.fogStart=0;renderer.environment.fogEnd=30;
     auto lit=image(renderer,camera);
+    assert(lit!=unfogged);
+    renderer.environment.fogStart=32;renderer.environment.fogEnd=100;
     assert(lit!=intact);
     renderer.environment.clock.phase=0;
     assert(image(renderer,camera)!=lit);

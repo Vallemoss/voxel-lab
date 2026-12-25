@@ -11,9 +11,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
-- 52 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
+- 53 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.75 adds a procedural sky background using one full-screen triangle. [Visual foundation](https://github.com/Vallemoss/voxel-lab/wiki/Visual-Foundation) documents the implementation.
+Checkpoint 3.76 adds optional distance fog with cached uniforms and a smooth 32-to-100-unit transition. [Visual foundation](https://github.com/Vallemoss/voxel-lab/wiki/Visual-Foundation) documents the implementation.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
