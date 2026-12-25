@@ -1,0 +1,19 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#pragma once
+#include "terrain/TerrainRegions.hpp"
+#include <vector>
+#include <filesystem>
+#include <span>
+struct SavedEdit {
+    GridPosition position;
+    BlockType type = BlockType::Air;
+};
+struct WorldSave {
+    TerrainSettings settings;
+    std::vector<SavedEdit> edits;
+};
+inline constexpr std::size_t SaveEditLimit = 524288;
+bool validWorldSave(const WorldSave& save);
