@@ -370,3 +370,13 @@ endif()
 add_executable(terrain_range_benchmark tools/terrain_range_benchmark.cpp)
 target_link_libraries(terrain_range_benchmark PRIVATE voxel_terrain)
 target_compile_options(terrain_range_benchmark PRIVATE -UNDEBUG)
+
+if(VOXEL_BUILD_GAME)
+ add_executable(runtime_benchmark tools/runtime_benchmark.cpp src/app/Camera.cpp src/app/TerrainLoading.cpp
+  src/render/Renderer.cpp src/render/HorizonRenderer.cpp src/render/VolumeRenderer.cpp
+  src/render/FeatureRenderer.cpp src/render/FluidRenderer.cpp src/render/WaterEffectRenderer.cpp)
+ target_include_directories(runtime_benchmark PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+ target_compile_definitions(runtime_benchmark PRIVATE GLFW_INCLUDE_NONE)
+ target_compile_options(runtime_benchmark PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+ target_link_libraries(runtime_benchmark PRIVATE voxel_features voxel_terrain_visual voxel_horizon voxel_atlas voxel_terrain_stream voxel_visibility voxel_diagnostics voxel_glad glfw glm::glm)
+endif()
