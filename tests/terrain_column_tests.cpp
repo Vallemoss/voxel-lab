@@ -38,8 +38,8 @@ int main() {
                     }
             }
             Chunk chunk;
-            chunk.blocks.fill(BlockType::Slate);
+            chunk.blocks.fill(BlockType::Stone);
             assert(sampleTerrainChunk(s,{extreme,3,0},chunk)==TerrainChunkStatus::CoordinateOutOfRange);
-            assert(chunk.blocks.front()==BlockType::Slate);
+            assert(chunk.blocks.front()==BlockType::Stone);
         }
 }

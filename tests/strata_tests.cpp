@@ -19,24 +19,24 @@ int main() {
         assert(getBlock(world,x,h,z) == BlockType::Grass);
         assert(getBlock(world,x,h-1,z) == BlockType::Dirt);
         assert(getBlock(world,x,h-2,z) == BlockType::Dirt);
-        assert(getBlock(world,x,h-3,z) == BlockType::Slate);
-        assert(getBlock(world,x,0,z) == BlockType::Slate);
+        assert(getBlock(world,x,h-3,z) == BlockType::Stone);
+        assert(getBlock(world,x,0,z) == BlockType::Stone);
     }
     const RayVector eye{0, player.feet[1]+1, 0}, down{0,-1,0};
     for (int i = 0; i < 3; ++i)
         assert(applyBlockEdit(world,EditAction::Break,eye,down).status == EditStatus::Applied);
     const auto hit = castBlockRay(world,eye,down,6);
-    assert(hit.type == BlockType::Slate && hit.status == RaycastStatus::Hit);
-    assert(applyBlockEdit(world,EditAction::Break,eye,down).before == BlockType::Slate);
-    assert(applyBlockEdit(world,EditAction::Place,eye,down,BlockType::Slate).status == EditStatus::Applied);
-    assert(castBlockRay(world,eye,down,6).type == BlockType::Slate);
+    assert(hit.type == BlockType::Stone && hit.status == RaycastStatus::Hit);
+    assert(applyBlockEdit(world,EditAction::Break,eye,down).before == BlockType::Stone);
+    assert(applyBlockEdit(world,EditAction::Place,eye,down,BlockType::Stone).status == EditStatus::Applied);
+    assert(castBlockRay(world,eye,down,6).type == BlockType::Stone);
     const auto chunk = splitBlockPosition(hit.block).chunk;
     const auto mesh = buildChunkMesh(world,chunk);
     bool found = false;
     for (const auto& v : mesh.vertices) {
         PackedVertex packed{};
         assert(packVertex(v,packed));
-        if (v.slate) {
+        if (v.stone) {
             found = true;
             assert(packed.uv >= 4 && packed.uv <= 7);
         }

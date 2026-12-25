@@ -7,7 +7,7 @@
 #include <limits>
 int main(){
 WorldSave s;s.settings=terrainPreset(TerrainProfile::Hollows,42);
-s.edits={{{-2147483647-1,31,2147483647},BlockType::Slate}};
+s.edits={{{-2147483647-1,31,2147483647},BlockType::Stone}};
 const auto good=encodeWorldSave(s);WorldSave out;
 assert(decodeWorldSave(good,out) && encodeWorldSave(out)==good);
 for(std::size_t i=0;i<good.size();++i) {

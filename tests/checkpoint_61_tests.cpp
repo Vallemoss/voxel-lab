@@ -9,7 +9,7 @@
 int main(){
 auto root=std::filesystem::temp_directory_path()/("voxel-io-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 assert(std::filesystem::create_directory(root));WorldSave s,out;
-s.edits={{{-1,2,3},BlockType::Slate}};
+s.edits={{{-1,2,3},BlockType::Stone}};
 assert(writeWorldSave(root/"save.vlw",s));assert(!writeWorldSave(root/"save.vlw",WorldSave{}));
 assert(readWorldSave(root/"save.vlw",out));assert(encodeWorldSave(out)==encodeWorldSave(s));
 assert(!readWorldSave(root/"missing.vlw",out));assert(!writeWorldSave(root/"absent"/"save",s));

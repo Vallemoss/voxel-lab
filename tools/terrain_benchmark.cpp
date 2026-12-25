@@ -54,7 +54,7 @@ bool sample(const TerrainSettings& settings, int round) {
 }
 
 int main() {
-    const std::array profiles{TerrainProfile::Classic, TerrainProfile::Uplands, TerrainProfile::Strata, TerrainProfile::Hollows, TerrainProfile::Frontier};
+    const std::array profiles{TerrainProfile::Classic, TerrainProfile::Uplands, TerrainProfile::Strata, TerrainProfile::Hollows, TerrainProfile::FrontierLegacy, TerrainProfile::Frontier};
     std::cout << "profile,round,seed,blocks,faces,fingerprint,generation_ms,mesh_ms\n"
               << std::setprecision(10);
     for (int round = 0; round <= 9; ++round)

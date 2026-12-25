@@ -14,7 +14,7 @@ inline constexpr std::uint32_t TerrainAlgorithmVersion=1;
 inline constexpr int TerrainLatticeSpacing=16;
 inline constexpr int TerrainMaximumSurfaceY=31;
 
-enum class TerrainProfile : std::uint32_t { Classic = 1, Uplands = 2, Strata = 3, Hollows = 4, Frontier = 5 };
+enum class TerrainProfile : std::uint32_t { Classic = 1, Uplands = 2, Strata = 3, Hollows = 4, FrontierLegacy = 5, Frontier = 6 };
 
 struct TerrainSettings {
     std::uint32_t seed=1337;

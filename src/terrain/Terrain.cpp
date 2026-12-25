@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <algorithm>
 #include <array>
+#include <limits>
 
 namespace {
 struct LatticeAxis {
@@ -101,6 +102,7 @@ const char* terrainName(TerrainProfile profile) {
         case TerrainProfile::Uplands: return "uplands";
         case TerrainProfile::Strata: return "strata";
         case TerrainProfile::Hollows: return "hollows";
+        case TerrainProfile::FrontierLegacy: return "frontier-legacy";
         case TerrainProfile::Frontier: return "frontier";
     }
     return "invalid";
@@ -108,7 +110,7 @@ const char* terrainName(TerrainProfile profile) {
 
 bool validTerrainSettings(const TerrainSettings& settings) {
     return (settings.profile == TerrainProfile::Classic || settings.profile == TerrainProfile::Uplands
-            || settings.profile == TerrainProfile::Strata || settings.profile == TerrainProfile::Hollows || settings.profile == TerrainProfile::Frontier)
+            || settings.profile == TerrainProfile::Strata || settings.profile == TerrainProfile::Hollows || settings.profile == TerrainProfile::FrontierLegacy || settings.profile == TerrainProfile::Frontier)
         && settings.minimumSurfaceY>=0
         && settings.maximumSurfaceY>=settings.minimumSurfaceY
         && settings.maximumSurfaceY<=TerrainMaximumSurfaceY;
@@ -122,7 +124,7 @@ bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height
     if (settings.profile != TerrainProfile::Classic) {
         const int span = settings.maximumSurfaceY - settings.minimumSurfaceY;
         height = settings.minimumSurfaceY + (relief(settings.seed,x,z)*span + 127)/255;
-        if(settings.profile==TerrainProfile::Frontier) {
+        if(settings.profile==TerrainProfile::FrontierLegacy || settings.profile==TerrainProfile::Frontier) {
             const auto c=sampleClimate(settings.seed,x,z);
             const int adjustment=c.biome==Biome::Highlands?3:c.biome==Biome::Drylands?-2:0;
             height=std::clamp(height+adjustment,settings.minimumSurfaceY,settings.maximumSurfaceY);
@@ -145,10 +147,27 @@ bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height
 }
 
 namespace {
+BlockType groundSurface(const TerrainSettings& s,int x,int z,int height) {
+    if(s.profile!=TerrainProfile::Frontier)return BlockType::Grass;
+    int relief=0,other=0;
+    for(auto delta:std::array<std::array<int,2>,4>{{{{4,0}},{{-4,0}},{{0,4}},{{0,-4}}}}) {
+        const auto xx=std::int64_t(x)+delta[0],zz=std::int64_t(z)+delta[1];
+        if(xx<std::numeric_limits<int>::min() || xx>std::numeric_limits<int>::max()
+          || zz<std::numeric_limits<int>::min() || zz>std::numeric_limits<int>::max())continue;
+        if(sampleTerrainHeight(s,int(xx),int(zz),other))relief=std::max(relief,height-other);
+    }
+    const auto mask=(std::uint32_t(x)*0x9e3779b9u ^ std::uint32_t(z)*0x85ebca6bu ^ s.seed)&7u;
+    if(relief>=3 && height>=s.minimumSurfaceY+6 && mask<2)return BlockType::Stone;
+    return sampleClimate(s.seed,x,z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
+}
 BlockType materialAtDepth(const TerrainSettings& settings, int y, int height) {
+    if(settings.profile==TerrainProfile::Frontier) {
+        if(y==height)return BlockType::Grass;
+        return y<=std::min(12,height-4)?BlockType::Stone:BlockType::Dirt;
+    }
     if (y == height) return BlockType::Grass;
-    if ((settings.profile == TerrainProfile::Strata || settings.profile == TerrainProfile::Hollows || settings.profile == TerrainProfile::Frontier)
-        && y < height - 2) return BlockType::Slate;
+    if ((settings.profile == TerrainProfile::Strata || settings.profile == TerrainProfile::Hollows || settings.profile == TerrainProfile::FrontierLegacy || settings.profile == TerrainProfile::Frontier)
+        && y < height - 2) return BlockType::Stone;
     return BlockType::Dirt;
 }
 }
@@ -163,13 +182,15 @@ bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, Ter
     const int last = std::min(height,base.y + ChunkSize - 1);
     for (int y = first; y <= last; ++y)
         column[y-base.y] = materialAtDepth(settings,y,height);
-    if(settings.profile==TerrainProfile::Frontier && height>=base.y && height<=last){
+    if(settings.profile==TerrainProfile::FrontierLegacy && height>=base.y && height<=last){
         auto biome=sampleClimate(settings.seed,base.x,base.z).biome;
-        column[height-base.y]=biome==Biome::Highlands?BlockType::Slate:biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
+        column[height-base.y]=biome==Biome::Highlands?BlockType::Stone:biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
     }
 
+    if(settings.profile==TerrainProfile::Frontier && height>=base.y && height<=last)
+        column[height-base.y]=groundSurface(settings,base.x,base.z,height);
     const int start = std::max(3,first);
-    if ((settings.profile != TerrainProfile::Hollows && settings.profile != TerrainProfile::Frontier) || start > last || protectedColumn(base.x,base.z))
+    if ((settings.profile != TerrainProfile::Hollows && settings.profile != TerrainProfile::FrontierLegacy && settings.profile != TerrainProfile::Frontier) || start > last || protectedColumn(base.x,base.z))
         return true;
     int plane = start / CaveStep;
     int lower = cavePlane(settings.seed,base.x,base.z,plane);
@@ -186,12 +207,14 @@ bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, Ter
 
 BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& position, int height) {
     if (position.y < 0 || position.y > height) return BlockType::Air;
-    if ((settings.profile == TerrainProfile::Hollows || settings.profile == TerrainProfile::Frontier) && carved(settings.seed,position))
+    if ((settings.profile == TerrainProfile::Hollows || settings.profile == TerrainProfile::FrontierLegacy || settings.profile == TerrainProfile::Frontier) && carved(settings.seed,position))
         return BlockType::Air;
-    if(settings.profile==TerrainProfile::Frontier && position.y==height){
+    if(settings.profile==TerrainProfile::FrontierLegacy && position.y==height){
         auto biome=sampleClimate(settings.seed,position.x,position.z).biome;
-        return biome==Biome::Highlands?BlockType::Slate:biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
+        return biome==Biome::Highlands?BlockType::Stone:biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
     }
+    if(settings.profile==TerrainProfile::Frontier && position.y==height)
+        return groundSurface(settings,position.x,position.z,height);
     return materialAtDepth(settings,position.y,height);
 }
 

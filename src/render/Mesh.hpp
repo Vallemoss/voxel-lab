@@ -24,7 +24,7 @@ using MeshIndex = std::uint16_t;
 struct MeshVertex {
     float x, y, z;
     float u, v;
-    bool slate = false;
+    bool stone = false;
 };
 
 // Units are indices here; convert to bytes only at the OpenGL draw call

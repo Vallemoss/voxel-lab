@@ -55,7 +55,7 @@ void numericContracts() {
     Bounds3 inverted{{1,0,0},{0,0,0},true};assert(!validBounds(inverted));
     assert(!includePoint(inverted,{2,2,2}));
 }
-void localAndTranslatedGeometry() {
+void localAndTranstonedGeometry() {
     World world;assert(ensureRegion(world,{-1,0,-1}));
     auto empty=buildChunkMesh(world,{-1,0,-1});assert(empty.status==SurfaceStatus::Ready&&!empty.localBounds.present);
     assert(setBlock(world,-1,8,-1,BlockType::Grass));
@@ -95,6 +95,6 @@ void flatSurfaceAndArena() {
 } // namespace
 
 int main() {
-    numericContracts();localAndTranslatedGeometry();flatSurfaceAndArena();
+    numericContracts();localAndTranstonedGeometry();flatSurfaceAndArena();
     std::cout<<"Bounds tests passed; empty/flat geometry, finite inputs, translations, signed chunks and tight mesh bounds"<<'\n';
 }

@@ -219,7 +219,7 @@ int main(int argc,char* argv[]) {
     PlayerPhysicsState physics;
     InputState input;
     attachInput(window, input);
-    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; 3 Slate; WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset; F3 toggles stats; F4 changes stats size; F10 toggles visual interpolation" << '\n';
+    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; 3 Stone; WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset; F3 toggles stats; F4 changes stats size; F10 toggles visual interpolation" << '\n';
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
     MeshEditDemoState meshDemo;

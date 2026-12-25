@@ -297,7 +297,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         const char* vertexSource = R"GLSL(#version 330 core
     layout(location = 0) in uvec4 corner;
     out vec2 uv;
-    flat out uint slate;
+    flat out uint stone;
 
     uniform mat4 model;
     uniform mat4 view;
@@ -307,19 +307,19 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         vec3 position = vec3(corner.xyz) - vec3(0.5);
         gl_Position = projection * view * model * vec4(position, 1.0);
         uv = vec2(float(corner.w & 1u), float((corner.w >> 1u) & 1u));
-        slate = corner.w & 4u;
+        stone = corner.w & 4u;
     }
     )GLSL";
 
         const char* fragmentSource = R"GLSL(#version 330 core
     in vec2 uv;
-    flat in uint slate;
+    flat in uint stone;
     uniform sampler2D blockTexture;
     out vec4 FragColor;
 
     void main() {
         vec4 base = texture(blockTexture, uv);
-        if (slate != 0u) {
+        if (stone != 0u) {
             // Reuse the mineral grain at native resolution. Quantize bedding to texel rows.
             vec2 texel = floor(uv * 64.0);
             float band = mod(texel.y + floor(texel.x / 16.0), 11.0);

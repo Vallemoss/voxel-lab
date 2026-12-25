@@ -19,7 +19,7 @@ int main() {
     PlayerBody player;
     assert(resetTerrainStream(stream,player)==StreamStatus::Updated);
     assert(setBlock(stream.regions.active,0,0,3,BlockType::Air));
-    assert(setBlock(stream.regions.active,0,30,3,BlockType::Slate));
+    assert(setBlock(stream.regions.active,0,30,3,BlockType::Stone));
     int changes=0;
     for (int f=0; f<5760; ++f) {
         double x=explorationSurveyPosition(f);
@@ -36,5 +36,5 @@ int main() {
     }
     assert(changes==8 && stream.center.x==0);
     assert(getBlock(stream.regions.active,0,0,3)==BlockType::Air);
-    assert(getBlock(stream.regions.active,0,30,3)==BlockType::Slate);
+    assert(getBlock(stream.regions.active,0,30,3)==BlockType::Stone);
 }
