@@ -77,6 +77,10 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
             else if (name=="strata") result.world = TerrainProfile::Strata;
             else if (name=="hollows") result.world = TerrainProfile::Hollows;
             else return invalidCommand("unknown world profile");
+        } else if (arg=="--load" || arg=="--save") {
+            auto& target=arg=="--load" ? result.loadWorld : result.saveWorld;
+            if(target || ++i>=argc || !argv[i] || !*argv[i])return invalidCommand("expected one save path");
+            target=std::filesystem::path(argv[i]);
         } else if (arg=="--seed") {
             if (result.seed || ++i>=argc || !argv[i]) return invalidCommand("expected one seed");
             const std::string_view value(argv[i]);
@@ -114,7 +118,9 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
             haveSwapFlag=true;result.swapInterval=0;
         } else return invalidCommand("unknown command-line argument");
     }
-    if (result.enabled && (result.world || result.seed)) return invalidCommand("fixed benchmarks reject world options");
+    if(result.loadWorld && (result.world || result.seed))return invalidCommand("loaded settings cannot be overridden");
+    if(result.loadWorld && result.saveWorld && *result.loadWorld==*result.saveWorld)return invalidCommand("choose a new save path");
+    if (result.enabled && (result.world || result.seed || result.loadWorld || result.saveWorld)) return invalidCommand("fixed benchmarks reject world options");
     if (haveHostFlag && !result.enabled) return invalidCommand("--host-timing requires --benchmark");
     if (haveGpuFlag && !result.enabled) return invalidCommand("--gpu-timing requires --benchmark");
     if (haveSceneFlag && !result.enabled) return invalidCommand("--benchmark-scene requires --benchmark");

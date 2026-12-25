@@ -11,11 +11,11 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
-- 41 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
+- 42 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.63 restores the origin window and edited distant regions into a separately owned world. [World storage and generation](https://github.com/Vallemoss/voxel-lab/wiki/World-Storage) documents the implementation and tests.
+Checkpoint 3.64 integrates explicit --load and --save options into normal gameplay. [World storage and generation](https://github.com/Vallemoss/voxel-lab/wiki/World-Storage) documents the implementation and tests.
 
-Terrain shifts are staged across frames. Edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
+Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
 The [source tree](https://github.com/Vallemoss/voxel-lab/wiki/Architecture) groups application code, diagnostics, player systems, rendering, terrain and world data in separate directories.
 
@@ -77,3 +77,7 @@ The original project material is available under the custom [Voxel Lab Local Use
 - Third-party components retain their own licenses. Their notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 The full LICENSE defines the permissions and restrictions. Canonical repository: [Vallemoss/voxel-lab](https://github.com/Vallemoss/voxel-lab).
+
+## Local world files
+
+Create a local directory with `New-Item -ItemType Directory -Force world-saves`. Run `.\build\release\voxel.exe --save world-saves/first.vlw` and close normally to save. Resume with `--load world-saves/first.vlw --save world-saves/second.vlw`. Choose a new destination each time. Existing files are preserved. Loaded settings override the default profile and cannot be combined with --world or --seed. Position resets to a safe origin spawn. There is no autosave; edited-region cache limits still apply.

@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include <iostream>
+#include "src/persistence/Save.hpp"
 #include <string>
 #include <exception>
 #include <glad/gl.h>
@@ -80,11 +81,11 @@ int main(int argc,char* argv[]) {
         std::cerr << "Invalid arguments: " << command.error << '\n';return 2;
     }
     if (command.help) {
-        std::cout << "Usage: voxel.exe [--world classic|uplands|strata|hollows] [--seed N] [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
+        std::cout << "Usage: voxel.exe [--world classic|uplands|strata|hollows] [--seed N] [--load PATH] [--save NEW_PATH] [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
     }
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
-    if (command.world || command.seed) {
+    if (command.world || command.seed || command.loadWorld || command.saveWorld) {
         std::cerr << "The mesh demo uses a fixed world\n";
         return 2;
     }
@@ -139,7 +140,11 @@ int main(int argc,char* argv[]) {
 #else
     const bool terrainGameplay = !command.enabled;
 #endif
-    const auto terrainSettings = terrainPreset(command.world.value_or(TerrainProfile::Hollows),
+    WorldSave loaded;
+    if(command.loadWorld && !readWorldSave(*command.loadWorld,loaded)) {
+        std::cerr << "Failed to read world save\n";glfwTerminate();return 1;
+    }
+    const auto terrainSettings = command.loadWorld ? loaded.settings : terrainPreset(command.world.value_or(TerrainProfile::Hollows),
                                                command.seed.value_or(1337));
     World fixtureWorld;
     TerrainStream stream(terrainSettings);
@@ -150,7 +155,15 @@ int main(int argc,char* argv[]) {
     bool worldReady = false;
     try {
         if (terrainGameplay) {
-            worldReady = resetPlayerPose(world, player, camera, terrain);
+            if(command.loadWorld) {
+                auto restored=restoreWorldSave(loaded);
+                if(restored) {
+                    stream.regions.active.regions.swap(restored->active.regions);
+                    stream.regions.inactive.swap(restored->inactive);
+                    markAllChunksChanged(world);
+                    worldReady=resetPlayerPose(world,player,camera,terrain);
+                }
+            } else worldReady = resetPlayerPose(world, player, camera, terrain);
         } else {
             worldReady = command.enabled ? initializeBenchmarkScene(fixtureWorld,command.workload)
                 : initializePlayerTestWorld(fixtureWorld);
@@ -418,6 +431,14 @@ int main(int argc,char* argv[]) {
     }
 
     std::cout << "Performance summary (active sampled intervals): " << formatPerformanceTitle(performance.session) << " | samples " << performance.session.sampleCount << '\n';
+
+    if(command.saveWorld && terrain && !applicationFailed) {
+        WorldSave snapshot;
+        if(!captureWorldSave(stream.regions,snapshot) || !writeWorldSave(*command.saveWorld,snapshot)) {
+            std::cerr << "World save failed; existing files were preserved\n";
+            applicationFailed=true;
+        } else std::cout << "World saved successfully\n";
+    }
 
     // Shutdown: release GPU resources before destroying the context
     loading.cancel();

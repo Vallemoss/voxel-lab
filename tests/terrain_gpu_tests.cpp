@@ -8,6 +8,7 @@
 #include "render/StatsOverlay.hpp"
 #include "app/Camera.hpp"
 #include "terrain/TerrainStream.hpp"
+#include "persistence/Save.hpp"
 #include "player/Collision.hpp"
 #include <GLFW/glfw3.h>
 #include <cassert>
@@ -221,6 +222,15 @@ int main(int argc, char** argv) {
         return 0;
     }
     const auto intact = image(renderer, camera);
+    WorldSave snapshot, decoded;
+    assert(captureWorldSave(stream.regions,snapshot));
+    assert(decodeWorldSave(encodeWorldSave(snapshot),decoded));
+    auto restored=restoreWorldSave(decoded);
+    assert(restored);
+    world.regions.swap(restored->active.regions);
+    markAllChunksChanged(world);
+    sync(renderer,world);
+    assert(image(renderer,camera)==intact);
     assert(setBlock(world,0,17,0,BlockType::Slate));
     sync(renderer, world);
     const auto slateFrame = image(renderer,camera);

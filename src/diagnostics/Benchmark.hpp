@@ -22,6 +22,7 @@ struct BenchmarkCommand {
     bool help=false;
     std::optional<TerrainProfile> world;
     std::optional<std::uint32_t> seed;
+    std::optional<std::filesystem::path> loadWorld, saveWorld;
     BenchmarkCase scene=BenchmarkCase::Overview;
     BenchmarkScene workload=BenchmarkScene::Arena;
     int swapInterval=1;
