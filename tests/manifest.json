@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 88,
+  "cpp_cases": 89,
   "cases": [
     {
       "group": "diagnostics",
@@ -516,6 +516,12 @@
       "group": "render",
       "case": "cave_lod_density",
       "path": "tests/render/cave_lod_density_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "sparse_vegetation_support",
+      "path": "tests/render/sparse_vegetation_support_tests.cpp",
       "previous": null
     }
   ],

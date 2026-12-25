@@ -34,7 +34,7 @@ bool updateSurfaceFeatures(RendererState& r,const TerrainRegionSet& source,const
    r.featuresReady=true;r.featuresDirty=true;
   }
   if(!r.featuresDirty&&r.featureAnchor==anchor&&std::abs(eye[1]-r.featureEyeY)<4)return true;
-  auto instances=gatherSurfacePlants(source,eye);
+  auto instances=gatherSurfacePlants(source,eye,24,&r.plantSourceCache);
   for(unsigned kind=0;kind<5;++kind)for(unsigned mode=0;mode<2;++mode){
    auto& g=r.plants[mode][kind];glBindBuffer(GL_ARRAY_BUFFER,g.instances);glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(instances[kind].size()*sizeof(PlantInstance)),instances[kind].data(),GL_DYNAMIC_DRAW);g.instanceCount=GLsizei(instances[kind].size());
   }
@@ -51,4 +51,4 @@ void drawSurfaceFeatures(const RendererState& r,RenderCounters& counters){
  }
  glEnable(GL_CULL_FACE);glUniform1i(r.featureLocation,GL_FALSE);glUniform1i(r.instancedLocation,GL_FALSE);
 }
-void releaseSurfaceFeatures(RendererState& r){for(auto& mode:r.plants)for(auto& g:mode)release(g);r.featuresReady=false;r.featuresDirty=true;}
+void releaseSurfaceFeatures(RendererState& r){for(auto& mode:r.plants)for(auto& g:mode)release(g);r.featuresReady=false;r.featuresDirty=true;r.plantSourceCache={};}

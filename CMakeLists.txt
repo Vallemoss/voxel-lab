@@ -316,7 +316,7 @@ endif()
 
 # CPU model construction remains testable without an OpenGL context.
 add_library(voxel_features STATIC src/render/SurfaceFeatures.cpp)
-target_link_libraries(voxel_features PUBLIC voxel_horizon voxel_world)
+target_link_libraries(voxel_features PUBLIC voxel_horizon voxel_world voxel_terrain_visual)
 target_compile_options(voxel_features PRIVATE -Wall -Wextra -Wpedantic)
 foreach(target voxel exploration_benchmark terrain_gpu_tests wide_world_benchmark underground_benchmark)
  if(TARGET ${target})
