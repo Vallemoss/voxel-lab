@@ -33,3 +33,23 @@ std::vector<unsigned char> encodeWorldSave(const WorldSave& save) {
     }
     return bytes;
 }
+
+bool decodeWorldSave(std::span<const unsigned char> bytes, WorldSave& output) {
+    if(bytes.size()<28 || bytes[0]!='V' || bytes[1]!='L' || bytes[2]!='W' || bytes[3]!='S')return false;
+    std::size_t at=4;
+    auto get=[&](){std::uint32_t v=0;for(int i=0;i<4;++i)v|=std::uint32_t(bytes[at++])<<(8*i);return v;};
+    if(get()!=1)return false;
+    WorldSave next;
+    next.settings.profile=static_cast<TerrainProfile>(get());next.settings.seed=get();
+    const auto low=get(),high=get(),count=get();
+    if(low>31 || high>31 || count>SaveEditLimit || bytes.size()!=28+std::size_t(count)*13)return false;
+    next.settings.minimumSurfaceY=static_cast<int>(low);next.settings.maximumSurfaceY=static_cast<int>(high);
+    next.edits.reserve(count);
+    for(std::uint32_t i=0;i<count;++i) {
+        GridPosition p;
+        p.x=std::bit_cast<std::int32_t>(get());p.y=std::bit_cast<std::int32_t>(get());p.z=std::bit_cast<std::int32_t>(get());
+        next.edits.push_back({p,static_cast<BlockType>(bytes[at++])});
+    }
+    if(!validWorldSave(next))return false;
+    output=std::move(next);return true;
+}

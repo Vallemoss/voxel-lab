@@ -19,3 +19,5 @@ inline constexpr std::size_t SaveEditLimit = 524288;
 bool validWorldSave(const WorldSave& save);
 
 std::vector<unsigned char> encodeWorldSave(const WorldSave& save);
+
+bool decodeWorldSave(std::span<const unsigned char> bytes, WorldSave& output);
