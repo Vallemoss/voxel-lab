@@ -47,7 +47,7 @@ target_include_directories(voxel_world PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_world PRIVATE -Wall -Wextra -Wpedantic)
 
 # Seeded terrain sampling; no World allocation, graphics or mutable random state
-add_library(voxel_terrain STATIC src/terrain/Terrain.cpp src/terrain/TerrainChunk.cpp src/terrain/Climate.cpp src/terrain/BiomeFields.cpp)
+add_library(voxel_terrain STATIC src/terrain/Terrain.cpp src/terrain/TerrainChunk.cpp src/terrain/Climate.cpp src/terrain/BiomeFields.cpp src/terrain/SurfaceSurvey.cpp)
 target_include_directories(voxel_terrain PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_terrain PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -367,3 +367,7 @@ endif()
 if(BUILD_TESTING)
  add_subdirectory(tests)
 endif()
+
+add_executable(terrain_probe tools/terrain_probe.cpp)
+target_link_libraries(terrain_probe PRIVATE voxel_terrain)
+target_compile_options(terrain_probe PRIVATE -Wall -Wextra -Wpedantic)

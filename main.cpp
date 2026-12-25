@@ -24,6 +24,7 @@
 #include "src/player/PlayerPhysics.hpp"
 #include "src/player/PlayerTestScene.hpp"
 #include "src/terrain/TerrainStream.hpp"
+#include "src/terrain/SurfaceSurvey.hpp"
 #include "src/player/PlayerView.hpp"
 #include "src/diagnostics/RenderBenchmark.hpp"
 #include "src/diagnostics/BenchmarkScene.hpp"
@@ -416,7 +417,15 @@ int main(int argc,char* argv[]) {
         renderer.showChunkBorders=input.showChunkBorders;
         if(input.showChunkBorders&&!updateChunkBorders(renderer,terrain?stream.center:GridPosition{})){applicationFailed=true;break;}
         const auto debugView=inspectDebugView(player.feet,{forward.x,forward.y,forward.z},camera.pitchDegrees);
-        if(printSelection&&!selectionPrintWasDownForFrame)std::cout<<formatDebugView(debugView)<<'\n';
+        if(printSelection&&!selectionPrintWasDownForFrame) {
+            std::cout<<formatDebugView(debugView)<<'\n';
+            if(terrain&&debugView.valid) {
+                const auto surface=inspectSurface(terrainSettings,debugView.block.x,debugView.block.z);
+                if(surface.supported)std::cout<<"Generated surface: "<<surfaceBiomeName(surface.fields.biome)
+                    <<" | "<<surfaceFeatureName(surface.feature)<<" | Y "<<surface.height
+                    <<" | slope "<<surface.slope<<" | moisture "<<surface.fields.moisture<<'\n';
+            }
+        }
         const RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         if (printSelection && !selectionPrintWasDownForFrame) {
             std::cout << "Chunk meshes: considered " << counters.meshesConsidered << "; submitted "
