@@ -14,7 +14,7 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
 - 92 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.118 the durable GPU regression now checks source hit distance and material, moving-camera coverage, natural surface boundaries and the fallback-only ceiling beside a known-Air physical window. [Caves and biomes](https://github.com/Vallemoss/voxel-lab/wiki/Caves-and-Biomes) records contracts, limitations and measurements.
+Checkpoint 3.118 adds camera-centered native coverage, density-based distant caves, sparse vegetation LOD and durable material/depth regressions. [Streaming stability](https://github.com/Vallemoss/voxel-lab/wiki/Streaming-Stability) documents acceptance limits, clean captures and measured construction costs.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
