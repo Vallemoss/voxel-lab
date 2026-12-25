@@ -27,3 +27,5 @@ enum class HorizonProgress {Pending,Ready,Failed};
 HorizonProgress advanceHorizon(HorizonCache&,std::size_t tileBudget,double cpuBudgetMilliseconds=2.0);
 void invalidateHorizon(HorizonCache&,const GridPosition& block);
 std::size_t horizonPayloadBytes(const HorizonCache&);
+// Coarse tiles may use spare CPU time; nearby detail and foreground transitions take priority.
+std::size_t horizonWorkBudget(const HorizonCache&,bool foregroundBusy=false);

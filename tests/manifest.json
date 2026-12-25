@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 72,
+  "cpp_cases": 73,
   "cases": [
     {
       "group": "diagnostics",
@@ -420,6 +420,12 @@
       "group": "terrain",
       "case": "surface_survey",
       "path": "tests/terrain/surface_survey_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "horizon_scheduling",
+      "path": "tests/render/horizon_scheduling_tests.cpp",
       "previous": null
     }
   ],

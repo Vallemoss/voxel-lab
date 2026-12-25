@@ -66,3 +66,7 @@ void invalidateHorizon(HorizonCache& c,const GridPosition& block){
 std::size_t horizonPayloadBytes(const HorizonCache& c){
  std::size_t result=0;for(const auto& [key,tile]:c.tiles){(void)key;result+=tile.mesh.vertices.size()*sizeof(HorizonVertex)+tile.mesh.indices.size()*sizeof(std::uint16_t);}return result;
 }
+
+std::size_t horizonWorkBudget(const HorizonCache& c,bool foregroundBusy) {
+ return !foregroundBusy && c.initialized && c.cursor<c.queue.size() && c.queue[c.cursor].step==4 ? 16u : 4u;
+}

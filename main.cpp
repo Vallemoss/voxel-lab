@@ -411,7 +411,7 @@ int main(int argc,char* argv[]) {
         const bool selectionPrintWasDownForFrame = selectionPrintWasDown;
         selectionPrintWasDown = printSelection;
         if(terrain)renderer.horizon.source=&stream.regions;
-        if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,input.viewDistance,4,input.frameSeconds)) {
+        if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,input.viewDistance,horizonWorkBudget(renderer.horizon,loading.job.has_value()),input.frameSeconds)) {
             std::cerr << "Failed to prepare distant terrain\n";applicationFailed=true;break;
         }
         renderer.showChunkBorders=input.showChunkBorders;
