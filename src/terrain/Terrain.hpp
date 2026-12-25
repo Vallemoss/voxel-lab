@@ -14,7 +14,7 @@ inline constexpr std::uint32_t TerrainAlgorithmVersion=1;
 inline constexpr int TerrainLatticeSpacing=16;
 inline constexpr int TerrainMaximumSurfaceY=31;
 
-enum class TerrainProfile : std::uint32_t { Classic = 1, Uplands = 2, Strata = 3 };
+enum class TerrainProfile : std::uint32_t { Classic = 1, Uplands = 2, Strata = 3, Hollows = 4 };
 
 struct TerrainSettings {
     std::uint32_t seed=1337;
@@ -26,7 +26,7 @@ struct TerrainSettings {
 TerrainSettings terrainPreset(TerrainProfile profile, std::uint32_t seed);
 const char* terrainName(TerrainProfile profile);
 bool validTerrainSettings(const TerrainSettings& settings);
-// Global integer coordinates; no World allocation or mutable random state.
+// Upper envelope before carving. Query the stored world for actual ground or edits.
 bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height);
 // Classify a cell using the already sampled column height.
 BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& position, int height);

@@ -80,7 +80,7 @@ int main(int argc,char* argv[]) {
         std::cerr << "Invalid arguments: " << command.error << '\n';return 2;
     }
     if (command.help) {
-        std::cout << "Usage: voxel.exe [--world classic|uplands|strata] [--seed N] [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
+        std::cout << "Usage: voxel.exe [--world classic|uplands|strata|hollows] [--seed N] [--no-frustum] [--benchmark overview|away [--benchmark-scene arena|islands8|islands64] [--no-vsync] [--gpu-timing] [--host-timing]]" << '\n';return 0;
     }
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO

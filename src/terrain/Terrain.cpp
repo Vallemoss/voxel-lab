@@ -48,6 +48,30 @@ int octave(std::uint32_t seed, int x, int z, int spacing) {
     return static_cast<int>((row(v.cell)*(scale-wz) + row(v.cell+1)*wz)/(scale*scale));
 }
 
+// Each Y plane samples its own X/Z lattice. Keep the rounding order fixed.
+constexpr int CaveStep = 7;
+int cavePlane(std::uint32_t seed, int x, int z, int plane) {
+    return octave(seed ^ 0x13a4f67bu ^ (std::uint32_t(plane)*0x27d4eb2du), x, z, 12);
+}
+
+bool caveOpening(int lower, int upper, int local) {
+    constexpr int scale = CaveStep*CaveStep*CaveStep;
+    const int w = local*local*(3*CaveStep-2*local);
+    return lower*(scale-w) + upper*w > 158*scale;
+}
+
+// Preserve three basal cells and a small column of support near the spawn point.
+bool protectedColumn(int x, int z) {
+    return x >= -3 && x <= 3 && z >= -3 && z <= 3;
+}
+
+bool carved(std::uint32_t seed, const GridPosition& p) {
+    if (p.y < 3 || protectedColumn(p.x,p.z)) return false;
+    const int plane = p.y / CaveStep;
+    return caveOpening(cavePlane(seed,p.x,p.z,plane), cavePlane(seed,p.x,p.z,plane+1),
+                       p.y % CaveStep);
+}
+
 int relief(std::uint32_t seed, int x, int z) {
     struct Layer { int spacing, weight; std::uint32_t salt; };
     constexpr std::array<Layer,4> layers{{
@@ -75,13 +99,14 @@ const char* terrainName(TerrainProfile profile) {
         case TerrainProfile::Classic: return "classic";
         case TerrainProfile::Uplands: return "uplands";
         case TerrainProfile::Strata: return "strata";
+        case TerrainProfile::Hollows: return "hollows";
     }
     return "invalid";
 }
 
 bool validTerrainSettings(const TerrainSettings& settings) {
     return (settings.profile == TerrainProfile::Classic || settings.profile == TerrainProfile::Uplands
-            || settings.profile == TerrainProfile::Strata)
+            || settings.profile == TerrainProfile::Strata || settings.profile == TerrainProfile::Hollows)
         && settings.minimumSurfaceY>=0
         && settings.maximumSurfaceY>=settings.minimumSurfaceY
         && settings.maximumSurfaceY<=TerrainMaximumSurfaceY;
@@ -114,8 +139,11 @@ bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height
 
 BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& position, int height) {
     if (position.y < 0 || position.y > height) return BlockType::Air;
+    if (settings.profile == TerrainProfile::Hollows && carved(settings.seed,position))
+        return BlockType::Air;
     if (position.y == height) return BlockType::Grass;
-    if (settings.profile == TerrainProfile::Strata && position.y < height - 2)
+    if ((settings.profile == TerrainProfile::Strata || settings.profile == TerrainProfile::Hollows)
+        && position.y < height - 2)
         return BlockType::Slate;
     return BlockType::Dirt;
 }

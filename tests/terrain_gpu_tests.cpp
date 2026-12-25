@@ -159,7 +159,9 @@ void panelBenchmark(GLFWwindow* window, const RendererState& renderer, const Cam
 
 int main(int argc, char** argv) {
     const bool measure = argc >= 2 && std::string_view(argv[1]) == "--panel-benchmark";
-    if (argc > 3 || (!measure && argc != 1 && (argc != 3 || std::string_view(argv[1]) != "--frames"))) return 2;
+    const bool terrainFrame = argc == 3 && std::string_view(argv[1]) == "--world-frame";
+    if (terrainFrame && std::filesystem::exists(argv[2])) return 3;
+    if (argc > 3 || (!measure && !terrainFrame && argc != 1 && (argc != 3 || std::string_view(argv[1]) != "--frames"))) return 2;
     if (!glfwInit()) {
         return 1;
     }
@@ -175,7 +177,7 @@ int main(int argc, char** argv) {
     glfwSwapInterval(0);
     std::cout << "GPU: " << glGetString(GL_RENDERER) << '\n';
 
-    TerrainStream stream;
+    TerrainStream stream(terrainFrame ? terrainPreset(TerrainProfile::Hollows,1337) : TerrainSettings{});
     PlayerBody player;
     auto& world = stream.regions.active;
     assert(resetTerrainStream(stream, player) == StreamStatus::Updated);
@@ -187,6 +189,30 @@ int main(int argc, char** argv) {
     const auto direction = glm::normalize(glm::vec3(0, 8, 0) - camera.position);
     camera.yawDegrees = glm::degrees(std::atan2(direction.z, direction.x));
     camera.pitchDegrees = glm::degrees(std::asin(direction.y));
+    if (terrainFrame) {
+        glfwSetWindowSize(window, 960, 540);
+        glfwPollEvents();
+        glfwSwapBuffers(window);
+        int w = 0, h = 0;
+        glfwGetFramebufferSize(window, &w, &h);
+        assert(w == 960 && h == 540);
+        camera.position = {18, 24, 20};
+        camera.yawDegrees = -130;
+        camera.pitchDegrees = -38;
+        drawFrame(renderer, camera, {}, w, h);
+        std::vector<unsigned char> pixels(w*h*4);
+        glReadBuffer(GL_BACK);
+        glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+        assert(glGetError() == GL_NO_ERROR);
+        std::ofstream output(argv[2],std::ios::binary);
+        output.write(reinterpret_cast<const char*>(pixels.data()),pixels.size());
+        output.close();
+        assert(output.good());
+        shutdownRenderer(renderer);
+        glfwDestroyWindow(window);
+        glfwTerminate();
+        return 0;
+    }
     if (measure) {
         panelBenchmark(window, renderer, camera, argc == 3 ? argv[2] : nullptr);
         shutdownRenderer(renderer);
