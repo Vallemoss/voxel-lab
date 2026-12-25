@@ -5,6 +5,7 @@
 #include "Renderer.hpp"
 #include "FeatureRenderer.hpp"
 #include "FluidRenderer.hpp"
+#include "WaterEffectRenderer.hpp"
 #include "Atlas.hpp"
 #include "HorizonRenderer.hpp"
 #include "diagnostics/DebugView.hpp"
@@ -355,7 +356,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     layout(location = 2) in vec2 distantUv;
     layout(location = 3) in uint distantFlags;
     layout(location=4) in vec3 instancePosition;
-    uniform bool distantMesh,featureMesh,instancedMesh;
+    uniform bool distantMesh,featureMesh,instancedMesh,waterEffectMesh;
+    uniform vec3 billboardRight;
     out vec2 uv;
     flat out vec3 faceNormal;
     out vec3 worldPosition;
@@ -367,6 +369,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
 
     void main() {
         vec3 position = (distantMesh||featureMesh) ? distantPosition : vec3(float(corner&31u),float((corner>>5u)&31u),float((corner>>10u)&31u))-vec3(0.5);
+        if(waterEffectMesh&&(distantFlags>>3u)==25u)position=position.x*billboardRight+vec3(0,position.y,0);
         if(instancedMesh)position+=instancePosition;
         gl_Position = projection * view * model * vec4(position, 1.0);
         uv = (distantMesh||featureMesh) ? distantUv : vec2(float((corner>>15u)&1u),float((corner>>16u)&1u));
@@ -381,7 +384,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     in vec2 uv;
     flat in vec3 faceNormal;
     in vec3 worldPosition;
-    uniform bool lightingEnabled,fogEnabled,distantMesh,horizonFog,fluidMesh;
+    uniform bool lightingEnabled,fogEnabled,distantMesh,horizonFog,fluidMesh,waterEffectMesh;
+    uniform ivec2 waterEffectFrames;
     uniform ivec4 liquidFrames;
     uniform vec3 detailedMin,detailedMax;
     uniform int volumeColumnCount;
@@ -404,9 +408,11 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         uint layer=material;
         if(material==14u)layer=uint(abs(faceNormal.y)>.5?liquidFrames.x:liquidFrames.z);
         if(material==15u)layer=uint(abs(faceNormal.y)>.5?liquidFrames.y:liquidFrames.w);
+        if(material==25u)layer=uint(waterEffectFrames.x);
+        if(material==26u)layer=uint(waterEffectFrames.y);
         vec4 base = texture(blockAtlas, vec3(uv,float(layer)));
         if(fluidMesh&&material==14u)base.a=.72;
-        if(base.a<0.5)discard;
+        if(base.a<(waterEffectMesh?.01:.5))discard;
         if(lightingEnabled&&material!=15u) {
             vec3 normal=distantMesh&&!gl_FrontFacing?-faceNormal:faceNormal;
             float diffuse=max(dot(normal,sunDirection),0.0);
@@ -442,6 +448,9 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         renderer.volumeColumnsLocation=glGetUniformLocation(renderer.shaderProgram,"volumeColumns");
         renderer.debugMaterialLocation=glGetUniformLocation(renderer.shaderProgram,"debugMaterialOutput");
         renderer.horizonFogLocation=glGetUniformLocation(renderer.shaderProgram,"horizonFog");
+        renderer.waterEffectLocation=glGetUniformLocation(renderer.shaderProgram,"waterEffectMesh");
+        renderer.waterEffectFramesLocation=glGetUniformLocation(renderer.shaderProgram,"waterEffectFrames");
+        renderer.billboardLocation=glGetUniformLocation(renderer.shaderProgram,"billboardRight");
         renderer.fluidLocation=glGetUniformLocation(renderer.shaderProgram,"fluidMesh");
         renderer.liquidFramesLocation=glGetUniformLocation(renderer.shaderProgram,"liquidFrames");
         renderer.featureLocation=glGetUniformLocation(renderer.shaderProgram,"featureMesh");
@@ -712,6 +721,8 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     glDisable(GL_POLYGON_OFFSET_FILL);
     drawSurfaceFeatures(renderer,counters);
     drawFluids(renderer,{camera.position.x,camera.position.y,camera.position.z},frustum,counters);
+    const auto right=glm::normalize(glm::cross(forward,camera.worldUp));
+    drawWaterEffects(renderer,{right.x,right.y,right.z},counters);
     if(renderer.showChunkBorders&&renderer.bordersReady){
         glUseProgram(renderer.lineProgram);glBindVertexArray(renderer.borderVao);glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);
         const auto transform=projection*view;glUniformMatrix4fv(renderer.lineTransformLocation,1,GL_FALSE,glm::value_ptr(transform));
@@ -724,6 +735,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
 }
 
 void shutdownRenderer(RendererState& renderer) {
+    releaseWaterEffects(renderer);
     releaseSurfaceFeatures(renderer);
     releaseVolumeRenderer(renderer);
     glDeleteVertexArrays(1,&renderer.borderVao);glDeleteBuffers(1,&renderer.borderVbo);renderer.borderVao=renderer.borderVbo=0;renderer.bordersReady=false;

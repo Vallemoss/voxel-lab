@@ -334,3 +334,10 @@ foreach(target voxel exploration_benchmark terrain_gpu_tests wide_world_benchmar
   target_sources(${target} PRIVATE src/render/FluidRenderer.cpp)
  endif()
 endforeach()
+
+target_sources(voxel_features PRIVATE src/render/WaterEffects.cpp)
+foreach(target voxel exploration_benchmark terrain_gpu_tests wide_world_benchmark underground_benchmark)
+ if(TARGET ${target})
+  target_sources(${target} PRIVATE src/render/WaterEffectRenderer.cpp)
+ endif()
+endforeach()

@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 82,
+  "cpp_cases": 83,
   "cases": [
     {
       "group": "diagnostics",
@@ -480,6 +480,12 @@
       "group": "render",
       "case": "fluid_surface_seams",
       "path": "tests/render/fluid_surface_seams_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "waterfall_impact_effects",
+      "path": "tests/render/waterfall_impact_effects_tests.cpp",
       "previous": null
     }
   ],

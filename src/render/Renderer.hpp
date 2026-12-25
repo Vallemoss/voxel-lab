@@ -72,6 +72,10 @@ struct RendererState {
  GLint featureLocation=-1,instancedLocation=-1;
  GLint fluidLocation=-1,liquidFramesLocation=-1;
  double animationSeconds=0;
+ std::array<PlantGpu,2> waterFx;
+ bool waterEffectsReady=false,waterEffectsDirty=true;
+ HorizonKey waterEffectAnchor{};double waterEffectEyeY=0;
+ GLint waterEffectLocation=-1,waterEffectFramesLocation=-1,billboardLocation=-1;
  std::map<HorizonKey,std::vector<GpuChunkMesh>> volumeColumns;
  std::optional<HorizonKey> volumePendingKey;
  std::vector<GpuChunkMesh> volumePending;

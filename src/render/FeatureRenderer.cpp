@@ -21,6 +21,8 @@ bool upload(PlantGpu& g,const PlantGeometry& mesh){
  glBindVertexArray(0);g.count=GLsizei(mesh.indices.size());return glGetError()==GL_NO_ERROR;
 }
 }
+bool uploadFeaturePrototype(PlantGpu& gpu,const PlantGeometry& mesh){return upload(gpu,mesh);}
+void releaseFeaturePrototype(PlantGpu& gpu){release(gpu);}
 bool updateSurfaceFeatures(RendererState& r,const TerrainRegionSet& source,const std::array<double,3>& eye){
  try{
   auto center=splitBlockPosition({int(std::floor(eye[0]/4))*4,0,int(std::floor(eye[2]/4))*4}).chunk;

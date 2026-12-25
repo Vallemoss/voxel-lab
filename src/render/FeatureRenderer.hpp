@@ -6,4 +6,6 @@
 #include "Renderer.hpp"
 bool updateSurfaceFeatures(RendererState&,const TerrainRegionSet&,const std::array<double,3>& eye);
 void drawSurfaceFeatures(const RendererState&,RenderCounters&);
+bool uploadFeaturePrototype(PlantGpu&,const PlantGeometry&);
+void releaseFeaturePrototype(PlantGpu&);
 void releaseSurfaceFeatures(RendererState&);

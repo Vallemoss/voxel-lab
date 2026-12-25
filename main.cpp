@@ -29,6 +29,7 @@
 #include "src/player/PlayerView.hpp"
 #include "src/player/BlockInventory.hpp"
 #include "src/render/FeatureRenderer.hpp"
+#include "src/render/WaterEffectRenderer.hpp"
 #include "src/diagnostics/RenderBenchmark.hpp"
 #include "src/diagnostics/BenchmarkScene.hpp"
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
@@ -359,7 +360,7 @@ int main(int argc,char* argv[]) {
             if(edit.status==EditStatus::Applied&&edit.action==EditAction::Break)collectBrokenBlock(inventory,edit.before);
             // Reverting the last edit in a region can free a cache slot.
             if (terrain && edit.status == EditStatus::Applied) {
-                renderer.featuresDirty=true;
+                {renderer.featuresDirty=true;renderer.waterEffectsDirty=true;}
                 if(!refreshVolumeEdit(renderer,stream.regions,edit.position)){applicationFailed=true;break;}
                 invalidateHorizon(renderer.horizon,edit.position);
                 if(!rebaseTerrainEdit(loading,edit.position,edit.before,edit.after))loading.cancel();
@@ -424,7 +425,7 @@ int main(int argc,char* argv[]) {
         }
         const bool selectionPrintWasDownForFrame = selectionPrintWasDown;
         selectionPrintWasDown = printSelection;
-        if(meshUpdates.rebuiltChunks)renderer.featuresDirty=true;
+        if(meshUpdates.rebuiltChunks){renderer.featuresDirty=true;renderer.waterEffectsDirty=true;}
         if(terrain&&hasSignedTerrain(terrainSettings.profile)&&!updateVolumeRenderer(renderer,stream.regions,stream.center,view.eye,2)){applicationFailed=true;break;}
         if(terrain)renderer.horizon.source=&stream.regions;
         if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,input.viewDistance,horizonWorkBudget(renderer.horizon,loading.job.has_value()),input.frameSeconds)) {
@@ -443,6 +444,7 @@ int main(int argc,char* argv[]) {
             }
         }
         if(terrain&&!updateSurfaceFeatures(renderer,stream.regions,view.eye)){applicationFailed=true;break;}
+        if(terrain&&!updateWaterEffects(renderer,world,view.eye)){applicationFailed=true;break;}
         const RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         if (printSelection && !selectionPrintWasDownForFrame) {
             std::cout << "Chunk meshes: considered " << counters.meshesConsidered << "; submitted "
