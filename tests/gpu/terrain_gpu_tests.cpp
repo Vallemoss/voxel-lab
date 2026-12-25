@@ -338,7 +338,7 @@ int main(int argc, char** argv) {
     if(cave){
         for(int y=-32;y<0;++y)for(int z=-1;z<=1;++z)for(int x=-32;x<32;++x)assert(setBlock(world,x,y,z,BlockType::Air));
         sync(renderer,world);renderer.farPlane=240;
-        const auto eye=worldToRenderPoint({70,-24,3});camera.position={float(eye[0]),float(eye[1]),float(eye[2])};
+        const auto eye=worldToRenderPoint({0,-24,0});camera.position={float(eye[0]),float(eye[1]),float(eye[2])};
         camera.yawDegrees=0;camera.pitchDegrees=89.9f;
         renderer.horizon.source=&stream.regions;
         for(int i=0;i<5000&&renderer.horizon.coverage<12;++i)assert(updateHorizonRenderer(renderer,stream.regions.settings,stream.center,{0,-24,0},12,64));

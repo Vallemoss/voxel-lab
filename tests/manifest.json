@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 87,
+  "cpp_cases": 88,
   "cases": [
     {
       "group": "diagnostics",
@@ -510,6 +510,12 @@
       "group": "render",
       "case": "camera_visual_coverage",
       "path": "tests/render/camera_visual_coverage_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "cave_lod_density",
+      "path": "tests/render/cave_lod_density_tests.cpp",
       "previous": null
     }
   ],

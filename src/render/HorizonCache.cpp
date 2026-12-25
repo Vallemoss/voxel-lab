@@ -24,13 +24,13 @@ void updateCoverage(HorizonCache& c){while(c.coverage<c.radius&&completeRing(c,c
 bool requestHorizon(HorizonCache& c,const TerrainSettings& settings,int x,int z,int radius) {
  constexpr int bound=std::numeric_limits<int>::max()/16-40;
  if(!validViewDistance(radius)||!validTerrainSettings(settings)||x < -bound||x>bound||z < -bound||z>bound)return false;
- const bool changed=!c.initialized||!sameSettings(c.settings,settings);
+ const bool changed=!c.initialized||!sameSettings(c.settings,settings)||c.wantVolume!=c.volumeMode;
  if(!changed&&x==c.centerX&&z==c.centerZ&&radius==c.radius&&c.dirty.empty())return true;
  try {
   std::vector<HorizonRequest> queue;queue.reserve((2*radius+1)*(2*radius+1));
   for(int dz=-radius;dz<=radius;++dz)for(int dx=-radius;dx<=radius;++dx){
    const int ring=std::max(std::abs(dx),std::abs(dz));
-   const int step=ring<=3?1:ring<=8?2:4;
+   const int step=c.wantVolume?4:ring<=8?1:ring<=16?2:4;
    HorizonKey key{x+dx,z+dz};auto old=c.tiles.find(key);
    if(changed||old==c.tiles.end()||old->second.mesh.step!=step||c.dirty.contains(key))queue.push_back({key,step});
   }
@@ -41,7 +41,7 @@ bool requestHorizon(HorizonCache& c,const TerrainSettings& settings,int x,int z,
   if(changed){c.tiles.clear();c.dirty.clear();}
   else for(auto it=c.tiles.begin();it!=c.tiles.end();)if(!inside(it->first,x,z,radius))it=c.tiles.erase(it);else ++it;
   for(auto it=c.dirty.begin();it!=c.dirty.end();)if(!inside(*it,x,z,radius))it=c.dirty.erase(it);else ++it;
-  c.settings=settings;c.centerX=x;c.centerZ=z;c.radius=radius;c.coverage=-1;c.initialized=true;
+  c.settings=settings;c.centerX=x;c.centerZ=z;c.radius=radius;c.coverage=-1;c.initialized=true;c.volumeMode=c.wantVolume;
   c.queue.swap(queue);c.cursor=0;updateCoverage(c);
   return true;
  }catch(const std::bad_alloc&){return false;}
@@ -52,7 +52,7 @@ HorizonProgress advanceHorizon(HorizonCache& c,std::size_t budget,double cpuBudg
   const auto start=std::chrono::steady_clock::now();
   for(std::size_t done=0;done<budget&&c.cursor<c.queue.size();++done){
    if(done&&cpuBudgetMilliseconds>0&&std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count()>=cpuBudgetMilliseconds)break;
-   const auto request=c.queue[c.cursor];auto mesh=buildHorizonMesh(c.settings,request.key[0],request.key[1],request.step,c.source);
+   const auto request=c.queue[c.cursor];auto mesh=c.volumeMode?buildCaveHorizonMesh(c.settings,request.key[0],request.key[1],c.source):buildHorizonMesh(c.settings,request.key[0],request.key[1],request.step,c.source);
    if(!mesh.ready)return HorizonProgress::Failed;
    HorizonTile tile{std::move(mesh),++c.serial};c.tiles.insert_or_assign(request.key,std::move(tile));c.dirty.erase(request.key);++c.cursor;
   }

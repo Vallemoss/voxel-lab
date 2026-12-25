@@ -38,7 +38,11 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  for(double coordinate:eye)if(!std::isfinite(coordinate)||coordinate<std::numeric_limits<int>::min()+1024.0||coordinate>std::numeric_limits<int>::max()-1024.0)return false;
  const auto chunk=splitBlockPosition({int(std::floor(eye[0]+0.5)),0,int(std::floor(eye[2]+0.5))}).chunk;
  auto& c=r.horizon;
- const bool changed=!c.initialized||c.centerX!=chunk.x||c.centerZ!=chunk.z||c.radius!=radius||c.settings.seed!=settings.seed||c.settings.profile!=settings.profile||c.settings.minimumSurfaceY!=settings.minimumSurfaceY||c.settings.maximumSurfaceY!=settings.maximumSurfaceY;
+ int surface=0;
+ if(hasSignedTerrain(settings.profile)&&sampleTerrainHeight(settings,int(std::floor(eye[0]+.5)),int(std::floor(eye[2]+.5)),surface)){
+  double depth=surface-eye[1];c.wantVolume=c.wantVolume?depth>4:depth>8;
+ }else c.wantVolume=false;
+ const bool changed=c.wantVolume!=c.volumeMode||!c.initialized||c.centerX!=chunk.x||c.centerZ!=chunk.z||c.radius!=radius||c.settings.seed!=settings.seed||c.settings.profile!=settings.profile||c.settings.minimumSurfaceY!=settings.minimumSurfaceY||c.settings.maximumSurfaceY!=settings.maximumSurfaceY;
  if(!requestHorizon(c,settings,chunk.x,chunk.z,radius))return false;
  if(changed)for(auto it=r.horizonMeshes.begin();it!=r.horizonMeshes.end();) {
   if(!c.tiles.contains(it->first)){release(it->second);it=r.horizonMeshes.erase(it);}else ++it;

@@ -252,7 +252,7 @@ endif()
 add_executable(signed_generation_benchmark tools/signed_generation_benchmark.cpp)
 target_link_libraries(signed_generation_benchmark PRIVATE voxel_terrain)
 
-add_library(voxel_horizon STATIC src/render/HorizonMesh.cpp src/render/HorizonCache.cpp)
+add_library(voxel_horizon STATIC src/render/HorizonMesh.cpp src/render/HorizonCache.cpp src/render/CaveHorizon.cpp)
 target_include_directories(voxel_horizon PUBLIC src)
 target_link_libraries(voxel_horizon PUBLIC voxel_terrain voxel_bounds voxel_world voxel_terrain_regions)
 target_compile_options(voxel_horizon PRIVATE -Wall -Wextra -Wpedantic)

@@ -12,7 +12,7 @@ struct HorizonColumn {int height=0;BlockType type=BlockType::Air;};
 struct HorizonVertex {float x,y,z,u,v;std::uint32_t flags;};
 static_assert(sizeof(HorizonVertex)==24);
 struct HorizonMesh {
- bool ready=false;
+ bool ready=false,volumetric=false;
  int chunkX=0,chunkZ=0,step=1;
  Bounds3 bounds;
  std::vector<HorizonVertex> vertices;
@@ -21,3 +21,5 @@ struct HorizonMesh {
 };
 bool sampleHorizonColumn(const TerrainSettings&,int x,int z,HorizonColumn&,const TerrainRegionSet* source=nullptr);
 HorizonMesh buildHorizonMesh(const TerrainSettings&,int chunkX,int chunkZ,int step,const TerrainRegionSet* source=nullptr);
+
+HorizonMesh buildCaveHorizonMesh(const TerrainSettings&,int chunkX,int chunkZ,const TerrainRegionSet* source=nullptr);
