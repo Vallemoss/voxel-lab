@@ -19,3 +19,7 @@ build/
 # Local prototype worlds.
 /world-saves/
 *.vlw
+
+# Python tool caches.
+__pycache__/
+*.py[cod]

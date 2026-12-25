@@ -1,0 +1,420 @@
+{
+  "cpp_cases": 69,
+  "cases": [
+    {
+      "group": "diagnostics",
+      "case": "benchmark_scene",
+      "path": "tests/diagnostics/benchmark_scene.cpp",
+      "previous": "tests\\benchmark_scene_tests.cpp"
+    },
+    {
+      "group": "diagnostics",
+      "case": "benchmark",
+      "path": "tests/diagnostics/benchmark.cpp",
+      "previous": "tests\\benchmark_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "bounds",
+      "path": "tests/render/bounds.cpp",
+      "previous": "tests\\bounds_tests.cpp"
+    },
+    {
+      "group": "persistence",
+      "case": "save_validation",
+      "path": "tests/persistence/save_contracts.cpp",
+      "previous": "tests\\checkpoint_58_tests.cpp"
+    },
+    {
+      "group": "persistence",
+      "case": "portable_codec",
+      "path": "tests/persistence/save_contracts.cpp",
+      "previous": "tests\\checkpoint_59_tests.cpp"
+    },
+    {
+      "group": "persistence",
+      "case": "decode_failures",
+      "path": "tests/persistence/save_contracts.cpp",
+      "previous": "tests\\checkpoint_60_tests.cpp"
+    },
+    {
+      "group": "persistence",
+      "case": "exclusive_files",
+      "path": "tests/persistence/save_files.cpp",
+      "previous": "tests\\checkpoint_61_tests.cpp"
+    },
+    {
+      "group": "persistence",
+      "case": "edit_capture",
+      "path": "tests/persistence/save_snapshots.cpp",
+      "previous": "tests\\checkpoint_62_tests.cpp"
+    },
+    {
+      "group": "persistence",
+      "case": "edit_restore",
+      "path": "tests/persistence/save_snapshots.cpp",
+      "previous": "tests\\checkpoint_63_tests.cpp"
+    },
+    {
+      "group": "persistence",
+      "case": "save_compatibility",
+      "path": "tests/persistence/save_snapshots.cpp",
+      "previous": "tests\\checkpoint_64_tests.cpp"
+    },
+    {
+      "group": "persistence",
+      "case": "save_inspection",
+      "path": "tests/persistence/save_contracts.cpp",
+      "previous": "tests\\checkpoint_65_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "climate_fields",
+      "path": "tests/terrain/climate_fields.cpp",
+      "previous": "tests\\checkpoint_66_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "legacy_frontier",
+      "path": "tests/terrain/profile_compatibility.cpp",
+      "previous": "tests\\checkpoint_67_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "soil_coverage",
+      "path": "tests/terrain/profile_compatibility.cpp",
+      "previous": "tests\\checkpoint_69_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "asset_density",
+      "path": "tests/render/texture_contracts.cpp",
+      "previous": "tests\\checkpoint_70_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "stone_material",
+      "path": "tests/render/texture_contracts.cpp",
+      "previous": "tests\\checkpoint_71_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "packed_normals",
+      "path": "tests/render/packed_normals.cpp",
+      "previous": "tests\\checkpoint_72_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "day_clock",
+      "path": "tests/render/environment_contracts.cpp",
+      "previous": "tests\\checkpoint_73_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "solar_lighting",
+      "path": "tests/render/environment_contracts.cpp",
+      "previous": "tests\\checkpoint_74_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "sky_colors",
+      "path": "tests/render/environment_contracts.cpp",
+      "previous": "tests\\checkpoint_75_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "fog_colors",
+      "path": "tests/render/environment_contracts.cpp",
+      "previous": "tests\\checkpoint_76_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "environment_switches",
+      "path": "tests/render/environment_contracts.cpp",
+      "previous": "tests\\checkpoint_77_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "column_equivalence",
+      "path": "tests/terrain/profile_compatibility.cpp",
+      "previous": "tests\\checkpoint_78_tests.cpp"
+    },
+    {
+      "group": "diagnostics",
+      "case": "world_view_bounds",
+      "path": "tests/diagnostics/view_configuration.cpp",
+      "previous": "tests\\checkpoint_79_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "signed_generation",
+      "path": "tests/terrain/signed_world.cpp",
+      "previous": "tests\\checkpoint_80_tests.cpp"
+    },
+    {
+      "group": "persistence",
+      "case": "signed_save",
+      "path": "tests/persistence/save_snapshots.cpp",
+      "previous": "tests\\checkpoint_81_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "vertical_spawn",
+      "path": "tests/terrain/signed_world.cpp",
+      "previous": "tests\\checkpoint_82_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "distant_geometry",
+      "path": "tests/render/horizon_contracts.cpp",
+      "previous": "tests\\checkpoint_83_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "horizon_requests",
+      "path": "tests/render/horizon_contracts.cpp",
+      "previous": "tests\\checkpoint_84_tests.cpp"
+    },
+    {
+      "group": "diagnostics",
+      "case": "view_arguments",
+      "path": "tests/diagnostics/view_configuration.cpp",
+      "previous": "tests\\checkpoint_85_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "horizon_fog",
+      "path": "tests/render/horizon_contracts.cpp",
+      "previous": "tests\\checkpoint_86_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "edited_horizon",
+      "path": "tests/render/horizon_contracts.cpp",
+      "previous": "tests\\checkpoint_87_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "horizon_budget",
+      "path": "tests/render/horizon_contracts.cpp",
+      "previous": "tests\\checkpoint_88_tests.cpp"
+    },
+    {
+      "group": "world",
+      "case": "chunk",
+      "path": "tests/world/chunk.cpp",
+      "previous": "tests\\chunk_tests.cpp"
+    },
+    {
+      "group": "player",
+      "case": "collision",
+      "path": "tests/player/collision.cpp",
+      "previous": "tests\\collision_tests.cpp"
+    },
+    {
+      "group": "diagnostics",
+      "case": "debug_view",
+      "path": "tests/diagnostics/debug_view.cpp",
+      "previous": "tests\\diagnostics\\debug_view_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "deep_excavation",
+      "path": "tests/terrain/signed_world.cpp",
+      "previous": "tests\\terrain\\deep_excavation_tests.cpp"
+    },
+    {
+      "group": "player",
+      "case": "editing",
+      "path": "tests/player/editing.cpp",
+      "previous": "tests\\editing_tests.cpp"
+    },
+    {
+      "group": "diagnostics",
+      "case": "exploration",
+      "path": "tests/diagnostics/exploration.cpp",
+      "previous": "tests\\exploration_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "frustum",
+      "path": "tests/render/frustum.cpp",
+      "previous": "tests\\frustum_tests.cpp"
+    },
+    {
+      "group": "diagnostics",
+      "case": "gpu_timing",
+      "path": "tests/diagnostics/gpu_timing.cpp",
+      "previous": "tests\\gpu_timing_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "hollows",
+      "path": "tests/terrain/hollows.cpp",
+      "previous": "tests\\hollows_tests.cpp"
+    },
+    {
+      "group": "diagnostics",
+      "case": "host_timing",
+      "path": "tests/diagnostics/host_timing.cpp",
+      "previous": "tests\\host_timing_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "mesh",
+      "path": "tests/render/mesh.cpp",
+      "previous": "tests\\mesh_tests.cpp"
+    },
+    {
+      "group": "player",
+      "case": "movement",
+      "path": "tests/player/movement.cpp",
+      "previous": "tests\\movement_tests.cpp"
+    },
+    {
+      "group": "diagnostics",
+      "case": "performance",
+      "path": "tests/diagnostics/performance.cpp",
+      "previous": "tests\\performance_tests.cpp"
+    },
+    {
+      "group": "player",
+      "case": "physics",
+      "path": "tests/player/physics.cpp",
+      "previous": "tests\\physics_tests.cpp"
+    },
+    {
+      "group": "player",
+      "case": "player_editing",
+      "path": "tests/player/player_editing.cpp",
+      "previous": "tests\\player_editing_tests.cpp"
+    },
+    {
+      "group": "player",
+      "case": "player_scene",
+      "path": "tests/player/player_scene.cpp",
+      "previous": "tests\\player_scene_tests.cpp"
+    },
+    {
+      "group": "player",
+      "case": "raycast",
+      "path": "tests/player/raycast.cpp",
+      "previous": "tests\\raycast_tests.cpp"
+    },
+    {
+      "group": "diagnostics",
+      "case": "stats_panel",
+      "path": "tests/diagnostics/stats_panel.cpp",
+      "previous": "tests\\stats_panel_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "strata",
+      "path": "tests/terrain/strata.cpp",
+      "previous": "tests\\strata_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "surface_reference",
+      "path": "tests/render/surface_reference.cpp",
+      "previous": "tests\\surface_reference_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "surface",
+      "path": "tests/render/surface.cpp",
+      "previous": "tests\\surface_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "survey",
+      "path": "tests/terrain/survey.cpp",
+      "previous": "tests\\survey_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "terrain_chunk",
+      "path": "tests/terrain/terrain_chunk.cpp",
+      "previous": "tests\\terrain_chunk_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "terrain_column",
+      "path": "tests/terrain/terrain_column.cpp",
+      "previous": "tests\\terrain_column_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "terrain_regions",
+      "path": "tests/terrain/region_allocation_faults.cpp",
+      "previous": "tests\\terrain_regions_tests.cpp",
+      "isolated": true
+    },
+    {
+      "group": "terrain",
+      "case": "terrain_scene",
+      "path": "tests/terrain/terrain_scene.cpp",
+      "previous": "tests\\terrain_scene_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "terrain_stream",
+      "path": "tests/terrain/terrain_stream.cpp",
+      "previous": "tests\\terrain_stream_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "terrain",
+      "path": "tests/terrain/terrain.cpp",
+      "previous": "tests\\terrain_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "terrain_transition",
+      "path": "tests/terrain/terrain_transition.cpp",
+      "previous": "tests\\terrain_transition_tests.cpp"
+    },
+    {
+      "group": "render",
+      "case": "texture_quality",
+      "path": "tests/render/texture_quality.cpp",
+      "previous": "tests\\texture_quality_tests.cpp"
+    },
+    {
+      "group": "terrain",
+      "case": "uplands",
+      "path": "tests/terrain/uplands.cpp",
+      "previous": "tests\\uplands_tests.cpp"
+    },
+    {
+      "group": "player",
+      "case": "view",
+      "path": "tests/player/view.cpp",
+      "previous": "tests\\view_tests.cpp"
+    },
+    {
+      "group": "world",
+      "case": "world_changes",
+      "path": "tests/world/world_changes.cpp",
+      "previous": "tests\\world_changes_tests.cpp"
+    },
+    {
+      "group": "world",
+      "case": "world",
+      "path": "tests/world/world.cpp",
+      "previous": "tests\\world_tests.cpp"
+    }
+  ],
+  "standalone": [
+    "render/atlas_decode_tests.cpp",
+    "terrain/region_allocation_faults.cpp"
+  ],
+  "python_suites": [
+    "tools/texture_asset_tests.py",
+    "tools/compare_exploration_tests.py"
+  ],
+  "graphics_probe": "gpu/terrain_gpu_tests.cpp",
+  "external_tools": [
+    "mesh_worker_benchmark --check"
+  ]
+}
