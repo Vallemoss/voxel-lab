@@ -27,8 +27,8 @@ void face(HorizonMesh& m,int direction,unsigned material,float x0,float x1,float
  for(int i=0;i<4;++i){auto v=p[i];m.vertices.push_back({v[0],v[1],v[2],uv[i][0],uv[i][1],unsigned(direction)|(material<<3)});includePoint(m.bounds,{v[0],v[1],v[2]});}
  for(unsigned index:{0u,1u,2u,2u,3u,0u})m.indices.push_back(static_cast<std::uint16_t>(first+index));
 }
-void wall(HorizonMesh& m,int dir,const HorizonColumn& c,int neighbor,bool edge,float x0,float x1,float z0,float z1) {
- float top=c.height+0.5f,bottom=(edge?WorldMinimumY-0.5f:neighbor+0.5f);
+void wall(HorizonMesh& m,int dir,const HorizonColumn& c,int neighbor,float x0,float x1,float z0,float z1) {
+ float top=c.height+0.5f,bottom=neighbor+0.5f;
  if(top<=bottom)return;
  if(isFluid(c.type)){face(m,dir,blockFaceLayer(c.type,unsigned(dir)),x0,x1,std::max(bottom,top-1),top,z0,z1);if(bottom<top-1)face(m,dir,3,x0,x1,bottom,top-1,z0,z1);return;}
  if(c.type!=BlockType::Grass&&c.type!=BlockType::Dirt){face(m,dir,blockFaceLayer(c.type,unsigned(dir)),x0,x1,bottom,top,z0,z1);return;}
@@ -69,24 +69,49 @@ bool sampleHorizonColumn(const TerrainSettings& settings,int x,int z,HorizonColu
  return false;
 }
 HorizonMesh buildHorizonMesh(const TerrainSettings& settings,int cx,int cz,int step,const TerrainRegionSet* source) {
- HorizonMesh m;m.chunkX=cx;m.chunkZ=cz;m.step=step;
- if(!validTerrainSettings(settings)||(step!=1&&step!=2&&step!=4))return m;
+ HorizonMesh mesh;mesh.chunkX=cx;mesh.chunkZ=cz;mesh.step=step;
+ if(!validTerrainSettings(settings)||(step!=1&&step!=2&&step!=4))return mesh;
  const auto bx=std::int64_t(cx)*16,bz=std::int64_t(cz)*16;
- if(bx-4<std::numeric_limits<int>::min()||bz-4<std::numeric_limits<int>::min()||bx+20>std::numeric_limits<int>::max()||bz+20>std::numeric_limits<int>::max())return m;
- const int n=16/step,pitch=n+2;std::vector<HorizonColumn> grid(pitch*pitch);
- auto at=[&](int x,int z)->HorizonColumn&{return grid[(z+1)*pitch+x+1];};
- for(int z=-1;z<=n;++z)for(int x=-1;x<=n;++x){
-  if(!sampleHorizonColumn(settings,int(bx)+x*step+step/2,int(bz)+z*step+step/2,at(x,z),source))return m;
-  ++m.columnsSampled;
+ if(bx-4<INT32_MIN||bz-4<INT32_MIN||bx+20>INT32_MAX||bz+20>INT32_MAX)return mesh;
+ std::array<HorizonColumn,18*18> samples{};std::array<bool,18*18> sampled{};
+ bool valid=true;
+ auto sample=[&](int x,int z)->HorizonColumn {
+  const int index=(z+1)*18+x+1;
+  if(!sampled[index]){
+   valid&=sampleHorizonColumn(settings,int(bx)+x,int(bz)+z,samples[index],source);
+   sampled[index]=true;++mesh.columnsSampled;
+  }
+  return samples[index];
+ };
+ struct Patch {int x,z,w,d;HorizonColumn column;};
+ std::vector<Patch> patches;patches.reserve(256);
+ std::array<HorizonColumn,256> grid{};
+ auto patch=[&](int x,int z,int w,int d){
+  auto column=sample(x+w/2,z+d/2);patches.push_back({x,z,w,d,column});
+  for(int zz=z;zz<z+d;++zz)for(int xx=x;xx<x+w;++xx)grid[zz*16+xx]=column;
+ };
+ std::vector<int> edges{0,1};for(int p=1+step;p<15;p+=step)edges.push_back(p);edges.push_back(15);edges.push_back(16);
+ for(std::size_t zi=0;zi+1<edges.size();++zi)for(std::size_t xi=0;xi+1<edges.size();++xi){
+  int x=edges[xi],z=edges[zi],w=edges[xi+1]-x,d=edges[zi+1]-z;
+  if(x==0||x+w==16){for(int j=z;j<z+d;++j)patch(x,j,w,1);}
+  else if(z==0||z+d==16){for(int i=x;i<x+w;++i)patch(i,z,1,d);}
+  else patch(x,z,w,d);
  }
- m.vertices.reserve(n*n*4);m.indices.reserve(n*n*6);
- for(int z=0;z<n;++z)for(int x=0;x<n;++x){
-  const auto c=at(x,z);const float x0=x*step-0.5f,x1=x0+step,z0=z*step-0.5f,z1=z0+step;
-  face(m,2,blockFaceLayer(c.type,2),x0,x1,c.height+0.5f,c.height+0.5f,z0,z1);
-  wall(m,0,c,at(x+1,z).height,x==n-1,x0,x1,z0,z1);
-  wall(m,1,c,at(x-1,z).height,x==0,x0,x1,z0,z1);
-  wall(m,4,c,at(x,z+1).height,z==n-1,x0,x1,z0,z1);
-  wall(m,5,c,at(x,z-1).height,z==0,x0,x1,z0,z1);
+ if(!valid)return mesh;
+ auto at=[&](int x,int z){return x<0||x>=16||z<0||z>=16?sample(x,z):grid[z*16+x];};
+ for(auto p:patches){
+  const float x0=p.x-.5f,x1=x0+p.w,z0=p.z-.5f,z1=z0+p.d;
+  face(mesh,2,blockFaceLayer(p.column.type,2),x0,x1,p.column.height+.5f,p.column.height+.5f,z0,z1);
+  for(int dir:{0,1,4,5}){
+   int length=dir<2?p.d:p.w;
+   for(int begin=0;begin<length;){
+    auto neighbor=[&](int i){return dir==0?at(p.x+p.w,p.z+i).height:dir==1?at(p.x-1,p.z+i).height:dir==4?at(p.x+i,p.z+p.d).height:at(p.x+i,p.z-1).height;};
+    int height=neighbor(begin),end=begin+1;while(end<length&&neighbor(end)==height)++end;
+    const float a=begin,b=end;
+    wall(mesh,dir,p.column,height,dir<2?x0:x0+a,dir<2?x1:x0+b,dir<2?z0+a:z0,dir<2?z0+b:z1);
+    begin=end;
+   }
+  }
  }
- m.ready=true;return m;
+ mesh.ready=valid;return mesh;
 }

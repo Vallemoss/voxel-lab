@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 85,
+  "cpp_cases": 86,
   "cases": [
     {
       "group": "diagnostics",
@@ -498,6 +498,12 @@
       "group": "diagnostics",
       "case": "texture_arguments",
       "path": "tests/diagnostics/texture_arguments_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "surface_lod_boundaries",
+      "path": "tests/render/surface_lod_boundaries_tests.cpp",
       "previous": null
     }
   ],
