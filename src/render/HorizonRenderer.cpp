@@ -69,6 +69,7 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
  glUniform3fv(r.detailMinLocation,1,r.detailedMin.data());glUniform3fv(r.detailMaxLocation,1,r.detailedMax.data());
  for(const auto& [key,tile]:r.horizonMeshes) {
   counters.horizonGpuBytes+=tile.bytes;
+  if(r.volumeColumns.contains(key))continue;
   Bounds3 bounds;const auto translated=worldToRenderPoint({double(key[0])*16,0,double(key[1])*16});
   if(r.frustumCullingEnabled&&translateBounds(tile.bounds,translated,bounds)&&!mayIntersectFrustum(frustum,bounds))continue;
   const auto model=glm::translate(glm::mat4(1),glm::vec3(translated[0],translated[1],translated[2]));

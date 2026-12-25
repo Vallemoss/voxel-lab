@@ -388,8 +388,6 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     uniform ivec2 waterEffectFrames;
     uniform ivec4 liquidFrames;
     uniform vec3 detailedMin,detailedMax;
-    uniform int volumeColumnCount;
-    uniform vec4 volumeColumns[32];
     uniform bool debugMaterialOutput;
     uniform vec3 fogColor,cameraEye;
     uniform vec2 fogRange;
@@ -400,10 +398,6 @@ bool initializeRenderer(RendererState& renderer, World& world) {
 
     void main() {
         if(distantMesh && all(greaterThanEqual(worldPosition,detailedMin-vec3(0.001))) && all(lessThanEqual(worldPosition,detailedMax+vec3(0.001))))discard;
-        if(distantMesh)for(int i=0;i<volumeColumnCount;++i) {
-            vec4 column=volumeColumns[i];
-            if(worldPosition.x>=column.x && worldPosition.z>=column.y && worldPosition.x<=column.z && worldPosition.z<=column.w)discard;
-        }
         if(debugMaterialOutput){FragColor=vec4((float(material)+1.0)/255.0,0,0,1);return;}
         uint layer=material;
         if(material==14u)layer=uint(abs(faceNormal.y)>.5?liquidFrames.x:liquidFrames.z);
@@ -444,8 +438,6 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             return false;
         }
 
-        renderer.volumeCountLocation=glGetUniformLocation(renderer.shaderProgram,"volumeColumnCount");
-        renderer.volumeColumnsLocation=glGetUniformLocation(renderer.shaderProgram,"volumeColumns");
         renderer.debugMaterialLocation=glGetUniformLocation(renderer.shaderProgram,"debugMaterialOutput");
         renderer.horizonFogLocation=glGetUniformLocation(renderer.shaderProgram,"horizonFog");
         renderer.waterEffectLocation=glGetUniformLocation(renderer.shaderProgram,"waterEffectMesh");
@@ -667,10 +659,6 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     glUseProgram(renderer.shaderProgram);
     glUniform1i(renderer.debugMaterialLocation,renderer.debugMaterialOutput);
     setFluidAnimations(renderer);
-    std::array<std::array<float,4>,32> columns{};std::size_t columnCount=0;
-    for(const auto& [key,meshes]:renderer.volumeColumns){(void)meshes;columns[columnCount++]={key[0]*16.0f-.501f,key[1]*16.0f-.501f,key[0]*16.0f+15.501f,key[1]*16.0f+15.501f};}
-    glUniform1i(renderer.volumeCountLocation,static_cast<GLint>(columnCount));
-    if(columnCount)glUniform4fv(renderer.volumeColumnsLocation,static_cast<GLsizei>(columnCount),columns.front().data());
     glUniform1i(renderer.horizonFogLocation,renderer.horizonEnabled);
     glUniform1i(renderer.distantLocation,GL_FALSE);
     const auto sun=sampleSun(renderer.environment.clock.phase);

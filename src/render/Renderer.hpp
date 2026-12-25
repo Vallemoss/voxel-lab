@@ -82,7 +82,7 @@ struct RendererState {
  int volumeNextY=-16;
  TerrainVisualCache volumeCpuCache;
  bool volumeCachingEnabled=true;
- GLint volumeCountLocation=-1,volumeColumnsLocation=-1,debugMaterialLocation=-1;
+ GLint debugMaterialLocation=-1;
  bool debugMaterialOutput=false;
  HorizonCache horizon;
  std::map<HorizonKey,GpuHorizonTile> horizonMeshes;
