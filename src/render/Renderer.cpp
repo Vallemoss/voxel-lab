@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "Renderer.hpp"
+#include "FeatureRenderer.hpp"
 #include "Atlas.hpp"
 #include "HorizonRenderer.hpp"
 #include "diagnostics/DebugView.hpp"
@@ -351,7 +352,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     layout(location = 1) in vec3 distantPosition;
     layout(location = 2) in vec2 distantUv;
     layout(location = 3) in uint distantFlags;
-    uniform bool distantMesh;
+    layout(location=4) in vec3 instancePosition;
+    uniform bool distantMesh,featureMesh,instancedMesh;
     out vec2 uv;
     flat out vec3 faceNormal;
     out vec3 worldPosition;
@@ -362,12 +364,13 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     uniform mat4 projection;
 
     void main() {
-        vec3 position = distantMesh ? distantPosition : vec3(float(corner&31u),float((corner>>5u)&31u),float((corner>>10u)&31u))-vec3(0.5);
+        vec3 position = (distantMesh||featureMesh) ? distantPosition : vec3(float(corner&31u),float((corner>>5u)&31u),float((corner>>10u)&31u))-vec3(0.5);
+        if(instancedMesh)position+=instancePosition;
         gl_Position = projection * view * model * vec4(position, 1.0);
-        uv = distantMesh ? distantUv : vec2(float((corner>>15u)&1u),float((corner>>16u)&1u));
-        material = distantMesh ? distantFlags >> 3u : (corner>>20u)&255u;
+        uv = (distantMesh||featureMesh) ? distantUv : vec2(float((corner>>15u)&1u),float((corner>>16u)&1u));
+        material = (distantMesh||featureMesh) ? distantFlags >> 3u : (corner>>20u)&255u;
         const vec3 normals[6]=vec3[6](vec3(1,0,0),vec3(-1,0,0),vec3(0,1,0),vec3(0,-1,0),vec3(0,0,1),vec3(0,0,-1));
-        faceNormal=normals[int(distantMesh ? distantFlags&7u : (corner>>17u)&7u)];
+        faceNormal=normals[int((distantMesh||featureMesh) ? distantFlags&7u : (corner>>17u)&7u)];
         worldPosition=vec3(model*vec4(position,1.0));
     }
     )GLSL";
@@ -432,6 +435,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         renderer.volumeColumnsLocation=glGetUniformLocation(renderer.shaderProgram,"volumeColumns");
         renderer.debugMaterialLocation=glGetUniformLocation(renderer.shaderProgram,"debugMaterialOutput");
         renderer.horizonFogLocation=glGetUniformLocation(renderer.shaderProgram,"horizonFog");
+        renderer.featureLocation=glGetUniformLocation(renderer.shaderProgram,"featureMesh");
+        renderer.instancedLocation=glGetUniformLocation(renderer.shaderProgram,"instancedMesh");
         renderer.distantLocation=glGetUniformLocation(renderer.shaderProgram,"distantMesh");
         renderer.detailMinLocation=glGetUniformLocation(renderer.shaderProgram,"detailedMin");
         renderer.detailMaxLocation=glGetUniformLocation(renderer.shaderProgram,"detailedMax");
@@ -695,6 +700,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
         drawHorizon(renderer,frustum,counters);
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
+    drawSurfaceFeatures(renderer,counters);
     if(renderer.showChunkBorders&&renderer.bordersReady){
         glUseProgram(renderer.lineProgram);glBindVertexArray(renderer.borderVao);glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);
         const auto transform=projection*view;glUniformMatrix4fv(renderer.lineTransformLocation,1,GL_FALSE,glm::value_ptr(transform));
@@ -707,6 +713,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
 }
 
 void shutdownRenderer(RendererState& renderer) {
+    releaseSurfaceFeatures(renderer);
     releaseVolumeRenderer(renderer);
     glDeleteVertexArrays(1,&renderer.borderVao);glDeleteBuffers(1,&renderer.borderVbo);renderer.borderVao=renderer.borderVbo=0;renderer.bordersReady=false;
     releaseHorizonRenderer(renderer);

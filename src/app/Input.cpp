@@ -72,6 +72,9 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
         if(down && !input.visualKeys[i])*visualValues[i]=!*visualValues[i];
         input.visualKeys[i]=down;
     }
+    const bool vegetationDown=glfwGetKey(window,GLFW_KEY_F2)==GLFW_PRESS;
+    if(vegetationDown&&!input.vegetationWasDown)input.vegetationMode=(input.vegetationMode+1)%3;
+    input.vegetationWasDown=vegetationDown;
     const bool viewDown=glfwGetKey(window,GLFW_KEY_F12)==GLFW_PRESS;
     if(viewDown&&!input.viewDistanceWasDown)input.viewDistance=nextViewDistance(input.viewDistance,glfwGetKey(window,GLFW_KEY_LEFT_SHIFT)==GLFW_PRESS||glfwGetKey(window,GLFW_KEY_RIGHT_SHIFT)==GLFW_PRESS);
     input.viewDistanceWasDown=viewDown;

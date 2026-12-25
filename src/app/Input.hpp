@@ -23,6 +23,7 @@ struct InputState {
     EditAction editAction = EditAction::None; // Reset and produced by each updateInput call
     BlockType placementType = BlockType::Grass;
     bool craftRequested=false,craftWasDown=false;
+    int vegetationMode=2;bool vegetationWasDown=false;
     CollisionVector requestedVelocity{}; // Horizontal units/s; physics applies the fixed tick
     double frameSeconds = 0.0; // Raw active time; the physics clock owns overload clamping
     bool jumpRequested = false;

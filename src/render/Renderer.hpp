@@ -11,6 +11,7 @@
 #include "HorizonCache.hpp"
 #include "TerrainVisual.hpp"
 #include "TextureQuality.hpp"
+#include "SurfaceFeatures.hpp"
 #include "world/WorldChanges.hpp"
 #include "diagnostics/Performance.hpp"
 #include "player/Raycast.hpp"
@@ -60,7 +61,13 @@ struct GpuHorizonTile {
  GLuint vao=0,vbo=0,ebo=0;std::uint64_t serial=0;
  Bounds3 bounds;std::size_t count=0,bytes=0;
 };
+struct PlantGpu {GLuint vao=0,vbo=0,ebo=0,instances=0;GLsizei count=0,instanceCount=0;};
 struct RendererState {
+ VegetationQuality vegetationMode=VegetationQuality::Off;
+ std::array<std::array<PlantGpu,5>,2> plants{};
+ bool featuresReady=false,featuresDirty=true;
+ HorizonKey featureAnchor{};double featureEyeY=0;
+ GLint featureLocation=-1,instancedLocation=-1;
  std::map<HorizonKey,std::vector<GpuChunkMesh>> volumeColumns;
  std::optional<HorizonKey> volumePendingKey;
  std::vector<GpuChunkMesh> volumePending;

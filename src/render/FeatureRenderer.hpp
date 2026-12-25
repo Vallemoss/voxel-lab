@@ -1,0 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#pragma once
+#include "Renderer.hpp"
+bool updateSurfaceFeatures(RendererState&,const TerrainRegionSet&,const std::array<double,3>& eye);
+void drawSurfaceFeatures(const RendererState&,RenderCounters&);
+void releaseSurfaceFeatures(RendererState&);
