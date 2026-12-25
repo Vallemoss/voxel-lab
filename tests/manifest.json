@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 94,
+  "cpp_cases": 95,
   "cases": [
     {
       "group": "diagnostics",
@@ -552,6 +552,12 @@
       "group": "render",
       "case": "incremental_plant_placement",
       "path": "tests/render/incremental_plant_placement_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "empty_visual_target",
+      "path": "tests/render/empty_visual_target_tests.cpp",
       "previous": null
     }
   ],

@@ -4,6 +4,7 @@
 
 #include "TerrainVisual.hpp"
 #include <array>
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 namespace {
@@ -30,7 +31,11 @@ bool readTerrainVisualChunk(const TerrainRegionSet& source,GridPosition key,Chun
 ChunkMeshData buildTerrainVisualMesh(const TerrainRegionSet& source,GridPosition key,TerrainVisualCache* cache) {
  constexpr std::array<GridPosition,7> offsets{{{0,0,0},{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}};
  std::array<Chunk,7> chunks;
- for(std::size_t i=0;i<offsets.size();++i){
+ if(!readTerrainVisualChunk(source,key,chunks[0],cache))return {};
+ if(std::none_of(chunks[0].blocks.begin(),chunks[0].blocks.end(),isOpaqueFullCube)){
+  ChunkMeshData empty;empty.status=SurfaceStatus::Ready;return empty;
+ }
+ for(std::size_t i=1;i<offsets.size();++i){
   auto d=offsets[i];auto x=std::int64_t(key.x)+d.x,y=std::int64_t(key.y)+d.y,z=std::int64_t(key.z)+d.z;
   if(x<std::numeric_limits<int>::min()||x>std::numeric_limits<int>::max()||y<std::numeric_limits<int>::min()||y>std::numeric_limits<int>::max()||z<std::numeric_limits<int>::min()||z>std::numeric_limits<int>::max())return {};
   if(!readTerrainVisualChunk(source,{int(x),int(y),int(z)},chunks[i],cache))return {};
