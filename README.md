@@ -11,9 +11,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven terrain streaming, safe spawn, back-face culling and frustum culling.
-- 43 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
+- 44 C++ tests, a comparison suite when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.65 adds the save_benchmark target. [World storage and generation](https://github.com/Vallemoss/voxel-lab/wiki/World-Storage) documents the implementation and tests.
+Checkpoint 3.66 adds independent seeded moisture and temperature fields on a smooth 64-cell lattice. [World storage and generation](https://github.com/Vallemoss/voxel-lab/wiki/World-Storage) documents the implementation and tests.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 

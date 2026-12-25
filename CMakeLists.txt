@@ -40,7 +40,7 @@ target_include_directories(voxel_world PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_world PRIVATE -Wall -Wextra -Wpedantic)
 
 # Seeded terrain sampling; no World allocation, graphics or mutable random state
-add_library(voxel_terrain STATIC src/terrain/Terrain.cpp src/terrain/TerrainChunk.cpp)
+add_library(voxel_terrain STATIC src/terrain/Terrain.cpp src/terrain/TerrainChunk.cpp src/terrain/Climate.cpp)
 target_include_directories(voxel_terrain PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_terrain PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -485,4 +485,12 @@ if(BUILD_TESTING)
     target_link_libraries(checkpoint_65_tests PRIVATE voxel_persistence)
     add_test(NAME checkpoint_65_data COMMAND checkpoint_65_tests)
     set_tests_properties(checkpoint_65_data PROPERTIES TIMEOUT 45)
+endif()
+
+if(BUILD_TESTING)
+    add_executable(checkpoint_66_tests tests/checkpoint_66_tests.cpp)
+    target_compile_options(checkpoint_66_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    target_link_libraries(checkpoint_66_tests PRIVATE voxel_persistence)
+    add_test(NAME checkpoint_66_data COMMAND checkpoint_66_tests)
+    set_tests_properties(checkpoint_66_data PROPERTIES TIMEOUT 45)
 endif()
