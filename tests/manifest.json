@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 97,
+  "cpp_cases": 98,
   "cases": [
     {
       "group": "diagnostics",
@@ -570,6 +570,12 @@
       "group": "render",
       "case": "batched_native_column",
       "path": "tests/render/batched_native_column_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "surface_cell_oracle",
+      "path": "tests/render/surface_cell_oracle_tests.cpp",
       "previous": null
     }
   ],

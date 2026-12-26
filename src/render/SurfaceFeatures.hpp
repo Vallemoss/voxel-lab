@@ -19,4 +19,4 @@ struct PlantPlacementCache {
 void invalidatePlantPlacement(PlantPlacementCache&,GridPosition);
 struct PlantGeometry {std::vector<HorizonVertex> vertices;std::vector<std::uint32_t> indices;};
 PlantGeometry buildPlantGeometry(const std::vector<unsigned char>& lowLayers,unsigned kind,bool volumetric);
-std::array<std::vector<PlantInstance>,5> gatherSurfacePlants(const TerrainRegionSet&,const std::array<double,3>& eye,int radius=24,TerrainVisualCache* cache=nullptr,PlantPlacementCache* placements=nullptr);
+std::array<std::vector<PlantInstance>,5> gatherSurfacePlants(const TerrainRegionSet&,const std::array<double,3>& eye,int radius=24,PlantPlacementCache* placements=nullptr);

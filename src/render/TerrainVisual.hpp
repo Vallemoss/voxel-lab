@@ -16,4 +16,6 @@ struct TerrainVisualCache {
 };
 bool readTerrainVisualChunk(const TerrainRegionSet&,GridPosition,Chunk&,TerrainVisualCache* =nullptr);
 ChunkMeshData buildTerrainVisualMesh(const TerrainRegionSet&,GridPosition,TerrainVisualCache* =nullptr);
+// The caller supplies the generated column height; stored cells always take precedence.
+BlockType readTerrainVisualCell(const TerrainRegionSet&,GridPosition,int generatedHeight);
 void invalidateTerrainVisualCache(TerrainVisualCache&,GridPosition block);

@@ -17,12 +17,12 @@ int run(){
  }
  TerrainRegionSet source(TerrainSettings{1337,0,0,TerrainProfile::Classic});
  assert(activateTerrainRegion(source,{0,0,0})==TerrainRegionStatus::Generated);
- TerrainVisualCache cache;auto first=gatherSurfacePlants(source,{8,2,8},8,&cache);
+ PlantPlacementCache cache;auto first=gatherSurfacePlants(source,{8,2,8},8,&cache);
  std::size_t count=0;PlantInstance candidate{};bool found=false;
  for(auto& kind:first){count+=kind.size();if(!kind.empty()){candidate=kind.front();found=true;}}
  assert(found);auto position=renderToWorldPoint({candidate.x,candidate.y,candidate.z});
  int x=int(std::floor(position[0]+.5)),z=int(std::floor(position[2]+.5));
- assert(setBlock(source.active,x,0,z,BlockType::Water));invalidateTerrainVisualCache(cache,{x,0,z});
+ assert(setBlock(source.active,x,0,z,BlockType::Water));invalidatePlantPlacement(cache,{x,0,z});
  auto second=gatherSurfacePlants(source,{8,2,8},8,&cache);std::size_t after=0;for(auto& kind:second)after+=kind.size();
  assert(after+1==count);
 return 0;

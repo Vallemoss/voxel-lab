@@ -42,14 +42,12 @@ PlantGeometry buildPlantGeometry(const std::vector<unsigned char>& layers,unsign
  const unsigned layer=kind==0?16:kind==1?17:17+kind;
  relief(result,layers,layer,0,volumetric);if(kind==1)relief(result,layers,18,1,volumetric);return result;
 }
-std::array<std::vector<PlantInstance>,5> gatherSurfacePlants(const TerrainRegionSet& source,const std::array<double,3>& eye,int radius,TerrainVisualCache* suppliedCache,PlantPlacementCache* placements){
+std::array<std::vector<PlantInstance>,5> gatherSurfacePlants(const TerrainRegionSet& source,const std::array<double,3>& eye,int radius,PlantPlacementCache* placements){
  std::array<std::vector<PlantInstance>,5> result;
  if(radius<1||radius>128)return result;
  for(double c:eye)if(!std::isfinite(c)||c<INT32_MIN+1024.0||c>INT32_MAX-1024.0)return result;
- TerrainVisualCache temporary;auto* cache=suppliedCache?suppliedCache:&temporary;
  if(placements){auto& old=placements->settings;auto& now=source.settings;
   if(!old||old->seed!=now.seed||old->profile!=now.profile||old->minimumSurfaceY!=now.minimumSurfaceY||old->maximumSurfaceY!=now.maximumSurfaceY){placements->cells.clear();old=now;}}
- auto cell=[&](int x,int y,int z){auto address=splitBlockPosition({x,y,z});Chunk chunk;if(!readTerrainVisualChunk(source,address.chunk,chunk,cache))return BlockType::Air;return getChunkBlock(chunk,address.local.x,address.local.y,address.local.z);};
  const int cx=int(std::floor(eye[0]+.5)),cz=int(std::floor(eye[2]+.5));
  const int x0=int(std::floor((cx-radius)/4.0)),x1=int(std::floor((cx+radius)/4.0));
  const int z0=int(std::floor((cz-radius)/4.0)),z1=int(std::floor((cz+radius)/4.0));
@@ -61,7 +59,7 @@ std::array<std::vector<PlantInstance>,5> gatherSurfacePlants(const TerrainRegion
   if(placements)if(auto it=placements->cells.find({tx,tz});it!=placements->cells.end()){placement=it->second;found=true;++placements->hits;}
   if(!found){
    int height;if(!sampleTerrainHeight(source.settings,x,z,height)||std::abs(height-eye[1])>160)continue;
-   if(cell(x,height,z)==BlockType::Grass&&cell(x,height+1,z)==BlockType::Air&&cell(x,height+2,z)==BlockType::Air){
+   if(readTerrainVisualCell(source,{x,height,z},height)==BlockType::Grass&&readTerrainVisualCell(source,{x,height+1,z},height)==BlockType::Air&&readTerrainVisualCell(source,{x,height+2,z},height)==BlockType::Air){
     unsigned choice=(hash>>20)&31,kind=choice<26?0:choice<31?1:2+(hash>>25)%3;
     auto origin=worldToRenderPoint({x+((hash>>12)&15)/64.0-.12,height+.5,z+((hash>>16)&15)/64.0-.12});
     placement=PlantPlacement{kind,height,{float(origin[0]),float(origin[1]),float(origin[2])}};

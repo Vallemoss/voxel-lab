@@ -36,7 +36,7 @@ bool updateSurfaceFeatures(RendererState& r,const TerrainRegionSet& source,const
   }
   if(!r.featuresDirty&&r.featureAnchor==anchor&&std::abs(eye[1]-r.featureEyeY)<4)return true;
   const std::array<double,3> anchorEye{anchor[0]*4.0+2,eye[1],anchor[1]*4.0+2};
-  auto instances=gatherSurfacePlants(source,anchorEye,r.horizonEnabled?FeaturePreloadRadius:24,&r.plantSourceCache,&r.plantPlacementCache);
+  auto instances=gatherSurfacePlants(source,anchorEye,r.horizonEnabled?FeaturePreloadRadius:24,&r.plantPlacementCache);
   for(unsigned kind=0;kind<5;++kind)for(unsigned mode=0;mode<2;++mode){
    auto& g=r.plants[mode][kind];
    std::vector<PlantInstance> near;
@@ -63,4 +63,4 @@ void drawSurfaceFeatures(const RendererState& r,RenderCounters& counters){
  glUniform1i(r.featureLodLocation,0);
  glEnable(GL_CULL_FACE);glUniform1i(r.featureLocation,GL_FALSE);glUniform1i(r.instancedLocation,GL_FALSE);
 }
-void releaseSurfaceFeatures(RendererState& r){for(auto& mode:r.plants)for(auto& g:mode)release(g);r.featuresReady=false;r.featuresDirty=true;r.plantSourceCache={};r.plantPlacementCache={};}
+void releaseSurfaceFeatures(RendererState& r){for(auto& mode:r.plants)for(auto& g:mode)release(g);r.featuresReady=false;r.featuresDirty=true;r.plantPlacementCache={};}

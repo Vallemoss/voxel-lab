@@ -69,3 +69,12 @@ ChunkMeshData buildTerrainVisualMesh(const TerrainRegionSet& source,GridPosition
 void invalidateTerrainVisualCache(TerrainVisualCache& cache,GridPosition block){
  auto key=splitBlockPosition(block).chunk;cache.chunks.erase({key.x,key.y,key.z});
 }
+
+BlockType readTerrainVisualCell(const TerrainRegionSet& source,GridPosition position,int generatedHeight){
+ auto address=splitBlockPosition(position);auto region=splitChunkPosition(address.chunk).region;
+ for(const auto* map:{&source.active.regions,&source.inactive}){
+  auto it=map->find({region.x,region.y,region.z});
+  if(it!=map->end())if(auto chunk=findRegionChunk(it->second,address.chunk))return getChunkBlock(*chunk,address.local.x,address.local.y,address.local.z);
+ }
+ return terrainLayer(source.settings,position,generatedHeight);
+}

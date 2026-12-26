@@ -69,7 +69,6 @@ struct RendererState {
  VegetationQuality vegetationMode=VegetationQuality::Off;
  std::array<std::array<PlantGpu,5>,2> plants{};
  bool featuresReady=false,featuresDirty=true;
- TerrainVisualCache plantSourceCache;
  PlantPlacementCache plantPlacementCache;
  HorizonKey featureAnchor{};double featureEyeY=0;
  GLint featureLocation=-1,instancedLocation=-1,featureLodLocation=-1;
