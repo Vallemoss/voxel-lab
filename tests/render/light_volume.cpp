@@ -50,3 +50,11 @@ namespace {int connectedCornerProof(){
   for(int d:distance)assert(d<=4);
  }
  return 0;}const bool cornerProofReg=test_harness::add("connected_light_corner_graph_diameter",connectedCornerProof);}
+
+namespace {int torchEmissionTest(){
+ const auto air=[](GridPosition){return BlockQuery{BlockQueryStatus::Available,BlockType::Air};};
+ const auto sky=[](int,int){return 200;};
+ const auto held=buildLightVolume({-16,-16,-16},air,sky,GridPosition{0,0,0});
+ const auto placed=buildLightVolume({-16,-16,-16},[](GridPosition p){return BlockQuery{BlockQueryStatus::Available,samePosition(p,{0,0,0})?BlockType::Torch:BlockType::Air};},sky);
+ assert(held.cells==placed.cells);
+ return 0;}const bool emissionReg=test_harness::add("held_and_placed_torch_emission_identical",torchEmissionTest);}

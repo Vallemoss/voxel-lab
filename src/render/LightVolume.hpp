@@ -11,6 +11,7 @@
 #include <vector>
 inline constexpr int LightSide=33;
 inline constexpr std::size_t LightCellCount=LightSide*LightSide*LightSide;
+inline constexpr std::array<std::uint8_t,3> TorchEmission{15,14,12};
 using LightPixel=std::array<std::uint8_t,4>; // Sky, red, green, blue: levels 0..15.
 using LightRead=std::function<BlockQuery(GridPosition)>;
 using SkyRead=std::function<int(int,int)>; // Highest opaque cell; INT_MAX means unavailable.

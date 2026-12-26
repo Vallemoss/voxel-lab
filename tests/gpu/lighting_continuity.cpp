@@ -154,6 +154,7 @@ void testDaylightLightingScene(const char* destination){
  LocalLighting light;
  auto frame=[&](){drawFrame(r,camera,{},960,540);std::vector<unsigned char> p(960*540*3);glReadPixels(0,0,960,540,GL_RGB,GL_UNSIGNED_BYTE,p.data());return p;};
  assert(light.update(r,world,&source,{32,14,32},false,true));const auto middle=frame();
+ r.environment.caveVisibility=0;assert(frame()==middle);r.environment.caveVisibility=.045f;
  assert(double(std::accumulate(middle.begin(),middle.end(),0ull))/middle.size()>50);
  for(int anchor:{-4,0,4,28,36,64}){
   assert(light.update(r,world,&source,{double(anchor),14,32},false,false,.15));

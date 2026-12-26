@@ -28,9 +28,9 @@ LightVolume buildLightVolume(GridPosition minimum,const LightRead& read,const Sk
    solid[i]=cell.status!=BlockQueryStatus::Available||isOpaqueFullCube(cell.type)||!isKnownBlock(cell.type);
    if(solid[i])visible=false;
    auto& v=result.cells[i];if(visible)v[0]=15;
-   if(isTorch(cell.type))v={v[0],15,11,5};
+   if(isTorch(cell.type))v={v[0],TorchEmission[0],TorchEmission[1],TorchEmission[2]};
    if(cell.type==BlockType::Lava)v={v[0],15,7,1};
-   if(held&&samePosition(p,*held)&&!solid[i]){v[1]=15;v[2]=11;v[3]=5;}
+   if(held&&samePosition(p,*held)&&!solid[i]){v[1]=TorchEmission[0];v[2]=TorchEmission[1];v[3]=TorchEmission[2];}
    if(v[0]||v[1])queue.push_back(i);
   }
  }

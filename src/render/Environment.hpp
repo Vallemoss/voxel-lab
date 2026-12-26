@@ -45,6 +45,8 @@ struct Environment {
     bool lightingEnabled=true;
     bool skyEnabled=true;
     bool fogEnabled=true;
+    // Near-only gameplay presentation cue; zero disables it without changing physical light.
+    float caveVisibility=.045f;
     float fogStart=32;
     float fogEnd=100;
 };
