@@ -6,6 +6,7 @@
 #define VOXEL_LAB_INPUT_HPP
 
 #include "player/BlockEditing.hpp"
+#include "player/Hotbar.hpp"
 #include "player/PlayerPhysics.hpp"
 #include "render/Environment.hpp"
 #include "terrain/ViewDistance.hpp"
@@ -15,6 +16,8 @@ struct CameraState;
 
 // Input settings and runtime state
 struct InputState {
+    Hotbar hotbar;
+    std::array<bool,9> slotKeys{};
     float mouseSensitivity = 0.10f; // Degrees per cursor unit.
     bool mouseCaptured = false;
     bool firstMouseSample = true;

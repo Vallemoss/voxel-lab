@@ -109,12 +109,12 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     }
     input.leftMouseWasDown = leftMouseDown;
     input.rightMouseWasDown = rightMouseDown;
-    if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS) input.placementType = BlockType::Grass;
-    if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS) input.placementType = BlockType::Dirt;
-
-    if (glfwGetKey(window, GLFW_KEY_3) == GLFW_PRESS) input.placementType = BlockType::Stone;
-    constexpr std::array<BlockType,5> materials{BlockType::Cobblestone,BlockType::OakPlanks,BlockType::OakLog,BlockType::Sand,BlockType::Gravel};
-    for(int i=0;i<5;++i)if(glfwGetKey(window,GLFW_KEY_4+i)==GLFW_PRESS)input.placementType=materials[i];
+    for(unsigned i=0;i<9;++i) {
+        const bool down=glfwGetKey(window,GLFW_KEY_1+int(i))==GLFW_PRESS;
+        if(down&&!input.slotKeys[i]&&input.mouseCaptured&&captureWasActive)input.hotbar.select(i);
+        input.slotKeys[i]=down;
+    }
+    input.placementType=input.hotbar.block();
     const bool craftDown=glfwGetKey(window,GLFW_KEY_P)==GLFW_PRESS;
     input.craftRequested=craftDown&&!input.craftWasDown;input.craftWasDown=craftDown;
 
@@ -153,6 +153,12 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
 void attachInput(GLFWwindow* window, InputState& input) {
     glfwSetWindowUserPointer(window, &input);
     glfwSetWindowFocusCallback(window, onWindowFocus);
+    glfwSetScrollCallback(window,[](GLFWwindow* w,double,double y){
+        auto* state=static_cast<InputState*>(glfwGetWindowUserPointer(w));
+        if(state&&state->mouseCaptured&&glfwGetWindowAttrib(w,GLFW_FOCUSED)==GLFW_TRUE) {
+            state->hotbar.scroll(y);state->placementType=state->hotbar.block();
+        }
+    });
 }
 
 // Release capture and detach window callbacks
@@ -163,6 +169,7 @@ void detachInput(GLFWwindow* window, InputState& input) {
     input.frameSeconds = 0.0;
     input.jumpRequested = false;
     input.resetRequested = false;
+    glfwSetScrollCallback(window,nullptr);
     glfwSetWindowFocusCallback(window, nullptr);
     glfwSetWindowUserPointer(window, nullptr);
 }
@@ -195,6 +202,7 @@ bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, dou
         input.rightMouseWasDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
         input.resetKeyWasDown = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
         input.jumpKeyWasDown = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
+        for(unsigned i=0;i<9;++i)input.slotKeys[i]=glfwGetKey(window,GLFW_KEY_1+int(i))==GLFW_PRESS;
         input.viewDistanceWasDown=glfwGetKey(window,GLFW_KEY_F12)==GLFW_PRESS;
         input.statsWasDown = glfwGetKey(window, GLFW_KEY_F3) == GLFW_PRESS;
         input.sizeWasDown = glfwGetKey(window, GLFW_KEY_F4) == GLFW_PRESS;
@@ -204,6 +212,7 @@ bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, dou
     if (elapsedSeconds > 0.1) {
         input.firstMouseSample = true;
     }
+    input.hotbar.advance(elapsedSeconds);
     input.frameSeconds = elapsedSeconds;
     applyControls(window, input, camera);
     return true;
