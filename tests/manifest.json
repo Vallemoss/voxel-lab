@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 99,
+  "cpp_cases": 100,
   "cases": [
     {
       "group": "diagnostics",
@@ -582,6 +582,12 @@
       "group": "render",
       "case": "bounded_horizon_worker",
       "path": "tests/render/bounded_horizon_worker_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "render",
+      "case": "horizon_revision_publication",
+      "path": "tests/render/horizon_revision_publication_tests.cpp",
       "previous": null
     }
   ],

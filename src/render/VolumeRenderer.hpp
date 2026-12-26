@@ -6,6 +6,8 @@
 #include "Renderer.hpp"
 #include "terrain/TerrainRegions.hpp"
 
+inline constexpr std::size_t NativeLiveSliceBudget=8;
+inline constexpr double NativeLiveBudgetMilliseconds=1.0;
 bool updateVolumeRenderer(RendererState&,const TerrainRegionSet&,GridPosition center,const std::array<double,3>& eye,std::size_t meshBudget=2,double cpuBudgetMilliseconds=0);
 bool refreshVolumeEdit(RendererState&,const TerrainRegionSet&,GridPosition block);
 bool volumeWindowReady(const RendererState&,GridPosition center);

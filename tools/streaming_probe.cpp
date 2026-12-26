@@ -98,8 +98,9 @@ int main(int argc,char** argv){
  std::ofstream route(root/"route.csv");route<<"frame,x,update_ms,coverage_ready,ray_ok,gpu_ms,columns\n";
  if(live){
   settle(r,source,{0,-3,0},{0,-64,0});
-  for(int i=0;i<=900;++i){
-   std::array<double,3> eye{i/15.0,-64,0};auto start=Clock::now();assert(updateVolumeRenderer(r,source,{0,-3,0},eye,2,2));assert(updateHorizonRenderer(r,settings,{0,-3,0},eye,12,4));double update=ms(start);
+  r.asyncHorizonEnabled=true;
+  for(int i=0;i<=360;++i){
+   std::array<double,3> eye{i/6.0,-64,0};auto start=Clock::now();assert(updateVolumeRenderer(r,source,{0,-3,0},eye,NativeLiveSliceBudget,NativeLiveBudgetMilliseconds));assert(updateHorizonRenderer(r,settings,{0,-3,0},eye,12,4));double update=ms(start);
    auto chunk=splitBlockPosition({int(std::floor(eye[0]+.5)),-64,0}).chunk;bool ready=true;
    for(int z=-1;z<=1;++z)for(int x=-1;x<=1;++x)ready&=r.volumeColumns.contains({chunk.x+x,chunk.z+z});
    coverageFailures+=!ready;

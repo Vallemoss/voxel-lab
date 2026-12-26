@@ -17,7 +17,7 @@ struct HorizonCache {
  std::set<HorizonKey> dirty;
  bool initialized=false,wantVolume=false,volumeMode=false;
  int centerX=0,centerZ=0,radius=DefaultViewChunks,coverage=-1;
- std::uint64_t serial=0;
+ std::uint64_t serial=0,revision=0,editRevision=0,plannedEditRevision=0;
  std::map<HorizonKey,HorizonTile> tiles;
  std::vector<HorizonRequest> queue;
  std::size_t cursor=0;
@@ -29,3 +29,5 @@ void invalidateHorizon(HorizonCache&,const GridPosition& block);
 std::size_t horizonPayloadBytes(const HorizonCache&);
 // Coarse tiles may use spare CPU time; nearby detail and foreground transitions take priority.
 std::size_t horizonWorkBudget(const HorizonCache&,bool foregroundBusy=false);
+
+bool commitHorizonMesh(HorizonCache&,HorizonRequest,std::uint64_t revision,HorizonMesh mesh);

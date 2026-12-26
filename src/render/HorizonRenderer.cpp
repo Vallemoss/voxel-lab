@@ -35,6 +35,7 @@ bool upload(GpuHorizonTile& target,const HorizonTile& tile) {
 }
 bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,GridPosition detailedCenter,
  const std::array<double,3>& eye,int radius,std::size_t budget,double elapsedSeconds) {
+ if(budget==0||budget>64)return false;
  for(double coordinate:eye)if(!std::isfinite(coordinate)||coordinate<std::numeric_limits<int>::min()+1024.0||coordinate>std::numeric_limits<int>::max()-1024.0)return false;
  const auto chunk=splitBlockPosition({int(std::floor(eye[0]+0.5)),0,int(std::floor(eye[2]+0.5))}).chunk;
  auto& c=r.horizon;
@@ -48,7 +49,23 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
   if(!c.tiles.contains(it->first)){release(it->second);it=r.horizonMeshes.erase(it);}else ++it;
  }
  const auto first=c.cursor;
- if(advanceHorizon(c,budget)==HorizonProgress::Failed)return false;
+ if(r.asyncHorizonEnabled){
+  try{
+   if(!r.horizonWorker)r.horizonWorker=std::make_unique<HorizonWorker>();
+   if(r.horizonDispatchRevision!=c.revision){r.horizonDispatchRevision=c.revision;r.horizonDispatchCursor=c.cursor;}
+   while(auto result=r.horizonWorker->poll()){
+    r.horizonWorkerBuildMilliseconds+=result->buildMilliseconds;++r.horizonCompletedJobs;
+    if(result->revision!=c.revision){++r.horizonStaleJobs;continue;}
+    if(!commitHorizonMesh(c,{result->key,result->step},result->revision,std::move(result->mesh)))return false;
+   }
+   while(r.horizonDispatchCursor<c.queue.size()&&r.horizonWorker->outstanding()<2){
+    auto request=c.queue[r.horizonDispatchCursor];
+    auto snapshot=c.source?snapshotHorizonSource(*c.source,request.key):nullptr;
+    if(!r.horizonWorker->submit({request.key,request.step,c.volumeMode,c.revision,c.settings,std::move(snapshot)}))break;
+    ++r.horizonDispatchCursor;
+   }
+  }catch(...){return false;}
+ }else if(advanceHorizon(c,budget)==HorizonProgress::Failed)return false;
  try{
   for(std::size_t i=first;i<c.cursor;++i){
    const auto key=c.queue[i].key;auto [it,inserted]=r.horizonMeshes.try_emplace(key);
@@ -85,6 +102,7 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
  if(culling)glEnable(GL_CULL_FACE);
 }
 void releaseHorizonRenderer(RendererState& r) {
+ r.horizonWorker.reset();r.horizonDispatchRevision=0;r.horizonDispatchCursor=0;
  for(auto& [key,tile]:r.horizonMeshes){(void)key;release(tile);}
  r.horizonMeshes.clear();r.horizon={};r.horizonEnabled=false;r.horizonFogEnd=0;
 }

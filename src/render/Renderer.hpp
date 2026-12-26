@@ -9,6 +9,7 @@
 #include "Mesh.hpp"
 #include "Environment.hpp"
 #include "HorizonCache.hpp"
+#include "HorizonWorker.hpp"
 #include "TerrainVisual.hpp"
 #include "VisualCoverage.hpp"
 #include "TextureQuality.hpp"
@@ -91,6 +92,12 @@ struct RendererState {
  GLint debugMaterialLocation=-1;
  bool debugMaterialOutput=false;
  HorizonCache horizon;
+ bool asyncHorizonEnabled=false;
+ std::unique_ptr<HorizonWorker> horizonWorker;
+ double horizonWorkerBuildMilliseconds=0;
+ std::size_t horizonCompletedJobs=0,horizonStaleJobs=0;
+ std::uint64_t horizonDispatchRevision=0;
+ std::size_t horizonDispatchCursor=0;
  std::map<HorizonKey,GpuHorizonTile> horizonMeshes;
  bool horizonEnabled=false;
  float horizonFogEnd=0;
