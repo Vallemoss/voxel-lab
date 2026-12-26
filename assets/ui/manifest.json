@@ -1,0 +1,23 @@
+{
+  "style": "Earth & Canopy",
+  "author": "Vallemoss",
+  "tool": "GIMP 3 native pixel authorship",
+  "hotbar_frame": [
+    344,
+    56
+  ],
+  "torch_low": [
+    32,
+    32
+  ],
+  "flame_low": {
+    "size": [
+      256,
+      32
+    ],
+    "frames": 8,
+    "fps": 12
+  },
+  "masters": "Private art/earth-canopy-ui (Git-ignored)",
+  "selection_name_seconds": 1.5
+}
