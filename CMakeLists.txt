@@ -429,3 +429,7 @@ if(VOXEL_BUILD_GAME)
  target_link_libraries(lighting_benchmark PRIVATE voxel_features voxel_terrain_visual voxel_horizon voxel_atlas
   voxel_terrain_stream voxel_visibility voxel_diagnostics voxel_glad glfw glm::glm)
 endif()
+
+if(TARGET runtime_benchmark)
+ target_sources(runtime_benchmark PRIVATE src/render/LocalLighting.cpp src/render/TorchRenderer.cpp)
+endif()

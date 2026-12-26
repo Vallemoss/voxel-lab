@@ -28,6 +28,27 @@ class CaptureContracts(unittest.TestCase):
             self.assertEqual(capture["summary"]["gpu_ms"]["median"], 0)
             self.assertEqual(capture["summary"]["frame_ms"]["median"], 5)
             self.assertEqual(capture["summary"]["frame_ms"]["p99"], 9)
+    def test_lighting_phases_counters_and_configuration_are_preserved(self):
+        import csv
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp); self.fixture(directory)
+            path = directory / "frames.csv"
+            with path.open(newline="") as stream: rows = list(csv.DictReader(stream))
+            for index, row in enumerate(rows):
+                row.update(lighting_ms="2", roof_ms="1", field_ms="0.8", upload_ms="0.1",
+                           light_updates="1", roof_reads="4", propagation_steps="5", coverage="12",
+                           phase="startup" if index == 0 else "invalidation", event="fixture")
+            with path.open("w", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=list(rows[0])); writer.writeheader(); writer.writerows(rows)
+            capture = summary.load_capture(directory)
+            self.assertEqual(capture["lighting"]["updates"], 2)
+            self.assertEqual(capture["lighting"]["roof_reads"], 8)
+            self.assertEqual(capture["lighting"]["startup"]["lighting_ms"]["count"], 1)
+            second = summary.load_capture(directory); second["metadata"]["lighting"] = "local_33_roof_209"
+            with self.assertRaises(ValueError): summary.compare_configuration([capture, second])
+            path.write_text(path.read_text().replace(",startup,", ",unknown,"))
+            with self.assertRaises(ValueError): summary.load_capture(directory)
+
     def test_nan_dirty_and_mismatched_configuration_are_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp); self.fixture(directory)

@@ -22,7 +22,7 @@ class LocalLighting {
  bool ready=false,columnsDirty=false;
  int highest(const TerrainRegionSet*,const World&,int x,int z);
 public:
- double lastBuildMilliseconds=0;
+ double lastBuildMilliseconds=0,lastRoofMilliseconds=0,lastFieldMilliseconds=0,lastUploadMilliseconds=0;
  std::size_t rebuilds=0,columnReads=0,propagationSteps=0;
  bool update(RendererState&,const World&,const TerrainRegionSet*,std::array<double,3> eye,bool held,bool dirty,double activeSeconds=.15);
  void invalidate(GridPosition p){

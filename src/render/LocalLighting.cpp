@@ -22,6 +22,7 @@ void parameters(GLenum target){
 int LocalLighting::highest(const TerrainRegionSet* source,const World& world,int x,int z){
  auto key=std::array{x,z};if(auto it=roofs.find(key);it!=roofs.end())return it->second;
  ++columnReads;
+ struct RoofTimer{double& value;std::chrono::steady_clock::time_point begin=std::chrono::steady_clock::now();~RoofTimer(){value+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();}} timer{lastRoofMilliseconds};
  int height=-257,top=-257;
  if(source){if(!sampleTerrainHeight(source->settings,x,z,height))return INT_MAX;top=height;}
  const auto consider=[&](const auto& regions){for(const auto& [key,r]:regions){(void)key;
@@ -40,6 +41,7 @@ int LocalLighting::highest(const TerrainRegionSet* source,const World& world,int
 }
 bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegionSet* source,std::array<double,3> eye,bool held,bool dirty,double activeSeconds){
  const auto begin=std::chrono::steady_clock::now();
+ lastBuildMilliseconds=lastRoofMilliseconds=lastFieldMilliseconds=lastUploadMilliseconds=0;
  for(double v:eye)if(!std::isfinite(v)||v<INT_MIN+128.0||v>INT_MAX-128.0)return false;
  GridPosition center{int(std::floor(eye[0]+.5)),int(std::floor(eye[1]+.5)),int(std::floor(eye[2]+.5))};
  GridPosition anchor{int(std::floor(eye[0]/4))*4,int(std::floor(eye[1]/4))*4,int(std::floor(eye[2]/4))*4};
@@ -57,7 +59,8 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  const bool moved=!ready||!samePosition(lastMinimum,minimum);
  const bool changedHand=hand.has_value()!=lastHeld.has_value()||(hand&&lastHeld&&!samePosition(*hand,*lastHeld));
  if(!dirty&&!moved&&!changedHand&&!columnsDirty)return true;
- const SkyRead sky=[&](int x,int z){return highest(source,world,x,z);};
+ const auto roofRead=[&](int x,int z){return highest(source,world,x,z);};
+ const SkyRead sky=roofRead;
  const LightRead read=[&](GridPosition p)->BlockQuery{
   if(!source)return queryBlock(world,p.x,p.y,p.z);
   const auto a=splitBlockPosition(p);const ChunkKey key{a.chunk.x,a.chunk.y,a.chunk.z};
@@ -70,7 +73,10 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
   const auto l=a.local;
   return {BlockQueryStatus::Available,it->second.blocks[l.x+16*(l.z+16*l.y)]};
  };
+ const auto fieldStart=std::chrono::steady_clock::now();
  auto field=buildLightVolume(minimum,read,sky,hand);propagationSteps=field.propagationSteps;
+ lastFieldMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-fieldStart).count()-lastRoofMilliseconds;
+ auto uploadStart=std::chrono::steady_clock::now();
  if(moved&&ready&&!cancelHistory){
   std::swap(volumeTexture,previousTexture);
   r.previousLightTexture=previousTexture;r.previousLightMinimum=r.localLightMinimum;
@@ -83,15 +89,18 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  // Reserve bit 4 of sky for occupancy; the four 0..15 light channels stay intact.
  for(std::size_t i=0;i<field.cells.size();++i)if(field.blocked[i])field.cells[i][0]|=16;
  glTexImage3D(GL_TEXTURE_3D,0,GL_RGBA8,LightSide,LightSide,LightSide,0,GL_RGBA,GL_UNSIGNED_BYTE,field.cells.data());
+ lastUploadMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-uploadStart).count();
  GridPosition roofMinimum{anchor.x-RoofSide/2,0,anchor.z-RoofSide/2};
  if(dirty||columnsDirty||!ready||roofMinimum.x!=lastRoofMinimum.x||roofMinimum.z!=lastRoofMinimum.z){
   std::vector<float> data(RoofSide*RoofSide);
   for(int z=0;z<RoofSide;++z)for(int x=0;x<RoofSide;++x){
-   const auto roof=highest(source,world,roofMinimum.x+x,roofMinimum.z+z);
+   const auto roof=roofRead(roofMinimum.x+x,roofMinimum.z+z);
    data[x+RoofSide*z]=float(worldToRenderPoint({0.,double(roof),0.})[1]);
   }
+  uploadStart=std::chrono::steady_clock::now();
   glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,roofTexture);parameters(GL_TEXTURE_2D);
   glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,RoofSide,RoofSide,0,GL_RED,GL_FLOAT,data.data());lastRoofMinimum=roofMinimum;
+  lastUploadMilliseconds+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-uploadStart).count();
  }
  // Evict only columns outside the current visibility footprint.
  for(auto it=roofs.begin();it!=roofs.end();){auto k=it->first;

@@ -11,7 +11,7 @@ from pathlib import Path
 import statistics
 
 FIELDS = ("frame_ms", "loading_ms", "volume_ms", "horizon_ms", "plants_ms", "water_ms", "draw_ms", "swap_ms", "gpu_ms")
-CONFIG = ("renderer", "build", "width", "height", "radius", "plants", "frames", "moving", "route_speed", "paced", "render_target")
+CONFIG = ("renderer", "build", "width", "height", "radius", "plants", "frames", "moving", "route_speed", "paced", "render_target", "events", "lighting", "seed", "fov", "async_horizon", "scope")
 
 def summarize(values):
     values = sorted(values)
@@ -25,6 +25,8 @@ def load_capture(directory, require_clean=False):
     directory = Path(directory)
     metadata = dict(line.split("=", 1) for line in (directory / "metadata.txt").read_text(encoding="utf-8").splitlines())
     metadata.setdefault("paced", "0")
+    for key, value in (("events", "0"), ("lighting", "excluded"), ("seed", "1337"), ("fov", "45"), ("async_horizon", "legacy_unspecified"), ("scope", "legacy_partial_camera_survey")):
+        metadata.setdefault(key, value)
     metadata.setdefault("render_target", "default_window")
     for field in ("revision", "state", *CONFIG):
         if not metadata.get(field):
@@ -50,6 +52,22 @@ def load_capture(directory, require_clean=False):
         for field in ("draws", "triangles", "columns", "far_pending"):
             if int(row[field]) < 0:
                 raise ValueError("Invalid counter: " + field)
+    lighting = None
+    if "lighting_ms" in rows[0]:
+        timings = ("lighting_ms", "roof_ms", "field_ms", "upload_ms")
+        for row in rows:
+            for key in timings:
+                if not math.isfinite(float(row[key])) or float(row[key]) < 0:
+                    raise ValueError("Invalid lighting duration: " + key)
+            if row["phase"] not in ("startup", "steady", "invalidation"):
+                raise ValueError("Invalid capture phase")
+            for key in ("light_updates", "roof_reads", "propagation_steps", "coverage"):
+                if int(row[key]) < 0:
+                    raise ValueError("Invalid lighting counter: " + key)
+        lighting = {phase: {key: summarize([float(r[key]) for r in rows if r["phase"] == phase]) for key in ("frame_ms", *timings)} for phase in ("startup", "steady", "invalidation")}
+        lighting["updates"] = sum(int(r["light_updates"]) for r in rows)
+        lighting["roof_reads"] = sum(int(r["roof_reads"]) for r in rows)
+        lighting["minimum_coverage"] = min(int(r["coverage"]) for r in rows)
     worker = None
     if "worker_build_ms" in rows[0]:
         durations = [float(r["worker_build_ms"]) for r in rows]
@@ -60,7 +78,7 @@ def load_capture(directory, require_clean=False):
                 raise ValueError("Invalid worker counters")
         worker = {"build_elapsed_ms": sum(durations), "jobs": sum(int(r["worker_jobs"]) for r in rows),
                   "stale_jobs": sum(int(r["stale_jobs"]) for r in rows)}
-    return {"worker": worker, "path": str(directory), "metadata": metadata, "summary": {k: summarize(v) for k, v in values.items()},
+    return {"lighting": lighting, "worker": worker, "path": str(directory), "metadata": metadata, "summary": {k: summarize(v) for k, v in values.items()},
             "geometry": {k: {"min": min(int(r[k]) for r in rows), "max": max(int(r[k]) for r in rows)}
                          for k in ("draws", "triangles", "columns", "far_pending")}}
 
