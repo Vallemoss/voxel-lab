@@ -29,6 +29,36 @@ void save(const std::filesystem::path& p,const std::vector<unsigned char>& pixel
  assert(out);
 }
 }
+void testHeldTorchFrames(const char* destination){
+ TorchRenderer torch;World empty;assert(torch.initialize()&&torch.rebuild(empty));CameraState camera;
+ for(auto size:std::array<std::array<int,2>,4>{{{960,540},{640,360},{1920,1080},{360,640}}}){
+  const int w=size[0],h=size[1];GLuint framebuffer=0,color=0,depth=0;
+  glGenFramebuffers(1,&framebuffer);glBindFramebuffer(GL_FRAMEBUFFER,framebuffer);
+  glGenTextures(1,&color);glBindTexture(GL_TEXTURE_2D,color);glTexImage2D(GL_TEXTURE_2D,0,GL_RGB8,w,h,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
+  glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,color,0);
+  glGenRenderbuffers(1,&depth);glBindRenderbuffer(GL_RENDERBUFFER,depth);glRenderbufferStorage(GL_RENDERBUFFER,GL_DEPTH_COMPONENT24,w,h);
+  glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_RENDERBUFFER,depth);
+  assert(glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE);glReadBuffer(GL_COLOR_ATTACHMENT0);
+  for(unsigned animation=0;animation<8;++animation){
+  glViewport(0,0,w,h);glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+  RenderCounters counts;torch.draw(camera,w,h,true,(animation+.25)/12,counts);
+  std::vector<unsigned char> pixels(w*h*3);glReadPixels(0,0,w,h,GL_RGB,GL_UNSIGNED_BYTE,pixels.data());
+  int xmin=w,xmax=-1,ymin=h,ymax=-1,count=0;
+  for(int y=0;y<h;++y)for(int x=0;x<w;++x){const int i=(y*w+x)*3;if(pixels[i]||pixels[i+1]||pixels[i+2]){xmin=std::min(xmin,x);xmax=std::max(xmax,x);ymin=std::min(ymin,y);ymax=std::max(ymax,y);++count;}}
+  assert(count>100&&xmin>=2&&ymin>=2&&xmax<w-2&&ymax<h-2);
+  if(destination&&animation==3){
+   auto name="held-"+std::to_string(w)+"x"+std::to_string(h)+".ppm";
+   std::ofstream out(std::filesystem::path(destination)/name,std::ios::binary);out<<"P6\n"<<w<<' '<<h<<"\n255\n";
+   for(int y=h-1;y>=0;--y){out.write(reinterpret_cast<const char*>(pixels.data()+y*w*3),w*3);}
+   assert(out);
+  }
+  }
+  glBindFramebuffer(GL_FRAMEBUFFER,0);glReadBuffer(GL_BACK);
+  glDeleteRenderbuffers(1,&depth);glDeleteTextures(1,&color);glDeleteFramebuffers(1,&framebuffer);
+ }
+ torch.release();
+ assert(glGetError()==GL_NO_ERROR);std::cout<<"Held body/fire runtime bounds fit 960x540, 640x360, 1920x1080 and 360x640\n";
+}
 void testLightingContinuity(RendererState& renderer);
 void testDaylightLightingScene(const char* destination);
 int main(int argc,char** argv){
@@ -61,13 +91,21 @@ int main(int argc,char** argv){
  assert(light.update(renderer,world,&fixture,{8,5,9},false,true));assert(frame(renderer,camera)==dark);
  // Hidden models share the terrain depth projection.
  auto sideEye=worldToRenderPoint({8,5,8});camera.position={sideEye[0],sideEye[1],sideEye[2]};camera.yawDegrees=0;camera.pitchDegrees=0;
- auto wall=frame(renderer,camera);assert(setBlock(world,14,5,8,BlockType::Torch));assert(torch.rebuild(world));
- torch.draw(camera,960,540,false,0,counts,&renderer);
- std::vector<unsigned char> covered(960*540*3);glReadPixels(0,0,960,540,GL_RGB,GL_UNSIGNED_BYTE,covered.data());assert(covered==wall);
- assert(setBlock(world,14,5,8,BlockType::Air));assert(setBlock(world,10,5,8,BlockType::Torch));assert(torch.rebuild(world));
- frame(renderer,camera);torch.draw(camera,960,540,false,0,counts,&renderer);
- glReadPixels(0,0,960,540,GL_RGB,GL_UNSIGNED_BYTE,covered.data());assert(covered!=wall);
- assert(setBlock(world,10,5,8,BlockType::Air));assert(torch.rebuild(world));
+ auto wall=frame(renderer,camera);std::vector<unsigned char> covered(960*540*3);
+ for(int t=11;t<16;++t){
+  const auto type=static_cast<BlockType>(t);
+  assert(setBlock(world,14,5,8,type));assert(torch.rebuild(world));
+  for(unsigned animation=0;animation<8;++animation){
+   frame(renderer,camera);torch.draw(camera,960,540,false,(animation+.25)/12,counts,&renderer);
+   glReadPixels(0,0,960,540,GL_RGB,GL_UNSIGNED_BYTE,covered.data());assert(covered==wall);
+  }
+  assert(setBlock(world,14,5,8,BlockType::Air));assert(setBlock(world,10,5,8,type));assert(torch.rebuild(world));
+  for(unsigned animation=0;animation<8;++animation){
+   frame(renderer,camera);torch.draw(camera,960,540,false,(animation+.25)/12,counts,&renderer);
+   glReadPixels(0,0,960,540,GL_RGB,GL_UNSIGNED_BYTE,covered.data());assert(covered!=wall);
+  }
+  assert(setBlock(world,10,5,8,BlockType::Air));assert(torch.rebuild(world));
+ }
  // Emission crosses a signed region border and is removed without residue.
  assert(ensureRegion(world,{-1,0,0}));assert(setBlock(world,-1,4,8,BlockType::Torch));
  light.invalidate({-1,4,8});assert(light.update(renderer,world,&fixture,{8,5,9},false,true));
@@ -120,6 +158,6 @@ int main(int argc,char** argv){
  assert(light.update(renderer,world,&fixture,{80,5,9},false,false,0));
  assert(renderer.skyTransition==1); // Large teleports reset bounded presentation history.
  testLightingContinuity(renderer);
- hud.release();torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();
+ hud.release();torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);testHeldTorchFrames(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();
  std::cout<<"Torch/cave/held-source GPU regression passed\n";
 }

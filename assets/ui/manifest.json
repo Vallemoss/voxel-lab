@@ -68,5 +68,14 @@
     "frame_rgba_sha256": "5e2973d14f5e995e13443952e6eede158a1bbc3c4c0c6d566a99d40ee857c199",
     "selection_rgba_sha256": "d2f927a36db4a92c26733ebd370a93949ea91bb8c301944d9abd4373a7a26ec3",
     "neutralization": "Only the previous ninth-slot border is replaced from its neutral neighboring border; item icons and slot numbers are retained."
+  },
+  "torch_provenance": {
+    "method": "Exact approved concept-faithful Astra Low32 body and UV mesh export; runtime integration preserves source bytes.",
+    "body_png_sha256": "ae813f82c69d261dac6c6e5e4c6a388defd37e27a3323bf358f61f9afd91976f",
+    "mesh_sha256": "628eb1dfa57f96733c22b95846a3bbc831093f5e2485fb23dfb7651c0c1cbaed",
+    "floor_quads": 67,
+    "wall_quads": 85,
+    "uv_origin": "top left",
+    "masters": "Private Blender and GIMP masters; excluded from public runtime assets"
   }
 }

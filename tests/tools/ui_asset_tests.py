@@ -75,6 +75,13 @@ class NativeAssets(unittest.TestCase):
         manifest = json.loads((ROOT / "assets/ui/manifest.json").read_text())
         self.assertEqual(manifest["flame_low"]["frames"], 8)
 
+    def test_approved_torch_body_export(self):
+        manifest = json.loads((ROOT / "assets/ui/manifest.json").read_text())
+        provenance = manifest["torch_provenance"]
+        self.assertEqual(hashlib.sha256((ROOT / "assets/ui/torch_low.png").read_bytes()).hexdigest(), provenance["body_png_sha256"])
+        self.assertEqual(hashlib.sha256((ROOT / "src/render/TorchModel.inc").read_bytes()).hexdigest(), provenance["mesh_sha256"])
+        self.assertEqual((provenance["floor_quads"], provenance["wall_quads"]), (67, 85))
+
     def test_concept_pixels_and_transparency(self):
         manifest = json.loads((ROOT / "assets/ui/manifest.json").read_text())
         for name, key in [("hotbar_concept_isolated", "isolated"), ("hotbar_frame", "frame"),

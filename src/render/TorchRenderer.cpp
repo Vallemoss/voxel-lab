@@ -26,12 +26,12 @@ bool TorchRenderer::initialize(){
  release();
  const char* vs=R"(#version 330 core
  layout(location=0)in vec3 position;layout(location=1)in vec2 texcoord;layout(location=2)in vec3 normal;
- uniform mat4 transform;out vec2 uv;out vec3 n;
- void main(){gl_Position=transform*vec4(position,1);uv=texcoord;n=normal;}
+ uniform mat4 transform;uniform mat3 normalTransform;out vec2 uv;out vec3 n;
+ void main(){gl_Position=transform*vec4(position,1);uv=texcoord;n=normalize(normalTransform*normal);}
  )";
  const char* fs=R"(#version 330 core
- in vec2 uv;in vec3 n;uniform sampler2D image;out vec4 color;
- void main(){vec4 b=texture(image,uv);if(b.a<.5)discard;color=vec4(b.rgb*(.7+.3*max(n.y,0.)),b.a);}
+ in vec2 uv;in vec3 n;uniform sampler2D image;uniform bool formLight;out vec4 color;
+ void main(){vec4 b=texture(image,uv);if(b.a<.5)discard;color=vec4(b.rgb*(formLight?(.7+.3*max(n.y,0.)):1.),b.a);}
  )";
  program=makeRenderProgram(vs,fs);if(!program)return false;
  texture=imageTexture("assets/ui/torch_low.png",32,32);if(!texture){release();return false;}
@@ -84,8 +84,9 @@ void TorchRenderer::draw(const CameraState& c,int width,int height,bool held,dou
  const auto projection=glm::perspectiveRH_NO(glm::radians(scene?scene->verticalFovDegrees:45.f),float(width)/height,scene?scene->nearPlane:.1f,scene?scene->farPlane:100.f);
  const auto view=glm::lookAtRH(c.position,c.position+cameraForward(c),c.worldUp);
  glUseProgram(program);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texture);glUniform1i(glGetUniformLocation(program,"image"),0);glBindVertexArray(vao);
- const auto submit=[&](glm::mat4 t,int first,int count){if(!count)return;glUniformMatrix4fv(glGetUniformLocation(program,"transform"),1,GL_FALSE,glm::value_ptr(t));glDrawArrays(GL_TRIANGLES,first,count);++counts.drawCalls;counts.nonIndexedTriangles+=count/3;};
- submit(projection*view,0,placedCount);
+ glUniform1i(glGetUniformLocation(program,"formLight"),scene&&scene->environment.effectsEnabled&&scene->environment.lightingEnabled);
+ const auto submit=[&](glm::mat4 t,glm::mat3 normal,int first,int count){if(!count)return;glUniformMatrix3fv(glGetUniformLocation(program,"normalTransform"),1,GL_FALSE,glm::value_ptr(normal));glUniformMatrix4fv(glGetUniformLocation(program,"transform"),1,GL_FALSE,glm::value_ptr(t));glDrawArrays(GL_TRIANGLES,first,count);++counts.drawCalls;counts.nonIndexedTriangles+=count/3;};
+ submit(projection*view,glm::mat3(1),0,placedCount);
  const auto flame=[&](glm::mat4 transform,glm::vec3 right,int first,int count){
   if(!count)return;
   glUseProgram(flameProgram);glBindVertexArray(flameVao);glBindTexture(GL_TEXTURE_2D,flameTexture);
@@ -100,11 +101,12 @@ void TorchRenderer::draw(const CameraState& c,int width,int height,bool held,dou
  flame(projection*view,right,0,placedFlames);
  if(held){
   glClear(GL_DEPTH_BUFFER_BIT);
-  auto model=glm::translate(glm::mat4(1),glm::vec3(.30f,-.24f,-.90f));
-  model=glm::rotate(model,glm::radians(-18.f),glm::vec3(0,0,1));model=glm::scale(model,glm::vec3(.45f));
+  const auto pose=torchHeldPose(width,height);
+  auto model=glm::translate(glm::mat4(1),glm::vec3(pose.x,pose.y,pose.z));
+  model=glm::rotate(model,glm::radians(pose.rollDegrees),glm::vec3(0,0,1));model=glm::scale(model,glm::vec3(pose.scale));
   glUseProgram(program);glBindVertexArray(vao);glBindTexture(GL_TEXTURE_2D,texture);
   const auto heldProjection=glm::perspectiveRH_NO(glm::radians(45.f),float(width)/height,.05f,100.f);
-  submit(heldProjection*model,placedCount,heldCount);
+  submit(heldProjection*model,glm::mat3(model),placedCount,heldCount);
   flame(heldProjection*model,{1,0,0},placedFlames,6);
  }
  glBindVertexArray(0);glUseProgram(0);

@@ -4,46 +4,72 @@
 
 #include "TorchGeometry.hpp"
 #include <cmath>
+#include "TorchModel.inc"
+#include <algorithm>
+#include <limits>
 namespace {
-std::array<float,3> mount(std::array<float,3> p,BlockType t){
- if(t==BlockType::Torch)return p;
- const float along=-.30f+.24f*(p[1]+.5f);
- if(t==BlockType::TorchEast)p[0]+=along;
- if(t==BlockType::TorchWest)p[0]-=along;
- if(t==BlockType::TorchSouth)p[2]+=along;
- if(t==BlockType::TorchNorth)p[2]-=along;
- return p;
+using Point=std::array<float,3>;
+Point yaw(Point p,BlockType type){
+ switch(type){
+ case BlockType::TorchSouth:return {-p[2],p[1],p[0]};
+ case BlockType::TorchWest:return {-p[0],p[1],-p[2]};
+ case BlockType::TorchNorth:return {p[2],p[1],-p[0]};
+ default:return p;
+ }
 }
-void box(std::vector<TorchVertex>& out,BlockType type,std::array<float,3> low,std::array<float,3> high,unsigned tile,bool mounted=true){
- const float a=low[0],b=high[0],c=low[1],d=high[1],e=low[2],f=high[2];
- using P=std::array<float,3>;
- const std::array<std::array<P,4>,6> faces{{
-  {{P{b,c,f},P{b,c,e},P{b,d,e},P{b,d,f}}},{{P{a,c,e},P{a,c,f},P{a,d,f},P{a,d,e}}},
-  {{P{a,d,f},P{b,d,f},P{b,d,e},P{a,d,e}}},{{P{a,c,e},P{b,c,e},P{b,c,f},P{a,c,f}}},
-  {{P{a,c,f},P{b,c,f},P{b,d,f},P{a,d,f}}},{{P{b,c,e},P{a,c,e},P{a,d,e},P{b,d,e}}}
- }};
- const P normals[]={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
- for(unsigned n=0;n<6;++n)for(unsigned i:{0u,1u,2u,2u,3u,0u}){
-  auto p=mounted?mount(faces[n][i],type):faces[n][i];
-  const float u=((tile%2)*16.f+.5f+(i==1||i==2?15.f:0.f))/32;
-  const float v=((tile/2)*16.f+.5f+(i>=2?0.f:15.f))/32;
-  out.push_back({p[0],p[1],p[2],u,v,normals[n][0],normals[n][1],normals[n][2]});
+void append(std::vector<TorchVertex>& out,const torch_asset::Quad* quads,std::size_t count,BlockType type,Point offset={}){
+ out.reserve(out.size()+count*6);
+ for(std::size_t q=0;q<count;++q){
+  Point points[4];for(int i=0;i<4;++i){const auto& p=quads[q].p[i];points[i]=yaw({p.x,p.y,p.z},type);}
+  Point a,b;for(int i=0;i<3;++i){a[i]=points[1][i]-points[0][i];b[i]=points[2][i]-points[0][i];}
+  Point n{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};
+  const float length=std::sqrt(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);for(auto& c:n)c/=length;
+  for(unsigned i:{0u,1u,2u,2u,3u,0u}){
+   const auto& p=points[i];const auto& uv=quads[q].p[i];
+   out.push_back({p[0]+offset[0],p[1]+offset[1],p[2]+offset[2],uv.u,uv.v,n[0],n[1],n[2]});
+  }
  }
 }
 }
-std::array<float,3> torchFlameCenter(BlockType t){return mount({0,.23f,0},t);}
-std::vector<TorchVertex> buildTorchBody(BlockType t){
- std::vector<TorchVertex> v;if(!isTorch(t))return v;
- box(v,t,{-.05f,-.5f,-.05f},{.05f,-.04f,.05f},0);
- box(v,t,{-.11f,-.06f,-.11f},{.11f,.23f,.11f},2);
- box(v,t,{-.08f,-.18f,-.08f},{.08f,-.12f,.08f},3);
- for(int i=0;i<3;++i)box(v,t,{-.125f,-.04f+i*.065f,-.125f},{.125f,.003f+i*.065f,.125f},1);
- if(t!=BlockType::Torch){
-  const auto d=torchSupport(t);
-  if(d.x)box(v,t,{d.x<0?-.5f:.24f,-.32f,-.065f},{d.x<0?-.24f:.5f,-.23f,.065f},3,false);
-  else box(v,t,{-.065f,-.32f,d.z<0?-.5f:.24f},{.065f,-.23f,d.z<0?-.24f:.5f},3,false);
+std::array<float,3> torchFlameCenter(BlockType type){
+ const auto* p=type==BlockType::Torch?torch_asset::floorAnchor:torch_asset::wallAnchor;
+ return yaw({p[0],p[1],p[2]},type);
+}
+std::vector<TorchVertex> buildTorchBody(BlockType type){
+ std::vector<TorchVertex> out;if(!isTorch(type))return out;
+ if(type==BlockType::Torch)append(out,torch_asset::body,std::size(torch_asset::body),type);
+ else append(out,torch_asset::wall,std::size(torch_asset::wall),type);
+ return out;
+}
+std::vector<TorchVertex> buildTorchFlame(BlockType type,unsigned frame){
+ std::vector<TorchVertex> out;if(!isTorch(type)||frame>=std::size(torch_asset::frames))return out;
+ const auto range=torch_asset::frames[frame];
+ // The authored flame is world-up. Wall pitch is already present only in the body.
+ append(out,range.data,range.size,type,torchFlameCenter(type));return out;
+}
+TorchVisualBounds torchVisualBounds(){
+ static const auto bounds=[](){
+  TorchVisualBounds b{{100,100,100},{-100,-100,-100}};
+  auto include=[&](const auto& vertices){for(const auto& p:vertices){const Point a{p.x,p.y,p.z};for(int i=0;i<3;++i){b.min[i]=std::min(b.min[i],a[i]);b.max[i]=std::max(b.max[i],a[i]);}}};
+  include(buildTorchBody(BlockType::Torch));for(unsigned i=0;i<8;++i)include(buildTorchFlame(BlockType::Torch,i));return b;
+ }();return bounds;
+}
+TorchHeldPose torchHeldPose(int width,int height){
+ TorchHeldPose pose{.30f,-.24f,-.90f,.45f,-18.f};if(width<=0||height<=0)return pose;
+ const auto bounds=torchVisualBounds();const float angle=pose.rollDegrees*3.14159265358979323846f/180;
+ const float c=std::cos(angle),s=std::sin(angle),tangent=std::tan(22.5f*3.14159265358979323846f/180),aspect=float(width)/height;
+ for(int attempt=0;attempt<32;++attempt){
+  float xmin=-100,xmax=100,ymin=-100,ymax=100;
+  for(int i=0;i<8;++i){
+   const float x=(i&1)?bounds.max[0]:bounds.min[0],y=(i&2)?bounds.max[1]:bounds.min[1],z=((i&4)?bounds.max[2]:bounds.min[2])*pose.scale+pose.z;
+   const float rx=(c*x-s*y)*pose.scale,ry=(s*x+c*y)*pose.scale;
+   xmin=std::max(xmin,-.85f*aspect*tangent*(-z)-rx);xmax=std::min(xmax,.85f*aspect*tangent*(-z)-rx);
+   ymin=std::max(ymin,-.78f*tangent*(-z)-ry);ymax=std::min(ymax,.85f*tangent*(-z)-ry);
+  }
+  if(xmin<=xmax&&ymin<=ymax){pose.x=std::clamp(pose.x,xmin,xmax);pose.y=std::clamp(pose.y,ymin,ymax);return pose;}
+  pose.scale*=.9f;
  }
- return v;
+ return pose;
 }
 std::vector<TorchInstance> gatherWorldTorches(const World& w){
  std::vector<TorchInstance> out;
