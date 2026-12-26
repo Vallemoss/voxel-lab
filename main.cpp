@@ -16,6 +16,7 @@
 #include "src/render/HorizonRenderer.hpp"
 #include "src/render/VolumeRenderer.hpp"
 #include "src/render/StatsOverlay.hpp"
+#include "src/render/HotbarOverlay.hpp"
 #include "src/world/World.hpp"
 #include "src/diagnostics/Performance.hpp"
 #include "src/player/Raycast.hpp"
@@ -266,6 +267,8 @@ int main(int argc,char* argv[]) {
     PerformanceState performance;
     FrameStatistics displayedStats;
     StatsOverlay overlay;
+    HotbarOverlay hotbarOverlay;
+    if(!hotbarOverlay.initialize()){detachInput(window,input);shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
     bool refreshOverlay = true;
     double previousTime = glfwGetTime();
     double previousFrameEnd = 0.0;
@@ -483,6 +486,7 @@ int main(int argc,char* argv[]) {
         } else {
             refreshOverlay = true;
         }
+        hotbarOverlay.draw(input.hotbar,frameBufferWidth,frameBufferHeight);
         glfwSwapBuffers(window);
         const double frameEnd = glfwGetTime();
 
@@ -514,6 +518,7 @@ int main(int argc,char* argv[]) {
 
     // Shutdown: release GPU resources before destroying the context
     loading.cancel();
+    hotbarOverlay.release();
     overlay.release();
     detachInput(window, input);
     shutdownRenderer(renderer);
