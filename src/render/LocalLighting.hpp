@@ -13,13 +13,21 @@ inline constexpr int RoofSide=129;
 class LocalLighting {
  GLuint volumeTexture=0,roofTexture=0;
  std::map<std::array<int,2>,int> roofs;
+ std::map<ChunkKey,Chunk> cellChunks;
  GridPosition lastMinimum{},lastRoofMinimum{};
  std::optional<GridPosition> lastHeld;
- bool ready=false;
+ bool ready=false,columnsDirty=false;
  int highest(const TerrainRegionSet*,const World&,int x,int z);
 public:
  double lastBuildMilliseconds=0;
  std::size_t rebuilds=0,columnReads=0,propagationSteps=0;
  bool update(RendererState&,const World&,const TerrainRegionSet*,std::array<double,3> eye,bool held,bool dirty);
+ void invalidate(GridPosition p){
+  roofs.erase({p.x,p.z});columnsDirty=true;
+  for(auto d:{GridPosition{},GridPosition{1,0,0},GridPosition{-1,0,0},GridPosition{0,1,0},GridPosition{0,-1,0},GridPosition{0,0,1},GridPosition{0,0,-1}}){
+   const auto c=splitBlockPosition({p.x+d.x,p.y+d.y,p.z+d.z}).chunk;cellChunks.erase({c.x,c.y,c.z});
+  }
+ }
+ void invalidateAll(){roofs.clear();cellChunks.clear();columnsDirty=true;}
  void release();
 };

@@ -5,6 +5,7 @@
 #include "BlockEditing.hpp"
 #include "world/World.hpp"
 #include "world/Torch.hpp"
+#include "world/TorchSupport.hpp"
 #include "PlayerView.hpp"
 #include <limits>
 #include <new>
@@ -154,6 +155,8 @@ EditResult applyEdit(World& world, EditAction action, const RayVector& origin, c
     try {
         if (!setBlock(world, result.position.x, result.position.y, result.position.z, result.after)) {
             result.status = EditStatus::WriteRejected;
+        } else {
+            removeUnsupportedTorches(world,result.position);
         }
     } catch (const std::bad_alloc&) {
         // World marks before writing; a failed allocation can leave conservative pending keys

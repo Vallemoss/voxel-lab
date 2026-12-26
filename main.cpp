@@ -337,7 +337,7 @@ int main(int argc,char* argv[]) {
         // Fixed-step body physics follows development edits; reset never teleports into a solid
         if (input.resetRequested) {
             loading.cancel();
-            if (resetPlayerPose(world, player, camera, terrain)) physics = {};
+            if (resetPlayerPose(world, player, camera, terrain)){physics = {};torchSceneDirty=true;}
             else std::cerr << "Reset rejected: spawn volume is blocked or unavailable" << '\n';
             pausePlayerPhysics(physics);
         }
@@ -382,7 +382,7 @@ int main(int argc,char* argv[]) {
             const EditResult edit = applyPlayerViewEdit(world, player, physics, input.interpolationEnabled, input.editAction,
                 {editDirection.x, editDirection.y, editDirection.z}, input.placementType);
             std::cout << formatEditResult(edit) << '\n';
-            if(edit.status==EditStatus::Applied)torchSceneDirty=true;
+            if(edit.status==EditStatus::Applied){torchSceneDirty=true;localLighting.invalidate(edit.position);}
             if(edit.status==EditStatus::Applied&&edit.action==EditAction::Break)collectBrokenBlock(inventory,edit.before);
             // Reverting the last edit in a region can free a cache slot.
             if (terrain && edit.status == EditStatus::Applied) {
@@ -457,7 +457,7 @@ int main(int argc,char* argv[]) {
         }
         const bool selectionPrintWasDownForFrame = selectionPrintWasDown;
         selectionPrintWasDown = printSelection;
-        if(meshUpdates.rebuiltChunks){renderer.featuresDirty=true;renderer.waterEffectsDirty=true;}
+        if(meshUpdates.rebuiltChunks){renderer.featuresDirty=true;renderer.waterEffectsDirty=true;torchSceneDirty=true;}
         if(terrain&&hasSignedTerrain(terrainSettings.profile)&&!updateVolumeRenderer(renderer,stream.regions,stream.center,view.eye,NativeLiveSliceBudget,NativeLiveBudgetMilliseconds)){applicationFailed=true;break;}
         if(terrain){renderer.horizon.source=&stream.regions;renderer.asyncHorizonEnabled=true;}
         if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,input.viewDistance,horizonWorkBudget(renderer.horizon,loading.job.has_value()),input.frameSeconds)) {

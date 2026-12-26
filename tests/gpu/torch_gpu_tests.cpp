@@ -24,7 +24,8 @@ std::vector<unsigned char> frame(const RendererState& r,const CameraState& c){
 double luminance(const std::vector<unsigned char>& p){double sum=0;for(auto c:p)sum+=c;return sum/p.size();}
 void save(const std::filesystem::path& p,const std::vector<unsigned char>& pixels){
  std::ofstream out(p,std::ios::binary);out<<"P6\n960 540\n255\n";
- for(int y=539;y>=0;--y)out.write(reinterpret_cast<const char*>(pixels.data()+y*960*3),960*3);assert(out);
+ for(int y=539;y>=0;--y)out.write(reinterpret_cast<const char*>(pixels.data()+y*960*3),960*3);
+ assert(out);
 }
 }
 int main(int argc,char** argv){

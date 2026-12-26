@@ -42,27 +42,32 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  const auto begin=std::chrono::steady_clock::now();
  for(double v:eye)if(!std::isfinite(v)||v<INT_MIN+128.0||v>INT_MAX-128.0)return false;
  GridPosition center{int(std::floor(eye[0]+.5)),int(std::floor(eye[1]+.5)),int(std::floor(eye[2]+.5))};
- GridPosition minimum{center.x-16,center.y-16,center.z-16};
+ GridPosition anchor{int(std::floor(eye[0]/4))*4,int(std::floor(eye[1]/4))*4,int(std::floor(eye[2]/4))*4};
+ GridPosition minimum{anchor.x-16,anchor.y-16,anchor.z-16};
  const std::optional<GridPosition> hand=held?std::optional<GridPosition>{center}:std::nullopt;
  const bool moved=!ready||!samePosition(lastMinimum,minimum);
  const bool changedHand=hand.has_value()!=lastHeld.has_value()||(hand&&lastHeld&&!samePosition(*hand,*lastHeld));
- if(!dirty&&!moved&&!changedHand)return true;
- if(dirty)roofs.clear();
+ if(!dirty&&!moved&&!changedHand&&!columnsDirty)return true;
  const SkyRead sky=[&](int x,int z){return highest(source,world,x,z);};
- std::map<std::array<int,2>,int> heights;
- const LightRead read=[&](GridPosition p){
-  int h=0;if(source){auto key=std::array{p.x,p.z};auto it=heights.find(key);
-   if(it==heights.end()){sampleTerrainHeight(source->settings,p.x,p.z,h);heights.emplace(key,h);}else h=it->second;
+ const LightRead read=[&](GridPosition p)->BlockQuery{
+  if(!source)return queryBlock(world,p.x,p.y,p.z);
+  const auto a=splitBlockPosition(p);const ChunkKey key{a.chunk.x,a.chunk.y,a.chunk.z};
+  auto it=cellChunks.find(key);
+  if(it==cellChunks.end()){
+   Chunk next;if(!readTerrainVisualChunk(*source,a.chunk,next))return {};
+   if(cellChunks.size()>=128)cellChunks.erase(cellChunks.begin());
+   it=cellChunks.emplace(key,std::move(next)).first;
   }
-  return lightingCell(source,world,p,h);
+  const auto l=a.local;
+  return {BlockQueryStatus::Available,it->second.blocks[l.x+16*(l.z+16*l.y)]};
  };
  auto field=buildLightVolume(minimum,read,sky,hand);propagationSteps=field.propagationSteps;
  if(!volumeTexture){glGenTextures(1,&volumeTexture);glGenTextures(1,&roofTexture);}
  glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_3D,volumeTexture);parameters(GL_TEXTURE_3D);
  glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_WRAP_R,GL_CLAMP_TO_EDGE);
  glTexImage3D(GL_TEXTURE_3D,0,GL_RGBA8,LightSide,LightSide,LightSide,0,GL_RGBA,GL_UNSIGNED_BYTE,field.cells.data());
- GridPosition roofMinimum{center.x-64,0,center.z-64};
- if(dirty||!ready||roofMinimum.x!=lastRoofMinimum.x||roofMinimum.z!=lastRoofMinimum.z){
+ GridPosition roofMinimum{anchor.x-64,0,anchor.z-64};
+ if(dirty||columnsDirty||!ready||roofMinimum.x!=lastRoofMinimum.x||roofMinimum.z!=lastRoofMinimum.z){
   std::vector<float> data(RoofSide*RoofSide);
   for(int z=0;z<RoofSide;++z)for(int x=0;x<RoofSide;++x){
    const auto roof=highest(source,world,roofMinimum.x+x,roofMinimum.z+z);
@@ -78,8 +83,8 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  const auto min=worldToRenderPoint({double(minimum.x),double(minimum.y),double(minimum.z)});
  const auto rm=worldToRenderPoint({double(roofMinimum.x),0.,double(roofMinimum.z)});
  r.localLightTexture=volumeTexture;r.skyRoofTexture=roofTexture;r.localLightMinimum={float(min[0]),float(min[1]),float(min[2])};r.skyRoofMinimum={float(rm[0]),float(rm[2])};
- r.occlusionReady=true;lastMinimum=minimum;lastHeld=hand;ready=true;++rebuilds;
+ r.occlusionReady=true;columnsDirty=false;lastMinimum=minimum;lastHeld=hand;ready=true;++rebuilds;
  lastBuildMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();
  glActiveTexture(GL_TEXTURE0);return glGetError()==GL_NO_ERROR;
 }
-void LocalLighting::release(){glDeleteTextures(1,&volumeTexture);glDeleteTextures(1,&roofTexture);volumeTexture=roofTexture=0;roofs.clear();ready=false;}
+void LocalLighting::release(){glDeleteTextures(1,&volumeTexture);glDeleteTextures(1,&roofTexture);volumeTexture=roofTexture=0;roofs.clear();cellChunks.clear();ready=false;}

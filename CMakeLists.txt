@@ -420,3 +420,12 @@ if(VOXEL_BUILD_GAME AND BUILD_TESTING)
  target_link_libraries(torch_gpu_tests PRIVATE voxel_features voxel_terrain_visual voxel_horizon voxel_atlas
   voxel_terrain_stream voxel_visibility voxel_diagnostics voxel_glad glfw glm::glm)
 endif()
+
+target_sources(voxel_world PRIVATE src/world/TorchSupport.cpp)
+if(VOXEL_BUILD_GAME)
+ add_executable(lighting_benchmark EXCLUDE_FROM_ALL tools/lighting_benchmark.cpp src/render/LocalLighting.cpp)
+ target_compile_definitions(lighting_benchmark PRIVATE GLFW_INCLUDE_NONE)
+ target_compile_options(lighting_benchmark PRIVATE -Wall -Wextra -Wpedantic)
+ target_link_libraries(lighting_benchmark PRIVATE voxel_features voxel_terrain_visual voxel_horizon voxel_atlas
+  voxel_terrain_stream voxel_visibility voxel_diagnostics voxel_glad glfw glm::glm)
+endif()
