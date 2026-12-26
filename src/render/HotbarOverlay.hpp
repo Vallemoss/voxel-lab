@@ -5,21 +5,22 @@
 #pragma once
 #include "player/Hotbar.hpp"
 #include <glad/gl.h>
-#include <vector>
+#include <array>
+inline constexpr int HotbarLogicalWidth=332,HotbarLogicalHeight=52;
 struct HotbarArea {int x=0,y=0,scale=0;};
 inline HotbarArea hotbarArea(int w,int h,int reservedRight=0) {
  w-=std::max(0,reservedRight);
- if(w<344||h<88)return {};
- const int scale=std::min({3,w/360,h/240+1});
- return {(w-344*scale)/2,8,scale};
+ if(w<352||h<88)return {};
+ const int scale=std::min({4,w/352,h/160+1});
+ return {(w-HotbarLogicalWidth*scale)/2,8,scale};
 }
-// One cached icon raster and one blended quad. No per-frame item-model rendering.
+// Original concept pixels stay on the GPU; only selection, label UVs and opacity change.
 class HotbarOverlay {
- GLuint program=0,vao=0,texture=0;
- unsigned lastSlot=99;int lastAlpha=-1;
- std::vector<unsigned char> base,pixels;
+ GLuint program=0,vao=0;
+ std::array<GLuint,3> textures{};
+ GLint areaLocation=-1,sourceLocation=-1,opacityLocation=-1;
 public:
  bool initialize();
- void draw(const Hotbar&,int width,int height,int reservedRight=0);
+ void draw(const Hotbar&,int width,int height,int reservedRight=0) const;
  void release();
 };

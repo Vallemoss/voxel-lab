@@ -16,11 +16,13 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
 - 108 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.138: Validate the hotbar and torch lighting integration. [Hotbar, torches and local lighting](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) records the current contracts, tests and limitations.
+Checkpoint 3.138: hotbar and torch lighting integration, with the HUD corrected to use the original approved concept artwork. [Hotbar, torches and local lighting](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) records the current contracts, tests and limitations.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
 Launch the current natural terrain with `.\build\release\voxel.exe --world natural --texture-quality low`. Both --texture-quality and the earlier --textures spelling are accepted; `voxel.exe --help` lists the supported options and world profiles.
+
+The hotbar uses an isolated PNG extracted directly from the approved concept, retaining its frame, ornaments, icons and numbers. Selection and temporary serif name plates are separate GPU sprites; editable GIMP masters stay private in art/.
 
 The [source tree](https://github.com/Vallemoss/voxel-lab/wiki/Architecture) groups application code, diagnostics, player systems, rendering, terrain and world data in separate directories.
 
