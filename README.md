@@ -16,7 +16,7 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
 - 114 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.142: dark but readable nearby caves, color-preserving warm torch emission and occluded torch bodies, following faithful bodies and cached volumetric fire/smoke. The HUD retains the original approved concept artwork. [Hotbar, torches and local lighting](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) records the current contracts, tests and limitations.
+Checkpoint 3.143 validates and measures the completed changes. Checkpoint 3.142: dark but readable nearby caves, color-preserving warm torch emission and occluded torch bodies, following faithful bodies and cached volumetric fire/smoke. The HUD retains the original approved concept artwork. [Hotbar, torches and local lighting](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) records the current contracts, tests and limitations.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -107,3 +107,5 @@ Environment art is packaged as one padded atlas PNG per quality. [Texture atlas 
 ## Wide worlds
 
 New games use natural generator profile 11 with block heights in Y=-256..256 and sea reference Y=0. Static water/lava cells and their presentation are available; fluid propagation and entity simulation remain planned. Use --view-distance 12..32, default 12. Nearby voxels retain the bounded editable/collidable window. Distant terrain uses incrementally generated 1/2/4-block heightfield meshes and adaptive horizon fog. Distant caves and overhangs are approximate, and coarse LOD can omit small edits visually. Stored edits remain available when their detailed region is restored. The finite edited-region cache can still refuse shifts when full. F3 reports visual radius, complete rings and pending work. [Contracts and measurements](https://github.com/Vallemoss/voxel-lab/wiki/Wide-Worlds) and the [geography/habitat catalog](https://github.com/Vallemoss/voxel-lab/wiki/Geography-and-Habitats) document this stage.
+
+Reproduce scoped lighting acceptance with `tools/compile_lighting_acceptance.py` and the versioned common harness. It links existing clean engine objects without modifying the historical checkout; Wiki acceptance distinguishes terrain-only comparisons, source effects and synchronous CPU updates.
