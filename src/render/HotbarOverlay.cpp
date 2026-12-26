@@ -46,9 +46,11 @@ bool HotbarOverlay::initialize() {
  }
  // The torch preview uses the same wood/flax/char/copper palette as the model.
  for(int y=0;y<25;++y)for(int x=0;x<25;++x) {
-  const int d=x+y-24;if(std::abs(d)>2)continue;
-  Color c=y<9?Color{255,181,61,255}:y<13?Color{81,44,50,255}:y<17?Color{224,182,106,255}:Color{159,96,52,255};
-  if(y>=5)pixel(base,296+x,29+y,c);
+  const int d=x+y-24;
+  const int width=y>=10&&y<17?4:2;
+  if(std::abs(d)>width||y<4)continue;
+  Color c=y<9?Color{255,181,61,255}:y<12?Color{81,44,50,255}:y<17?Color{224,182,106,255}:y==18?Color{189,101,65,255}:Color{159,96,52,255};
+  pixel(base,296+x,29+y,c);
  }
  for(int i=0;i<9;++i)text(base,33+i*34,53,std::string(1,char('1'+i)),{242,217,171,255});
  const char* vs=R"(#version 330 core
@@ -67,9 +69,10 @@ bool HotbarOverlay::initialize() {
  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,W,H,0,GL_RGBA,GL_UNSIGNED_BYTE,base.data());
  return glGetError()==GL_NO_ERROR;
 }
-void HotbarOverlay::draw(const Hotbar& h,int width,int height) {
- const auto a=hotbarArea(width,height);if(!a.scale||!program)return;
- glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texture);
+void HotbarOverlay::draw(const Hotbar& h,int width,int height,int reservedRight) {
+ const auto a=hotbarArea(width,height,reservedRight);if(!a.scale||!program)return;
+ GLint oldActive=0,oldTexture=0;glGetIntegerv(GL_ACTIVE_TEXTURE,&oldActive);
+ glActiveTexture(GL_TEXTURE0);glGetIntegerv(GL_TEXTURE_BINDING_2D,&oldTexture);glBindTexture(GL_TEXTURE_2D,texture);
  const int alpha=int(h.nameAlpha()*255);
  if(h.selected!=lastSlot||alpha!=lastAlpha){
   pixels=base;const int x=20+int(h.selected)*34,y=26;
@@ -84,12 +87,15 @@ void HotbarOverlay::draw(const Hotbar& h,int width,int height) {
  // Restore state used by terrain, diagnostics and future menus.
  GLint oldProgram=0,oldVao=0;glGetIntegerv(GL_CURRENT_PROGRAM,&oldProgram);glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&oldVao);
  const bool depth=glIsEnabled(GL_DEPTH_TEST),cull=glIsEnabled(GL_CULL_FACE),blend=glIsEnabled(GL_BLEND);
- GLint src=0,dst=0;glGetIntegerv(GL_BLEND_SRC_RGB,&src);glGetIntegerv(GL_BLEND_DST_RGB,&dst);
+ GLint src=0,dst=0,srcA=0,dstA=0,eq=0,eqA=0;
+ glGetIntegerv(GL_BLEND_SRC_RGB,&src);glGetIntegerv(GL_BLEND_DST_RGB,&dst);glGetIntegerv(GL_BLEND_SRC_ALPHA,&srcA);glGetIntegerv(GL_BLEND_DST_ALPHA,&dstA);
+ glGetIntegerv(GL_BLEND_EQUATION_RGB,&eq);glGetIntegerv(GL_BLEND_EQUATION_ALPHA,&eqA);glBlendEquation(GL_FUNC_ADD);
  glDisable(GL_DEPTH_TEST);glDisable(GL_CULL_FACE);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  glUseProgram(program);glUniform1i(glGetUniformLocation(program,"image"),0);
  glUniform4f(glGetUniformLocation(program,"area"),2.f*a.x/width-1,2.f*a.y/height-1,2.f*W*a.scale/width,2.f*H*a.scale/height);
  glBindVertexArray(vao);glDrawArrays(GL_TRIANGLES,0,6);
- glUseProgram(oldProgram);glBindVertexArray(oldVao);glBlendFunc(src,dst);
+ glUseProgram(oldProgram);glBindVertexArray(oldVao);glBlendFuncSeparate(src,dst,srcA,dstA);glBlendEquationSeparate(eq,eqA);
+ glBindTexture(GL_TEXTURE_2D,oldTexture);glActiveTexture(oldActive);
  if(depth)glEnable(GL_DEPTH_TEST);
  if(cull)glEnable(GL_CULL_FACE);
  if(!blend)glDisable(GL_BLEND);

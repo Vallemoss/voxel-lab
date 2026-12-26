@@ -156,7 +156,10 @@ EditResult applyEdit(World& world, EditAction action, const RayVector& origin, c
         if (!setBlock(world, result.position.x, result.position.y, result.position.z, result.after)) {
             result.status = EditStatus::WriteRejected;
         } else {
-            removeUnsupportedTorches(world,result.position);
+            try {removeUnsupportedTorches(world,result.position);}
+            catch(const std::bad_alloc&) {
+                // Preserve the completed primary edit; pending changes remain conservative.
+            }
         }
     } catch (const std::bad_alloc&) {
         // World marks before writing; a failed allocation can leave conservative pending keys

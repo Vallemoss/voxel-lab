@@ -14,6 +14,7 @@
 #include <fstream>
 #include <filesystem>
 #include <numeric>
+#include <algorithm>
 #include <iostream>
 namespace {
 std::vector<unsigned char> frame(const RendererState& r,const CameraState& c){
@@ -32,26 +33,65 @@ int main(int argc,char** argv){
  assert(glfwInit());glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR,3);glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR,3);
  glfwWindowHint(GLFW_OPENGL_PROFILE,GLFW_OPENGL_CORE_PROFILE);glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
  auto* w=glfwCreateWindow(960,540,"Torch regression",nullptr,nullptr);assert(w);glfwMakeContextCurrent(w);assert(gladLoadGL(glfwGetProcAddress));glfwSwapInterval(0);
- World world;assert(ensureRegion(world,{0,0,0}));
+ TerrainRegionSet fixture;World& world=fixture.active;assert(ensureRegion(world,{0,0,0}));
  for(int y=2;y<=10;++y)for(int z=4;z<=12;++z)for(int x=4;x<=12;++x)
   if(y==2||y==10||x==4||x==12||z==4||z==12)assert(setBlock(world,x,y,z,BlockType::Stone));
  RendererState renderer;renderer.environment.effectsEnabled=true;renderer.environment.skyEnabled=false;renderer.environment.fogEnabled=false;
  assert(initializeRenderer(renderer,world));
  CameraState camera;const auto eye=worldToRenderPoint({8,5,9});camera.position={eye[0],eye[1],eye[2]};camera.yawDegrees=-100;camera.pitchDegrees=-8;
- LocalLighting light;assert(light.update(renderer,world,nullptr,{8,5,9},false,true));
+ LocalLighting light;assert(light.update(renderer,world,&fixture,{8,5,9},false,true));
  auto dark=frame(renderer,camera);
- assert(setBlock(world,7,3,7,BlockType::Torch));assert(light.update(renderer,world,nullptr,{8,5,9},false,true));
+ light.invalidate({7,3,7});assert(setBlock(world,7,3,7,BlockType::Torch));assert(light.update(renderer,world,&fixture,{8,5,9},false,true));
  auto placed=frame(renderer,camera);assert(luminance(placed)>luminance(dark)+2);
  TorchRenderer torch;assert(torch.initialize()&&torch.rebuild(world));
  RenderCounters counts;
  torch.draw(camera,960,540,true,0,counts);HotbarOverlay hud;assert(hud.initialize());Hotbar bar;bar.select(8);hud.draw(bar,960,540);
  std::vector<unsigned char> preview(960*540*3);glReadPixels(0,0,960,540,GL_RGB,GL_UNSIGNED_BYTE,preview.data());
- assert(setBlock(world,7,3,7,BlockType::Air));assert(light.update(renderer,world,nullptr,{8,5,9},false,true));
+ light.invalidate({7,3,7});assert(setBlock(world,7,3,7,BlockType::Air));assert(light.update(renderer,world,&fixture,{8,5,9},false,true));
  auto removed=frame(renderer,camera);assert(removed==dark);
- assert(light.update(renderer,world,nullptr,{8,5,9},true,false));auto held=frame(renderer,camera);assert(luminance(held)>luminance(dark)+2);
+ assert(light.update(renderer,world,&fixture,{8,5,9},true,false));auto held=frame(renderer,camera);assert(luminance(held)>luminance(dark)+2);
  renderer.environment.effectsEnabled=false;auto raw=frame(renderer,camera);assert(luminance(raw)>luminance(dark)+10);
+ renderer.environment.effectsEnabled=true;
+ // A real opening changes skylight; restoring its roof removes the light.
+ for(int z=5;z<12;++z)for(int x=5;x<12;++x){assert(setBlock(world,x,10,z,BlockType::Air));light.invalidate({x,10,z});}
+ assert(light.update(renderer,world,&fixture,{8,5,9},false,true));auto opened=frame(renderer,camera);assert(luminance(opened)>luminance(dark)+10);
+ for(int z=5;z<12;++z)for(int x=5;x<12;++x){assert(setBlock(world,x,10,z,BlockType::Stone));light.invalidate({x,10,z});}
+ assert(light.update(renderer,world,&fixture,{8,5,9},false,true));assert(frame(renderer,camera)==dark);
+ // Hidden models share the terrain depth projection.
+ auto sideEye=worldToRenderPoint({8,5,8});camera.position={sideEye[0],sideEye[1],sideEye[2]};camera.yawDegrees=0;camera.pitchDegrees=0;
+ auto wall=frame(renderer,camera);assert(setBlock(world,14,5,8,BlockType::Torch));assert(torch.rebuild(world));
+ torch.draw(camera,960,540,false,0,counts,&renderer);
+ std::vector<unsigned char> covered(960*540*3);glReadPixels(0,0,960,540,GL_RGB,GL_UNSIGNED_BYTE,covered.data());assert(covered==wall);
+ assert(setBlock(world,14,5,8,BlockType::Air));assert(setBlock(world,10,5,8,BlockType::Torch));assert(torch.rebuild(world));
+ frame(renderer,camera);torch.draw(camera,960,540,false,0,counts,&renderer);
+ glReadPixels(0,0,960,540,GL_RGB,GL_UNSIGNED_BYTE,covered.data());assert(covered!=wall);
+ assert(setBlock(world,10,5,8,BlockType::Air));assert(torch.rebuild(world));
+ // Emission crosses a signed region border and is removed without residue.
+ assert(ensureRegion(world,{-1,0,0}));assert(setBlock(world,-1,4,8,BlockType::Torch));
+ light.invalidate({-1,4,8});assert(light.update(renderer,world,&fixture,{8,5,9},false,true));
+ const auto level=[&](int x,int y,int z){
+  std::vector<LightPixel> pixels(LightCellCount);glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_3D,renderer.localLightTexture);
+  glGetTexImage(GL_TEXTURE_3D,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+  auto rp=worldToRenderPoint({double(x),double(y),double(z)});
+  int xx=int(rp[0]-renderer.localLightMinimum[0]),yy=int(rp[1]-renderer.localLightMinimum[1]),zz=int(rp[2]-renderer.localLightMinimum[2]);
+  return pixels[xx+LightSide*(yy+LightSide*zz)][1];
+ };
+ assert(level(0,4,8)==14);assert(setBlock(world,-1,4,8,BlockType::Air));light.invalidate({-1,4,8});
+ assert(light.update(renderer,world,&fixture,{8,5,9},false,true));assert(level(0,4,8)==0);
+ camera.position={eye[0],eye[1],eye[2]};camera.yawDegrees=-100;camera.pitchDegrees=-8;
+ // Blocking queries measure scoped GPU work, not gameplay FPS.
+ double gpuMedian[2]{};GLuint query=0;glGenQueries(1,&query);
+ for(int mode=0;mode<2;++mode){std::vector<double> times;renderer.occlusionReady=mode!=0;
+  for(int f=-16;f<100;++f){glBeginQuery(GL_TIME_ELAPSED,query);drawFrame(renderer,camera,{},960,540);glEndQuery(GL_TIME_ELAPSED);
+   GLuint64 ns=0;glGetQueryObjectui64v(query,GL_QUERY_RESULT,&ns);if(f>=0)times.push_back(double(ns)/1e6);}
+  std::sort(times.begin(),times.end());gpuMedian[mode]=times[50];
+ }
+ glDeleteQueries(1,&query);renderer.occlusionReady=true;
+ std::cout<<"Scoped GPU medians (legacy, occluded): "<<gpuMedian[0]<<","<<gpuMedian[1]<<std::endl;
  assert(glGetError()==GL_NO_ERROR);
+
  if(argc==2){auto folder=std::filesystem::path(argv[1]);std::filesystem::create_directories(folder);
+  std::ofstream gpu(folder/"gpu.csv");gpu<<"mode,median_ms,samples\nlegacy,"<<gpuMedian[0]<<",100\noccluded,"<<gpuMedian[1]<<",100\n";
   save(folder/"cave-dark.ppm",dark);save(folder/"cave-placed.ppm",placed);save(folder/"cave-held.ppm",held);save(folder/"torch-hotbar.ppm",preview);
   std::ofstream out(folder/"lighting.json");out<<"{\n  \"gpu\": \""<<glGetString(GL_RENDERER)<<"\",\n  \"dark_mean\": "<<luminance(dark)<<",\n  \"placed_mean\": "<<luminance(placed)<<",\n  \"held_mean\": "<<luminance(held)<<",\n  \"removed_identical\": true,\n  \"last_build_ms\": "<<light.lastBuildMilliseconds<<"\n}\n";
  }

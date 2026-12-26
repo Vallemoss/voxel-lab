@@ -7,7 +7,8 @@
 #include <glad/gl.h>
 #include <vector>
 struct HotbarArea {int x=0,y=0,scale=0;};
-inline HotbarArea hotbarArea(int w,int h) {
+inline HotbarArea hotbarArea(int w,int h,int reservedRight=0) {
+ w-=std::max(0,reservedRight);
  if(w<344||h<88)return {};
  const int scale=std::min({3,w/360,h/240+1});
  return {(w-344*scale)/2,8,scale};
@@ -19,6 +20,6 @@ class HotbarOverlay {
  std::vector<unsigned char> base,pixels;
 public:
  bool initialize();
- void draw(const Hotbar&,int width,int height);
+ void draw(const Hotbar&,int width,int height,int reservedRight=0);
  void release();
 };

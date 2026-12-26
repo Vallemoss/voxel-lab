@@ -6,15 +6,17 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
+- A fantasy pixel-art hotbar, floor/wall torches and animated held-torch light.
+- Occluded skylight and RGB emission in a bounded local field; diffuse-bounce GI remains planned.
 - Reference-derived 16/32/64 block textures and cached exposed-face meshes with tight spatial bounds.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven 3D terrain streaming, safe spawn, back-face culling and frustum culling.
 - A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
-- 102 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
+- 108 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.137: Retain sky caches and remove unsupported torches. [Hotbar, torches and local lighting](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) records the current contracts, tests and limitations.
+Checkpoint 3.138: Validate the hotbar and torch lighting integration. [Hotbar, torches and local lighting](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) records the current contracts, tests and limitations.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -43,6 +45,8 @@ Run each command after the previous one succeeds. Start the executable from the 
 
 Use .\build\release\voxel.exe --world natural --seed 1337 to repeat the default landscape. Natural blends the current Plains and Highlands terrain. Use --world plains-v2 or --world highlands-v2 for current biome fixtures; --world reaches preserves the previous signed generator. Older profiles remain available for compatible saves. Heights span Y=-256..+256, with sea reference Y=0. Water and lava render from stored material cells; fluid simulation and entities remain planned. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
 
+Torches require a full opaque floor or wall support. Breaking the support removes its mounted torches. Native Low32 tool art is shared across environment quality tiers. [Hotbar and lighting contracts](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) document controls, limits and regression captures.
+
 ## Controls
 
 Click once to capture the cursor. That click does not edit the world. Gravity continues while the window is active, even with the cursor released.
@@ -52,7 +56,7 @@ Click once to capture the cursor. That click does not edit the world. Gravity co
 | WASD, mouse, Space | Walk at 6 blocks/s, look around and jump from the ground. |
 | Shift + movement | Sprint at 10 blocks/s; either Shift key works. |
 | Left / right click | Break or place one block per press while captured. |
-| 1 / 2 / 3 | Select grass, dirt or stone. |
+| 1–9 / mouse wheel | Select the nine-slot creative hotbar; slot 9 holds the torch. Names appear briefly after selection. |
 | Escape | Release the cursor. |
 | R | Request a safe reset to the origin. A blocked spawn or a full cache of edits can prevent a reset. |
 | F3 / F4 | Toggle the lower-right statistics panel or change its size. |

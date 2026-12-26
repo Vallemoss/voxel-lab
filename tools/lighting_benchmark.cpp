@@ -17,6 +17,12 @@ int main(int argc,char**){
  auto* w=glfwCreateWindow(64,64,"Light workload",nullptr,nullptr);if(!w)return 1;glfwMakeContextCurrent(w);if(!gladLoadGL(glfwGetProcAddress))return 1;
  TerrainRegionSet source(terrainPreset(TerrainProfile::Natural,1337));RendererState renderer;
  int height=0;sampleTerrainHeight(source.settings,0,0,height);
+ for(bool resident:{false,true}){
+ if(resident){
+  const int cy=splitChunkPosition(splitBlockPosition({0,height+2,0}).chunk).region.y;
+  for(int y=cy-1;y<=cy;++y)for(int z=-1;z<=0;++z)for(int x=-1;x<=0;++x)
+   if(activateTerrainRegion(source,{x,y,z})!=TerrainRegionStatus::Generated)return 1;
+ }
  for(bool full:{true,false}){
   LocalLighting light;std::vector<double> times;
   if(!light.update(renderer,source.active,&source,{0.,double(height+2),0.},true,true))return 1;
@@ -26,8 +32,9 @@ int main(int argc,char**){
    if(!light.update(renderer,source.active,&source,{0.,double(height+2),0.},true,true))return 1;
    times.push_back(light.lastBuildMilliseconds);
   }
-  std::sort(times.begin(),times.end());std::cout<<(full?"full":"column")<<","<<initial<<","<<times[times.size()/2]<<","<<times.back()<<","<<light.columnReads-before<<"\n";
+  std::sort(times.begin(),times.end());std::cout<<(resident?"resident,":"unallocated,")<<(full?"full":"column")<<","<<initial<<","<<times[times.size()/2]<<","<<times.back()<<","<<light.columnReads-before<<"\n";
   light.release();renderer.occlusionReady=false;
+ }
  }
  glfwDestroyWindow(w);glfwTerminate();
 }

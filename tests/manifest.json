@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 102,
+  "cpp_cases": 108,
   "cases": [
     {
       "group": "diagnostics",
@@ -601,6 +601,36 @@
       "case": "sprint_visual_history",
       "path": "tests/player/sprint_visual_history_tests.cpp",
       "previous": null
+    },
+    {
+      "group": "player",
+      "case": "hotbar_selection_and_timer",
+      "path": "tests/player/hotbar.cpp"
+    },
+    {
+      "group": "player",
+      "case": "torch_shapes_placement_and_save",
+      "path": "tests/player/torch_placement.cpp"
+    },
+    {
+      "group": "player",
+      "case": "torch_support_removal_and_unknown_border",
+      "path": "tests/player/torch_support.cpp"
+    },
+    {
+      "group": "render",
+      "case": "torch_geometry_bounds_and_registry",
+      "path": "tests/render/torch_geometry.cpp"
+    },
+    {
+      "group": "render",
+      "case": "flame_time_based_loop",
+      "path": "tests/render/flame_animation.cpp"
+    },
+    {
+      "group": "render",
+      "case": "occluded_sky_rgb_light_and_removal",
+      "path": "tests/render/light_volume.cpp"
     }
   ],
   "standalone": [

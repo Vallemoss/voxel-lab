@@ -7,6 +7,7 @@
 #include "TerrainVisual.hpp"
 #include <glad/gl.h>
 #include <map>
+#include <climits>
 struct RendererState;
 inline constexpr int RoofSide=129;
 // Main-thread owner. Caches column visibility independently from dynamic emission.
@@ -25,7 +26,9 @@ public:
  void invalidate(GridPosition p){
   roofs.erase({p.x,p.z});columnsDirty=true;
   for(auto d:{GridPosition{},GridPosition{1,0,0},GridPosition{-1,0,0},GridPosition{0,1,0},GridPosition{0,-1,0},GridPosition{0,0,1},GridPosition{0,0,-1}}){
-   const auto c=splitBlockPosition({p.x+d.x,p.y+d.y,p.z+d.z}).chunk;cellChunks.erase({c.x,c.y,c.z});
+   const long long x=static_cast<long long>(p.x)+d.x,y=static_cast<long long>(p.y)+d.y,z=static_cast<long long>(p.z)+d.z;
+   if(x<INT_MIN||x>INT_MAX||y<INT_MIN||y>INT_MAX||z<INT_MIN||z>INT_MAX)continue;
+   const auto c=splitBlockPosition({int(x),int(y),int(z)}).chunk;cellChunks.erase({c.x,c.y,c.z});
   }
  }
  void invalidateAll(){roofs.clear();cellChunks.clear();columnsDirty=true;}

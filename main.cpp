@@ -253,7 +253,7 @@ int main(int argc,char* argv[]) {
     BlockInventory inventory;
     input.viewDistance=command.viewDistance.value_or(DefaultViewChunks);
     attachInput(window, input);
-    std::cout << "Controls: click to capture; LMB break; RMB place; 1 Grass; 2 Dirt; 3 Stone; WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset; F3 toggles stats; F4 changes stats size; F10 toggles visual interpolation; F12 increases view distance, Shift-F12 decreases it" << '\n';
+    std::cout << "Controls: click to capture; LMB break; RMB place; 1-9 or wheel select; 9 Torch (held light and flame); WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset; F3 toggles stats; F4 changes stats size; F10 toggles visual interpolation; F12 increases view distance, Shift-F12 decreases it" << '\n';
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
     MeshEditDemoState meshDemo;
@@ -477,6 +477,7 @@ int main(int argc,char* argv[]) {
         }
         if(terrain&&!updateSurfaceFeatures(renderer,stream.regions,view.eye)){applicationFailed=true;break;}
         if(terrain&&!updateWaterEffects(renderer,world,view.eye)){applicationFailed=true;break;}
+        if(!terrain&&meshUpdates.rebuiltChunks)localLighting.invalidateAll();
         const bool lightDirty=torchSceneDirty;
         if(!localLighting.update(renderer,world,terrain?&stream.regions:nullptr,view.eye,input.hotbar.item()==PaletteItem::Torch,lightDirty)){applicationFailed=true;break;}
         if(torchSceneDirty){if(!torches.rebuild(world)){applicationFailed=true;break;}torchSceneDirty=false;}
@@ -496,8 +497,10 @@ int main(int argc,char* argv[]) {
         } else {
             refreshOverlay = true;
         }
-        torches.draw(camera,frameBufferWidth,frameBufferHeight,input.hotbar.item()==PaletteItem::Torch,renderer.animationSeconds,counters);
-        hotbarOverlay.draw(input.hotbar,frameBufferWidth,frameBufferHeight);
+        torches.draw(camera,frameBufferWidth,frameBufferHeight,input.hotbar.item()==PaletteItem::Torch,renderer.animationSeconds,counters,&renderer);
+        const auto panelArea=statsPanelArea(frameBufferWidth,frameBufferHeight,input.largeStats);
+        const int reservedStats=input.showStats&&panelArea.scale?StatsPanel::width*panelArea.scale+16:0;
+        hotbarOverlay.draw(input.hotbar,frameBufferWidth,frameBufferHeight,reservedStats);
         glfwSwapBuffers(window);
         const double frameEnd = glfwGetTime();
 

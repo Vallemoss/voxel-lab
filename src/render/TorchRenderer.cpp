@@ -5,6 +5,7 @@
 #include "TorchRenderer.hpp"
 #include "ShaderProgram.hpp"
 #include "FlameAnimation.hpp"
+#include "Renderer.hpp"
 #include "SceneSpace.hpp"
 #include "app/Camera.hpp"
 #include "stb_image.h"
@@ -78,9 +79,9 @@ bool TorchRenderer::rebuild(const World& world){
  glBindBuffer(GL_ARRAY_BUFFER,flameVbo);glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(flames.size()*sizeof(TorchVertex)),flames.data(),GL_DYNAMIC_DRAW);
  return glGetError()==GL_NO_ERROR;
 }
-void TorchRenderer::draw(const CameraState& c,int width,int height,bool held,double seconds,RenderCounters& counts){
+void TorchRenderer::draw(const CameraState& c,int width,int height,bool held,double seconds,RenderCounters& counts,const RendererState* scene){
  if(!program||width<=0||height<=0)return;
- const auto projection=glm::perspectiveRH_NO(glm::radians(45.f),float(width)/height,.05f,2000.f);
+ const auto projection=glm::perspectiveRH_NO(glm::radians(scene?scene->verticalFovDegrees:45.f),float(width)/height,scene?scene->nearPlane:.1f,scene?scene->farPlane:100.f);
  const auto view=glm::lookAtRH(c.position,c.position+cameraForward(c),c.worldUp);
  glUseProgram(program);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texture);glUniform1i(glGetUniformLocation(program,"image"),0);glBindVertexArray(vao);
  const auto submit=[&](glm::mat4 t,int first,int count){if(!count)return;glUniformMatrix4fv(glGetUniformLocation(program,"transform"),1,GL_FALSE,glm::value_ptr(t));glDrawArrays(GL_TRIANGLES,first,count);++counts.drawCalls;counts.nonIndexedTriangles+=count/3;};
@@ -91,18 +92,20 @@ void TorchRenderer::draw(const CameraState& c,int width,int height,bool held,dou
   glUniform1i(glGetUniformLocation(flameProgram,"image"),0);glUniform1i(glGetUniformLocation(flameProgram,"frame"),int(torchFlameFrame(seconds)));
   glUniform3fv(glGetUniformLocation(flameProgram,"right"),1,glm::value_ptr(right));
   glUniformMatrix4fv(glGetUniformLocation(flameProgram,"transform"),1,GL_FALSE,glm::value_ptr(transform));
-  glDisable(GL_CULL_FACE);glDrawArrays(GL_TRIANGLES,first,count);glEnable(GL_CULL_FACE);
+  const bool culled=glIsEnabled(GL_CULL_FACE);
+  glDisable(GL_CULL_FACE);glDrawArrays(GL_TRIANGLES,first,count);if(culled)glEnable(GL_CULL_FACE);
   ++counts.drawCalls;counts.nonIndexedTriangles+=count/3;
  };
  const auto right=glm::normalize(glm::cross(cameraForward(c),c.worldUp));
  flame(projection*view,right,0,placedFlames);
  if(held){
   glClear(GL_DEPTH_BUFFER_BIT);
-  auto model=glm::translate(glm::mat4(1),glm::vec3(.28f,-.18f,-.65f));
-  model=glm::rotate(model,glm::radians(-18.f),glm::vec3(0,0,1));model=glm::scale(model,glm::vec3(.7f));
+  auto model=glm::translate(glm::mat4(1),glm::vec3(.30f,-.24f,-.90f));
+  model=glm::rotate(model,glm::radians(-18.f),glm::vec3(0,0,1));model=glm::scale(model,glm::vec3(.45f));
   glUseProgram(program);glBindVertexArray(vao);glBindTexture(GL_TEXTURE_2D,texture);
-  submit(projection*model,placedCount,heldCount);
-  flame(projection*model,{1,0,0},placedFlames,6);
+  const auto heldProjection=glm::perspectiveRH_NO(glm::radians(45.f),float(width)/height,.05f,100.f);
+  submit(heldProjection*model,placedCount,heldCount);
+  flame(heldProjection*model,{1,0,0},placedFlames,6);
  }
  glBindVertexArray(0);glUseProgram(0);
 }

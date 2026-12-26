@@ -38,7 +38,9 @@ def main():
     commands = [("cpu", ["ctest", "--test-dir", str(build), "--output-on-failure", "--no-tests=error"])]
     if options.gpu:
         executable = str(build / "terrain_gpu_tests.exe")
-        commands += [("graphics", [executable]),
+        commands += [("hud", [str(build / "hud_gpu_tests.exe")]),
+                     ("torch_and_lighting", [str(build / "torch_gpu_tests.exe"),str(output / "torches")]),
+                     ("graphics", [executable]),
                      ("streaming_coverage", [str(build / "streaming_probe.exe"), str(output / "streaming"), "--live"]),
                      ("surface_features_and_liquids", [str(build / "surface_features_benchmark.exe"), str(output / "surface-features"), "--smoke"]),
                      ("sealed_ceiling_and_real_shaft", [executable, "--cave-probe", str(output / "ceiling.rgba")]),
