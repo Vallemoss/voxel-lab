@@ -31,5 +31,5 @@ struct Hotbar {
  }
  float nameAlpha() const {return static_cast<float>(std::clamp(nameSeconds/.3,0.0,1.0));}
  PaletteItem item() const {return static_cast<PaletteItem>(selected);}
- BlockType block() const {return selected<8?static_cast<BlockType>(selected+1):BlockType::Air;}
+ BlockType block() const {return selected<8?static_cast<BlockType>(selected+1):BlockType::Torch;}
 };

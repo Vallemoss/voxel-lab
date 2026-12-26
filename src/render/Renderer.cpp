@@ -16,6 +16,7 @@
 #include "Frustum.hpp"
 #include "app/Camera.hpp"
 #include "world/World.hpp"
+#include "world/Torch.hpp"
 #include "SceneSpace.hpp"
 
 #include <iostream>
@@ -251,6 +252,12 @@ void drawSelectionLines(const RendererState& renderer, const RaycastResult& sele
         const auto center = worldToRenderPoint({static_cast<double>(selection.block.x),
             static_cast<double>(selection.block.y), static_cast<double>(selection.block.z)});
         glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(center[0], center[1], center[2]));
+        if(isTorch(selection.type)){
+            const auto box=torchBox(selection.type);
+            const glm::vec3 offset((box.min[0]+box.max[0])/2,(box.min[1]+box.max[1])/2,(box.min[2]+box.max[2])/2);
+            model=glm::translate(model,offset);
+            model=glm::scale(model,glm::vec3(box.max[0]-box.min[0],box.max[1]-box.min[1],box.max[2]-box.min[2]));
+        }
         const glm::mat4 transform = viewProjection * model;
         glDepthFunc(GL_LEQUAL);
         glUniform1f(renderer.lineDepthBiasLocation, 0.00001f);

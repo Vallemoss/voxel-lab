@@ -4,6 +4,7 @@
 
 #include "BlockEditing.hpp"
 #include "world/World.hpp"
+#include "world/Torch.hpp"
 #include "PlayerView.hpp"
 #include <limits>
 #include <new>
@@ -18,7 +19,7 @@ bool unitFace(const GridPosition& normal) {
 }
 
 bool editableMaterial(BlockType type) {
-    return isOpaqueFullCube(type);
+    return isOpaqueFullCube(type)||isTorch(type);
 }
 
 bool containsCamera(const GridPosition& block, const RayVector& camera) {
@@ -143,6 +144,12 @@ EditResult applyEdit(World& world, EditAction action, const RayVector& origin, c
         }
         result.before = cell.type;
         result.after = material;
+        if(isTorch(material)) {
+            result.after=mountedTorch(result.selection.normal);
+            if(result.after==BlockType::Air||!isOpaqueFullCube(result.selection.type)) {
+                result.status=EditStatus::InvalidFace;return result;
+            }
+        }
     }
     try {
         if (!setBlock(world, result.position.x, result.position.y, result.position.z, result.after)) {

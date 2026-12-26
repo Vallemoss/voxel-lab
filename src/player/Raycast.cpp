@@ -4,6 +4,7 @@
 
 #include "Raycast.hpp"
 #include "world/World.hpp"
+#include "world/Torch.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -71,10 +72,16 @@ RaycastResult castBlockRay(const World& world, const RayVector& origin, const Ra
             result.status = RaycastStatus::RegionMissing;
             return result;
         }
-        if (isRayTargetBlock(query.type)) {
+        double shapeDistance=distance;
+        GridPosition shapeNormal=entryNormal;
+        const bool shapeHit=!isTorch(query.type)||intersectTorch(query.type,gridPosition(cell),origin,unit,distance,
+            std::min({next[0],next[1],next[2],maxDistance}),shapeDistance,shapeNormal);
+        if (isRayTargetBlock(query.type)&&shapeHit) {
+            result.distance=shapeDistance;
+            result.normal=shapeNormal;
             result.status = RaycastStatus::Hit;
             result.type = query.type;
-            result.startedInBlock = result.visitedCells == 1;
+            result.startedInBlock = result.visitedCells == 1 && shapeDistance==0;
             return result;
         }
         const double crossing = std::min({next[0], next[1], next[2]});

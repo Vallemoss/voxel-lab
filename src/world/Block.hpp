@@ -6,20 +6,22 @@
 #include <cstdint>
 // Stable appended IDs; world files store these numeric values as one byte.
 enum class BlockType : std::uint8_t {
- Air=0,Grass=1,Dirt=2,Stone=3,Cobblestone=4,OakPlanks=5,OakLog=6,Sand=7,Gravel=8,Water=9,Lava=10
+ Air=0,Grass=1,Dirt=2,Stone=3,Cobblestone=4,OakPlanks=5,OakLog=6,Sand=7,Gravel=8,Water=9,Lava=10,Torch=11,TorchEast=12,TorchWest=13,TorchSouth=14,TorchNorth=15
 };
-inline constexpr unsigned BlockTypeCount=11;
+inline constexpr unsigned BlockTypeCount=16;
 constexpr bool isKnownBlock(BlockType type){return static_cast<unsigned>(type)<BlockTypeCount;}
 constexpr bool isFluid(BlockType type){return type==BlockType::Water||type==BlockType::Lava;}
 constexpr bool isOpaqueFullCube(BlockType type){return static_cast<unsigned>(type)>=1&&static_cast<unsigned>(type)<=8;}
 constexpr bool isCollidableBlock(BlockType type){return isOpaqueFullCube(type)||!isKnownBlock(type);}
-constexpr bool isRayTargetBlock(BlockType type){return isOpaqueFullCube(type);}
-constexpr BlockType brokenBlockDrop(BlockType type){return type==BlockType::Stone?BlockType::Cobblestone:isOpaqueFullCube(type)?type:BlockType::Air;}
+constexpr bool isTorch(BlockType type){return static_cast<unsigned>(type)>=11&&static_cast<unsigned>(type)<=15;}
+constexpr bool isRayTargetBlock(BlockType type){return isOpaqueFullCube(type)||isTorch(type);}
+constexpr BlockType brokenBlockDrop(BlockType type){return type==BlockType::Stone?BlockType::Cobblestone:isTorch(type)?BlockType::Torch:isOpaqueFullCube(type)?type:BlockType::Air;}
 constexpr const char* blockName(BlockType type){
  switch(type){
  case BlockType::Air:return "Air";case BlockType::Grass:return "Grass";case BlockType::Dirt:return "Dirt";
  case BlockType::Stone:return "Stone";case BlockType::Cobblestone:return "Cobblestone";case BlockType::OakPlanks:return "Oak Planks";
  case BlockType::OakLog:return "Oak Log";case BlockType::Sand:return "Sand";case BlockType::Gravel:return "Gravel";
+ case BlockType::Torch:case BlockType::TorchEast:case BlockType::TorchWest:case BlockType::TorchSouth:case BlockType::TorchNorth:return "Torch";
  case BlockType::Water:return "Water";case BlockType::Lava:return "Lava";
  }return "Unknown";
 }
