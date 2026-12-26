@@ -111,6 +111,10 @@ struct RendererState {
     Environment environment;
     GLint fogLocation=-1,fogColorLocation=-1,fogRangeLocation=-1,eyeLocation=-1;
     GLint lightingLocation=-1,sunLocation=-1,ambientLocation=-1,sunColorLocation=-1;
+    bool occlusionReady=false;
+    GLuint localLightTexture=0,skyRoofTexture=0;
+    std::array<float,3> localLightMinimum{};
+    std::array<float,2> skyRoofMinimum{};
     GLuint blockAtlas = 0;
     GLuint shaderProgram = 0;
     bool showChunkBorders=false,bordersReady=false;

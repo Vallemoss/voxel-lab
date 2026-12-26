@@ -409,6 +409,21 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     uniform vec3 sunDirection,ambientLight,sunColor;
     flat in uint material;
     uniform sampler2DArray blockAtlas;
+    uniform sampler3D voxelLight;
+    uniform sampler2D skyRoofs;
+    uniform bool occlusionEnabled;
+    uniform vec3 lightMinimum;
+    uniform vec2 roofMinimum;
+    vec4 worldLight(vec3 p) {
+        ivec3 q=ivec3(floor(p-lightMinimum+vec3(.5)));
+        if(all(greaterThanEqual(q,ivec3(0)))&&all(lessThan(q,ivec3(33))))
+            return texelFetch(voxelLight,q,0)*(255.0/15.0);
+        ivec2 column=ivec2(floor(p.xz-roofMinimum+vec2(.5)));
+        float sky=distantMesh?1.0:0.0;
+        if(all(greaterThanEqual(column,ivec2(0)))&&all(lessThan(column,ivec2(129))))
+            sky=p.y>texelFetch(skyRoofs,column,0).r+.49?1.0:0.0;
+        return vec4(sky,0,0,0);
+    }
     out vec4 FragColor;
 
     void main() {
@@ -438,7 +453,12 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             float diffuse=max(dot(normal,sunDirection),0.0);
             float daylight=smoothstep(-0.12,0.08,sunDirection.y);
             vec3 linear=mix(base.rgb/12.92,pow((base.rgb+0.055)/1.055,vec3(2.4)),step(vec3(0.04045),base.rgb));
-            linear*=ambientLight+sunColor*diffuse*daylight;
+            vec3 illumination=ambientLight+sunColor*diffuse*daylight;
+            if(occlusionEnabled){
+                vec4 light=worldLight(worldPosition+normal*.03);
+                illumination=vec3(.004,.005,.008)+light.r*illumination+pow(light.gba,vec3(1.7))*1.3;
+            }
+            linear*=illumination;
             base.rgb=mix(linear*12.92,1.055*pow(max(linear,vec3(0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),linear));
         }
         if(fogEnabled) {
@@ -685,6 +705,15 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     }
     glUseProgram(renderer.shaderProgram);
     glUniform1i(renderer.debugMaterialLocation,renderer.debugMaterialOutput);
+    glUniform1i(glGetUniformLocation(renderer.shaderProgram,"occlusionEnabled"),renderer.occlusionReady);
+    glUniform1i(glGetUniformLocation(renderer.shaderProgram,"voxelLight"),2);
+    glUniform1i(glGetUniformLocation(renderer.shaderProgram,"skyRoofs"),3);
+    if(renderer.occlusionReady){
+        glUniform3fv(glGetUniformLocation(renderer.shaderProgram,"lightMinimum"),1,renderer.localLightMinimum.data());
+        glUniform2fv(glGetUniformLocation(renderer.shaderProgram,"roofMinimum"),1,renderer.skyRoofMinimum.data());
+        glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_3D,renderer.localLightTexture);
+        glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,renderer.skyRoofTexture);
+    }
     setFluidAnimations(renderer);
     glUniform1i(renderer.horizonFogLocation,renderer.horizonEnabled);
     glUniform1i(renderer.distantLocation,GL_FALSE);

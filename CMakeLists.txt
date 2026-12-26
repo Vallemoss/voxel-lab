@@ -405,3 +405,18 @@ if(VOXEL_BUILD_GAME)
 endif()
 
 target_sources(voxel_world PRIVATE src/render/LightVolume.cpp)
+
+if(VOXEL_BUILD_GAME)
+ target_sources(voxel PRIVATE src/render/LocalLighting.cpp)
+endif()
+
+if(VOXEL_BUILD_GAME AND BUILD_TESTING)
+ add_executable(torch_gpu_tests EXCLUDE_FROM_ALL tests/gpu/torch_gpu_tests.cpp src/app/Camera.cpp
+  src/render/Renderer.cpp src/render/HorizonRenderer.cpp src/render/VolumeRenderer.cpp
+  src/render/FeatureRenderer.cpp src/render/FluidRenderer.cpp src/render/WaterEffectRenderer.cpp
+  src/render/TorchRenderer.cpp src/render/HotbarOverlay.cpp src/render/LocalLighting.cpp)
+ target_compile_definitions(torch_gpu_tests PRIVATE GLFW_INCLUDE_NONE)
+ target_compile_options(torch_gpu_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+ target_link_libraries(torch_gpu_tests PRIVATE voxel_features voxel_terrain_visual voxel_horizon voxel_atlas
+  voxel_terrain_stream voxel_visibility voxel_diagnostics voxel_glad glfw glm::glm)
+endif()

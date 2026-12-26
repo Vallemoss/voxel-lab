@@ -18,6 +18,7 @@
 #include "src/render/StatsOverlay.hpp"
 #include "src/render/HotbarOverlay.hpp"
 #include "src/render/TorchRenderer.hpp"
+#include "src/render/LocalLighting.hpp"
 #include "src/world/World.hpp"
 #include "src/diagnostics/Performance.hpp"
 #include "src/player/Raycast.hpp"
@@ -272,6 +273,7 @@ int main(int argc,char* argv[]) {
     if(!hotbarOverlay.initialize()){detachInput(window,input);shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
     TorchRenderer torches;
     bool torchSceneDirty=true;
+    LocalLighting localLighting;
     if(!torches.initialize()||!torches.rebuild(world)){hotbarOverlay.release();detachInput(window,input);shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
     bool refreshOverlay = true;
     double previousTime = glfwGetTime();
@@ -475,6 +477,8 @@ int main(int argc,char* argv[]) {
         }
         if(terrain&&!updateSurfaceFeatures(renderer,stream.regions,view.eye)){applicationFailed=true;break;}
         if(terrain&&!updateWaterEffects(renderer,world,view.eye)){applicationFailed=true;break;}
+        const bool lightDirty=torchSceneDirty;
+        if(!localLighting.update(renderer,world,terrain?&stream.regions:nullptr,view.eye,input.hotbar.item()==PaletteItem::Torch,lightDirty)){applicationFailed=true;break;}
         if(torchSceneDirty){if(!torches.rebuild(world)){applicationFailed=true;break;}torchSceneDirty=false;}
         RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         if (printSelection && !selectionPrintWasDownForFrame) {
@@ -525,6 +529,7 @@ int main(int argc,char* argv[]) {
 
     // Shutdown: release GPU resources before destroying the context
     loading.cancel();
+    localLighting.release();
     torches.release();
     hotbarOverlay.release();
     overlay.release();

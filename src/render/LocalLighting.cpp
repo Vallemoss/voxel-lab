@@ -1,0 +1,85 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#include "LocalLighting.hpp"
+#include "Renderer.hpp"
+#include "SceneSpace.hpp"
+#include <chrono>
+#include <climits>
+#include <cmath>
+namespace {
+BlockQuery lightingCell(const TerrainRegionSet* source,const World& world,GridPosition p,int height){
+ auto q=queryBlock(world,p.x,p.y,p.z);if(q.status==BlockQueryStatus::Available)return q;
+ if(source)return {BlockQueryStatus::Available,readTerrainVisualCell(*source,p,height)};
+ return q;
+}
+void parameters(GLenum target){
+ glTexParameteri(target,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(target,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ glTexParameteri(target,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(target,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+}
+}
+int LocalLighting::highest(const TerrainRegionSet* source,const World& world,int x,int z){
+ auto key=std::array{x,z};if(auto it=roofs.find(key);it!=roofs.end())return it->second;
+ ++columnReads;
+ int height=-257,top=-257;
+ if(source){if(!sampleTerrainHeight(source->settings,x,z,height))return INT_MAX;top=height;}
+ const auto consider=[&](const auto& regions){for(const auto& [key,r]:regions){(void)key;
+  const long long rx=static_cast<long long>(r.position.x)*32,rz=static_cast<long long>(r.position.z)*32;
+  if(x>=rx&&x<rx+32&&z>=rz&&z<rz+32)top=std::max(top,r.position.y*32+31);
+ }};
+ consider(world.regions);if(source)consider(source->inactive);
+ top=std::min(top,256);
+ int roof=-257;
+ for(int y=top;y>=-256;--y){
+  auto q=lightingCell(source,world,{x,y,z},height);
+  if(q.status!=BlockQueryStatus::Available){if(!source){roof=INT_MAX;break;}continue;}
+  if(isOpaqueFullCube(q.type)){roof=y;break;}
+ }
+ roofs.emplace(key,roof);return roof;
+}
+bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegionSet* source,std::array<double,3> eye,bool held,bool dirty){
+ const auto begin=std::chrono::steady_clock::now();
+ for(double v:eye)if(!std::isfinite(v)||v<INT_MIN+128.0||v>INT_MAX-128.0)return false;
+ GridPosition center{int(std::floor(eye[0]+.5)),int(std::floor(eye[1]+.5)),int(std::floor(eye[2]+.5))};
+ GridPosition minimum{center.x-16,center.y-16,center.z-16};
+ const std::optional<GridPosition> hand=held?std::optional<GridPosition>{center}:std::nullopt;
+ const bool moved=!ready||!samePosition(lastMinimum,minimum);
+ const bool changedHand=hand.has_value()!=lastHeld.has_value()||(hand&&lastHeld&&!samePosition(*hand,*lastHeld));
+ if(!dirty&&!moved&&!changedHand)return true;
+ if(dirty)roofs.clear();
+ const SkyRead sky=[&](int x,int z){return highest(source,world,x,z);};
+ std::map<std::array<int,2>,int> heights;
+ const LightRead read=[&](GridPosition p){
+  int h=0;if(source){auto key=std::array{p.x,p.z};auto it=heights.find(key);
+   if(it==heights.end()){sampleTerrainHeight(source->settings,p.x,p.z,h);heights.emplace(key,h);}else h=it->second;
+  }
+  return lightingCell(source,world,p,h);
+ };
+ auto field=buildLightVolume(minimum,read,sky,hand);propagationSteps=field.propagationSteps;
+ if(!volumeTexture){glGenTextures(1,&volumeTexture);glGenTextures(1,&roofTexture);}
+ glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_3D,volumeTexture);parameters(GL_TEXTURE_3D);
+ glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_WRAP_R,GL_CLAMP_TO_EDGE);
+ glTexImage3D(GL_TEXTURE_3D,0,GL_RGBA8,LightSide,LightSide,LightSide,0,GL_RGBA,GL_UNSIGNED_BYTE,field.cells.data());
+ GridPosition roofMinimum{center.x-64,0,center.z-64};
+ if(dirty||!ready||roofMinimum.x!=lastRoofMinimum.x||roofMinimum.z!=lastRoofMinimum.z){
+  std::vector<float> data(RoofSide*RoofSide);
+  for(int z=0;z<RoofSide;++z)for(int x=0;x<RoofSide;++x){
+   const auto roof=highest(source,world,roofMinimum.x+x,roofMinimum.z+z);
+   data[x+RoofSide*z]=float(worldToRenderPoint({0.,double(roof),0.})[1]);
+  }
+  glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,roofTexture);parameters(GL_TEXTURE_2D);
+  glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,RoofSide,RoofSide,0,GL_RED,GL_FLOAT,data.data());lastRoofMinimum=roofMinimum;
+ }
+ // Evict only columns outside the current visibility footprint.
+ for(auto it=roofs.begin();it!=roofs.end();){auto k=it->first;
+  if(k[0]<roofMinimum.x||k[0]>=roofMinimum.x+RoofSide||k[1]<roofMinimum.z||k[1]>=roofMinimum.z+RoofSide)it=roofs.erase(it);else ++it;
+ }
+ const auto min=worldToRenderPoint({double(minimum.x),double(minimum.y),double(minimum.z)});
+ const auto rm=worldToRenderPoint({double(roofMinimum.x),0.,double(roofMinimum.z)});
+ r.localLightTexture=volumeTexture;r.skyRoofTexture=roofTexture;r.localLightMinimum={float(min[0]),float(min[1]),float(min[2])};r.skyRoofMinimum={float(rm[0]),float(rm[2])};
+ r.occlusionReady=true;lastMinimum=minimum;lastHeld=hand;ready=true;++rebuilds;
+ lastBuildMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();
+ glActiveTexture(GL_TEXTURE0);return glGetError()==GL_NO_ERROR;
+}
+void LocalLighting::release(){glDeleteTextures(1,&volumeTexture);glDeleteTextures(1,&roofTexture);volumeTexture=roofTexture=0;roofs.clear();ready=false;}
