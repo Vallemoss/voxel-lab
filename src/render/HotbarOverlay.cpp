@@ -72,14 +72,13 @@ void HotbarOverlay::draw(const Hotbar& h,int width,int height,int reservedRight)
   glUniform4f(sourceLocation,0,v,1,vSize);glUniform1f(opacityLocation,opacity);
   glDrawArrays(GL_TRIANGLES,0,6);
  };
- const float unit=a.scale/4.f;
- quad(textures[0],float(a.x),float(a.y),1328*unit,208*unit,0,1,1);
+ const float unit=a.width/1328.f;
+ quad(textures[0],float(a.x),float(a.y),float(a.width),float(a.height),0,1,1);
  const float selectionX=a.x+(106+124*int(h.selected))*unit;
  quad(textures[1],selectionX,a.y+32*unit,120*unit,176*unit,0,1,1);
  if(h.nameAlpha()>0){
-  const float center=selectionX+60*unit;
-  const float x=std::clamp(center-192*unit,float(a.x),float(a.x)+1328*unit-384*unit);
-  quad(textures[2],x,a.y+208*unit,384*unit,80*unit,float(h.selected)/9,1.f/9,h.nameAlpha());
+  const auto label=hotbarLabelArea(a,h.selected,width,reservedRight);
+  quad(textures[2],float(label.x),float(label.y),float(label.width),float(label.height),float(h.selected)/9,1.f/9,h.nameAlpha());
  }
  glBindTexture(GL_TEXTURE_2D,oldTexture);glActiveTexture(oldActive);
  glUseProgram(oldProgram);glBindVertexArray(oldVao);

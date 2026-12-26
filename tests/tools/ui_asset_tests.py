@@ -91,12 +91,16 @@ class NativeAssets(unittest.TestCase):
     def test_concept_pixels_and_transparency(self):
         manifest = json.loads((ROOT / "assets/ui/manifest.json").read_text())
         for name, key in [("hotbar_concept_isolated", "isolated"), ("hotbar_frame", "frame"),
-                          ("hotbar_selection", "selection")]:
+                          ("hotbar_selection", "selection"), ("hotbar_names", "names")]:
             w, h, pixels = decode_rgba(ROOT / "assets/ui" / f"{name}.png")
             self.assertEqual(hashlib.sha256(pixels).hexdigest(),
                              manifest["hotbar_provenance"][f"{key}_rgba_sha256"])
             for x, y in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]:
                 self.assertEqual(pixels[(y * w + x) * 4 + 3], 0)
+        nw, nh, names = decode_rgba(ROOT / "assets/ui/hotbar_names.png")
+        for cell in range(9):
+            for y in range(60, 80):
+                self.assertFalse(any(names[((cell * 80 + y) * nw) * 4 + 3:((cell * 80 + y + 1) * nw) * 4:4]))
         w, h, pixels = decode_rgba(ROOT / "assets/ui/hotbar_frame.png")
         for slot in range(9):
             # Dark cell interiors must remain opaque after exterior-background removal.

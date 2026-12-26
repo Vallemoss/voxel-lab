@@ -52,7 +52,12 @@
       127,
       173,
       154
-    ]
+    ],
+    "target_usable_width_fraction": 0.4,
+    "label_min_source_scale": 0.5625,
+    "label_min_glyph_pixels": 12,
+    "label_placement": "Selected-slot centered; clamp only to usable viewport",
+    "names_secondary_pointer": "Removed only lower-cell arrow alpha; selected-slot pointer preserved"
   },
   "hotbar_provenance": {
     "method": "Exact original crop, exterior alpha mask and separated selection; no resampling of the frame or item artwork",
@@ -67,6 +72,7 @@
     "isolated_rgba_sha256": "a6daa2a18b14bfe33f192e22d1394cae77e767785eaeec8a5712f5eea1ed8d18",
     "frame_rgba_sha256": "5e2973d14f5e995e13443952e6eede158a1bbc3c4c0c6d566a99d40ee857c199",
     "selection_rgba_sha256": "d2f927a36db4a92c26733ebd370a93949ea91bb8c301944d9abd4373a7a26ec3",
+    "names_rgba_sha256": "2dfabfe768231dccd15641ac2cde476f2de8030e9007ac69e89bc76f39772714",
     "neutralization": "Only the previous ninth-slot border is replaced from its neutral neighboring border; item icons and slot numbers are retained."
   },
   "torch_provenance": {

@@ -14,9 +14,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven 3D terrain streaming, safe spawn, back-face culling and frustum culling.
 - A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
-- 114 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
+- 115 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.143 validates and measures the completed changes. Checkpoint 3.142: dark but readable nearby caves, color-preserving warm torch emission and occluded torch bodies, following faithful bodies and cached volumetric fire/smoke. The HUD retains the original approved concept artwork. [Hotbar, torches and local lighting](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) records the current contracts, tests and limitations.
+Checkpoint 3.144 sizes the hotbar to 40% of the usable viewport, retains one selected-slot pointer and centers readable item names. [Hotbar, torches and local lighting](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) records the current contracts and measured limits. The [reference study](https://github.com/Vallemoss/voxel-lab/wiki/Worldgen-Reference-Study#comparison-and-engineering-review-2026-12-26) informs the next ten proposed engineering stages.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
