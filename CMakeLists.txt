@@ -403,3 +403,5 @@ target_sources(voxel_world PRIVATE src/render/TorchGeometry.cpp)
 if(VOXEL_BUILD_GAME)
  target_sources(voxel PRIVATE src/render/TorchRenderer.cpp)
 endif()
+
+target_sources(voxel_world PRIVATE src/render/LightVolume.cpp)
