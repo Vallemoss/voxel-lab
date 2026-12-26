@@ -63,6 +63,7 @@ enum class MeshProgress { Pending, Ready, Failed };
 
 struct GpuHorizonTile {
  GLuint vao=0,vbo=0,ebo=0;std::uint64_t serial=0;
+ bool exteriorHeightfield=false;
  Bounds3 bounds;std::size_t count=0,bytes=0;
 };
 struct PlantGpu {GLuint vao=0,vbo=0,ebo=0,instances=0;GLsizei count=0,instanceCount=0;};
@@ -102,7 +103,7 @@ struct RendererState {
  bool horizonEnabled=false;
  float horizonFogEnd=0;
  GLint horizonFogLocation=-1;
- GLint distantLocation=-1,detailMinLocation=-1,detailMaxLocation=-1;
+ GLint distantLocation=-1,exteriorLocation=-1,detailMinLocation=-1,detailMaxLocation=-1;
  std::array<float,3> detailedMin{},detailedMax{};
 
     GLuint skyProgram=0,skyVao=0;
@@ -112,7 +113,9 @@ struct RendererState {
     GLint fogLocation=-1,fogColorLocation=-1,fogRangeLocation=-1,eyeLocation=-1;
     GLint lightingLocation=-1,sunLocation=-1,ambientLocation=-1,sunColorLocation=-1;
     bool occlusionReady=false;
-    GLuint localLightTexture=0,skyRoofTexture=0;
+    GLuint localLightTexture=0,previousLightTexture=0,skyRoofTexture=0;
+    float skyTransition=1;
+    std::array<float,3> previousLightMinimum{};
     std::array<float,3> localLightMinimum{};
     std::array<float,2> skyRoofMinimum{};
     GLuint blockAtlas = 0;

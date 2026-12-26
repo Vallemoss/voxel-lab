@@ -19,7 +19,7 @@ LightPixel LightVolume::sample(GridPosition p) const {
 LightVolume buildLightVolume(GridPosition minimum,const LightRead& read,const SkyRead& sky,std::optional<GridPosition> held){
  for(int c:{minimum.x,minimum.y,minimum.z})if(c>std::numeric_limits<int>::max()-LightSide)throw std::out_of_range("Light volume origin");
  LightVolume result;result.minimum=minimum;result.cells.resize(LightCellCount);
- std::vector<bool> solid(LightCellCount);std::deque<int> queue;
+ result.blocked.resize(LightCellCount);auto& solid=result.blocked;std::deque<int> queue;
  for(int z=0;z<LightSide;++z)for(int x=0;x<LightSide;++x){
   const int roof=sky(minimum.x+x,minimum.z+z);
   bool visible=static_cast<long long>(minimum.y)+LightSide-1>roof;

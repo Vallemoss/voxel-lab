@@ -29,6 +29,8 @@ void save(const std::filesystem::path& p,const std::vector<unsigned char>& pixel
  assert(out);
 }
 }
+void testLightingContinuity(RendererState& renderer);
+void testDaylightLightingScene(const char* destination);
 int main(int argc,char** argv){
  assert(glfwInit());glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR,3);glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR,3);
  glfwWindowHint(GLFW_OPENGL_PROFILE,GLFW_OPENGL_CORE_PROFILE);glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
@@ -95,6 +97,29 @@ int main(int argc,char** argv){
   save(folder/"cave-dark.ppm",dark);save(folder/"cave-placed.ppm",placed);save(folder/"cave-held.ppm",held);save(folder/"torch-hotbar.ppm",preview);
   std::ofstream out(folder/"lighting.json");out<<"{\n  \"gpu\": \""<<glGetString(GL_RENDERER)<<"\",\n  \"dark_mean\": "<<luminance(dark)<<",\n  \"placed_mean\": "<<luminance(placed)<<",\n  \"held_mean\": "<<luminance(held)<<",\n  \"removed_identical\": true,\n  \"last_build_ms\": "<<light.lastBuildMilliseconds<<"\n}\n";
  }
- hud.release();torch.release();light.release();shutdownRenderer(renderer);glfwDestroyWindow(w);glfwTerminate();
+ // Four-cell roof-window shifts sample exactly one bounded new strip.
+ const auto oldReads=light.columnReads,oldBuilds=light.rebuilds;
+ assert(light.update(renderer,world,&fixture,{12,5,9},false,false));
+ assert(light.columnReads-oldReads==4*RoofSide);
+ const auto movedBuilds=light.rebuilds;assert(movedBuilds==oldBuilds+1);
+ assert(light.update(renderer,world,&fixture,{12,5,9},false,false));
+ assert(light.rebuilds==movedBuilds);
+ // The active clock freezes on pause. Rapid anchor changes queue behind one fade.
+ assert(light.update(renderer,world,&fixture,{16,5,9},false,false,0));
+ assert(renderer.skyTransition==0&&renderer.previousLightTexture);
+ const auto fadingMinimum=renderer.localLightMinimum;
+ assert(light.update(renderer,world,&fixture,{20,5,9},true,false,.075));
+ assert(std::abs(renderer.skyTransition-.5f)<.0001f&&renderer.localLightMinimum==fadingMinimum);
+ assert(light.update(renderer,world,&fixture,{20,5,9},true,false,0));
+ assert(std::abs(renderer.skyTransition-.5f)<.0001f); // Inactive time contributes nothing.
+ assert(light.update(renderer,world,&fixture,{20,5,9},true,false,.075));
+ assert(renderer.skyTransition==0&&renderer.previousLightMinimum==fadingMinimum);
+ light.invalidate({7,10,7});
+ assert(light.update(renderer,world,&fixture,{20,5,9},false,true,0));
+ assert(renderer.skyTransition==1); // No stale sky survives any geometry edit.
+ assert(light.update(renderer,world,&fixture,{80,5,9},false,false,0));
+ assert(renderer.skyTransition==1); // Large teleports reset bounded presentation history.
+ testLightingContinuity(renderer);
+ hud.release();torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();
  std::cout<<"Torch/cave/held-source GPU regression passed\n";
 }

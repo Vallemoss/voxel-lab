@@ -9,10 +9,12 @@
 #include <map>
 #include <climits>
 struct RendererState;
-inline constexpr int RoofSide=129;
+// Covers all 96-cell plants, their half-cell geometry, and four-cell camera anchors.
+inline constexpr int RoofSide=209;
 // Main-thread owner. Caches column visibility independently from dynamic emission.
 class LocalLighting {
- GLuint volumeTexture=0,roofTexture=0;
+ GLuint volumeTexture=0,previousTexture=0,roofTexture=0;
+ double transitionSeconds=.15;
  std::map<std::array<int,2>,int> roofs;
  std::map<ChunkKey,Chunk> cellChunks;
  GridPosition lastMinimum{},lastRoofMinimum{};
@@ -22,7 +24,7 @@ class LocalLighting {
 public:
  double lastBuildMilliseconds=0;
  std::size_t rebuilds=0,columnReads=0,propagationSteps=0;
- bool update(RendererState&,const World&,const TerrainRegionSet*,std::array<double,3> eye,bool held,bool dirty);
+ bool update(RendererState&,const World&,const TerrainRegionSet*,std::array<double,3> eye,bool held,bool dirty,double activeSeconds=.15);
  void invalidate(GridPosition p){
   roofs.erase({p.x,p.z});columnsDirty=true;
   for(auto d:{GridPosition{},GridPosition{1,0,0},GridPosition{-1,0,0},GridPosition{0,1,0},GridPosition{0,-1,0},GridPosition{0,0,1},GridPosition{0,0,-1}}){

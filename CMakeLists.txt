@@ -411,7 +411,7 @@ if(VOXEL_BUILD_GAME)
 endif()
 
 if(VOXEL_BUILD_GAME AND BUILD_TESTING)
- add_executable(torch_gpu_tests EXCLUDE_FROM_ALL tests/gpu/torch_gpu_tests.cpp src/app/Camera.cpp
+ add_executable(torch_gpu_tests EXCLUDE_FROM_ALL tests/gpu/torch_gpu_tests.cpp tests/gpu/lighting_continuity.cpp src/app/Camera.cpp
   src/render/Renderer.cpp src/render/HorizonRenderer.cpp src/render/VolumeRenderer.cpp
   src/render/FeatureRenderer.cpp src/render/FluidRenderer.cpp src/render/WaterEffectRenderer.cpp
   src/render/TorchRenderer.cpp src/render/HotbarOverlay.cpp src/render/LocalLighting.cpp)

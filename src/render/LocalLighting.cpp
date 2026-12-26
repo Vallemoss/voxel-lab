@@ -38,13 +38,22 @@ int LocalLighting::highest(const TerrainRegionSet* source,const World& world,int
  }
  roofs.emplace(key,roof);return roof;
 }
-bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegionSet* source,std::array<double,3> eye,bool held,bool dirty){
+bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegionSet* source,std::array<double,3> eye,bool held,bool dirty,double activeSeconds){
  const auto begin=std::chrono::steady_clock::now();
  for(double v:eye)if(!std::isfinite(v)||v<INT_MIN+128.0||v>INT_MAX-128.0)return false;
  GridPosition center{int(std::floor(eye[0]+.5)),int(std::floor(eye[1]+.5)),int(std::floor(eye[2]+.5))};
  GridPosition anchor{int(std::floor(eye[0]/4))*4,int(std::floor(eye[1]/4))*4,int(std::floor(eye[2]/4))*4};
  GridPosition minimum{anchor.x-16,anchor.y-16,anchor.z-16};
  const std::optional<GridPosition> hand=held?std::optional<GridPosition>{center}:std::nullopt;
+ if(!std::isfinite(activeSeconds)||activeSeconds<0)return false;
+ transitionSeconds=std::min(.15,transitionSeconds+activeSeconds);
+ const bool teleport=ready&&(std::abs(static_cast<long long>(minimum.x)-lastMinimum.x)>8||std::abs(static_cast<long long>(minimum.y)-lastMinimum.y)>8||std::abs(static_cast<long long>(minimum.z)-lastMinimum.z)>8);
+ const bool cancelHistory=columnsDirty||teleport;
+ if(cancelHistory)transitionSeconds=.15;
+ // Queue rapid ordinary anchor changes until the previous sky presentation settles.
+ // RGB can still rebuild at every held-source cell inside this retained anchor.
+ if(ready&&!cancelHistory&&transitionSeconds<.15)minimum=lastMinimum;
+ r.skyTransition=float(transitionSeconds/.15);
  const bool moved=!ready||!samePosition(lastMinimum,minimum);
  const bool changedHand=hand.has_value()!=lastHeld.has_value()||(hand&&lastHeld&&!samePosition(*hand,*lastHeld));
  if(!dirty&&!moved&&!changedHand&&!columnsDirty)return true;
@@ -62,11 +71,19 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
   return {BlockQueryStatus::Available,it->second.blocks[l.x+16*(l.z+16*l.y)]};
  };
  auto field=buildLightVolume(minimum,read,sky,hand);propagationSteps=field.propagationSteps;
- if(!volumeTexture){glGenTextures(1,&volumeTexture);glGenTextures(1,&roofTexture);}
+ if(moved&&ready&&!cancelHistory){
+  std::swap(volumeTexture,previousTexture);
+  r.previousLightTexture=previousTexture;r.previousLightMinimum=r.localLightMinimum;
+  transitionSeconds=0;r.skyTransition=0;
+ }
+ if(!volumeTexture)glGenTextures(1,&volumeTexture);
+ if(!roofTexture)glGenTextures(1,&roofTexture);
  glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_3D,volumeTexture);parameters(GL_TEXTURE_3D);
  glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_WRAP_R,GL_CLAMP_TO_EDGE);
+ // Reserve bit 4 of sky for occupancy; the four 0..15 light channels stay intact.
+ for(std::size_t i=0;i<field.cells.size();++i)if(field.blocked[i])field.cells[i][0]|=16;
  glTexImage3D(GL_TEXTURE_3D,0,GL_RGBA8,LightSide,LightSide,LightSide,0,GL_RGBA,GL_UNSIGNED_BYTE,field.cells.data());
- GridPosition roofMinimum{anchor.x-64,0,anchor.z-64};
+ GridPosition roofMinimum{anchor.x-RoofSide/2,0,anchor.z-RoofSide/2};
  if(dirty||columnsDirty||!ready||roofMinimum.x!=lastRoofMinimum.x||roofMinimum.z!=lastRoofMinimum.z){
   std::vector<float> data(RoofSide*RoofSide);
   for(int z=0;z<RoofSide;++z)for(int x=0;x<RoofSide;++x){
@@ -87,4 +104,4 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  lastBuildMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();
  glActiveTexture(GL_TEXTURE0);return glGetError()==GL_NO_ERROR;
 }
-void LocalLighting::release(){glDeleteTextures(1,&volumeTexture);glDeleteTextures(1,&roofTexture);volumeTexture=roofTexture=0;roofs.clear();cellChunks.clear();ready=false;}
+void LocalLighting::release(){glDeleteTextures(1,&volumeTexture);glDeleteTextures(1,&previousTexture);glDeleteTextures(1,&roofTexture);volumeTexture=previousTexture=roofTexture=0;transitionSeconds=.15;roofs.clear();cellChunks.clear();ready=false;}

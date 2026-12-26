@@ -17,6 +17,7 @@ using SkyRead=std::function<int(int,int)>; // Highest opaque cell; INT_MAX means
 struct LightVolume {
  GridPosition minimum;
  std::vector<LightPixel> cells;
+ std::vector<std::uint8_t> blocked; // Separate CPU occupancy; GPU upload marks sky bit 4.
  std::size_t propagationSteps=0;
  LightPixel sample(GridPosition) const;
 };

@@ -24,3 +24,29 @@ namespace {int lightTest(){
  assert(unknown.sample({0,0,0})[1]==0&&a.sample({100,0,0})==LightPixel{});
  assert(a.propagationSteps<LightCellCount*16);
  return 0;}const bool reg=test_harness::add("occluded_sky_rgb_light_and_removal",lightTest);}
+
+namespace {int occupancyTest(){
+ const auto v=buildLightVolume({-16,-16,-16},[](GridPosition p)->BlockQuery{
+  return {BlockQueryStatus::Available,p.x==0?BlockType::Stone:BlockType::Air};
+ },[](int,int){return -100;});
+ assert(v.blocked.size()==LightCellCount);
+ for(int z=0;z<LightSide;++z)for(int y=0;y<LightSide;++y){
+  const auto i=16+LightSide*(y+LightSide*z);
+  assert(v.blocked[i]&&v.cells[i]==LightPixel{});
+  assert(!v.blocked[i+1]&&v.cells[i+1][0]==15);
+ }
+ return 0;}const bool occupancyReg=test_harness::add("light_occupancy_is_separate_from_radiance",occupancyTest);}
+
+namespace {int connectedCornerProof(){
+ // Independent breadth-first oracle over every nonempty subgraph of cube corners.
+ // This bound justifies the four flood iterations in the terrain shader.
+ for(unsigned mask=1;mask<256;++mask)for(int root=0;root<8;++root)if(mask&(1u<<root)){
+  std::array<int,8> distance;distance.fill(-1);distance[root]=0;
+  std::vector<int> queue{root};
+  for(std::size_t i=0;i<queue.size();++i)for(int axis:{1,2,4}){
+   const int next=queue[i]^axis;
+   if((mask&(1u<<next))&&distance[next]<0){distance[next]=distance[queue[i]]+1;queue.push_back(next);}
+  }
+  for(int d:distance)assert(d<=4);
+ }
+ return 0;}const bool cornerProofReg=test_harness::add("connected_light_corner_graph_diameter",connectedCornerProof);}

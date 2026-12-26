@@ -28,7 +28,7 @@ bool upload(GpuHorizonTile& target,const HorizonTile& tile) {
  glVertexAttribIPointer(3,1,GL_UNSIGNED_INT,sizeof(HorizonVertex),reinterpret_cast<const void*>(offsetof(HorizonVertex,flags)));glEnableVertexAttribArray(3);
  glVertexAttribI4ui(0,0,0,0,0);glBindVertexArray(0);
  if(glGetError()!=GL_NO_ERROR){release(next);return false;}
- next.serial=tile.serial;next.bounds=mesh.bounds;next.count=mesh.indices.size();
+ next.exteriorHeightfield=!mesh.volumetric;next.serial=tile.serial;next.bounds=mesh.bounds;next.count=mesh.indices.size();
  next.bytes=mesh.vertices.size()*sizeof(HorizonVertex)+mesh.indices.size()*sizeof(std::uint16_t);
  release(target);target=next;return true;
 }
@@ -95,10 +95,11 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
   if(r.frustumCullingEnabled&&translateBounds(tile.bounds,translated,bounds)&&!mayIntersectFrustum(frustum,bounds))continue;
   const auto model=glm::translate(glm::mat4(1),glm::vec3(translated[0],translated[1],translated[2]));
   glUniformMatrix4fv(r.modelLocation,1,GL_FALSE,glm::value_ptr(model));
+  glUniform1i(r.exteriorLocation,tile.exteriorHeightfield);
   ++counters.horizonTilesSubmitted;counters.horizonTriangles+=tile.count/3;
   glBindVertexArray(tile.vao);glDrawElements(GL_TRIANGLES,GLsizei(tile.count),GL_UNSIGNED_SHORT,nullptr);recordIndexedDraw(counters,tile.count);
  }
- glUniform1i(r.distantLocation,GL_FALSE);
+ glUniform1i(r.exteriorLocation,GL_FALSE);glUniform1i(r.distantLocation,GL_FALSE);
  if(culling)glEnable(GL_CULL_FACE);
 }
 void releaseHorizonRenderer(RendererState& r) {

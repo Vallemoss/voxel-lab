@@ -337,7 +337,7 @@ int main(int argc,char* argv[]) {
         // Fixed-step body physics follows development edits; reset never teleports into a solid
         if (input.resetRequested) {
             loading.cancel();
-            if (resetPlayerPose(world, player, camera, terrain)){physics = {};torchSceneDirty=true;}
+            if (resetPlayerPose(world, player, camera, terrain)){physics = {};torchSceneDirty=true;localLighting.invalidateAll();}
             else std::cerr << "Reset rejected: spawn volume is blocked or unavailable" << '\n';
             pausePlayerPhysics(physics);
         }
@@ -479,7 +479,7 @@ int main(int argc,char* argv[]) {
         if(terrain&&!updateWaterEffects(renderer,world,view.eye)){applicationFailed=true;break;}
         if(!terrain&&meshUpdates.rebuiltChunks)localLighting.invalidateAll();
         const bool lightDirty=torchSceneDirty;
-        if(!localLighting.update(renderer,world,terrain?&stream.regions:nullptr,view.eye,input.hotbar.item()==PaletteItem::Torch,lightDirty)){applicationFailed=true;break;}
+        if(!localLighting.update(renderer,world,terrain?&stream.regions:nullptr,view.eye,input.hotbar.item()==PaletteItem::Torch,lightDirty,input.frameSeconds)){applicationFailed=true;break;}
         if(torchSceneDirty){if(!torches.rebuild(world)){applicationFailed=true;break;}torchSceneDirty=false;}
         RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         if (printSelection && !selectionPrintWasDownForFrame) {
