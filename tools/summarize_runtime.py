@@ -11,7 +11,7 @@ from pathlib import Path
 import statistics
 
 FIELDS = ("frame_ms", "loading_ms", "volume_ms", "horizon_ms", "plants_ms", "water_ms", "draw_ms", "swap_ms", "gpu_ms")
-CONFIG = ("renderer", "build", "width", "height", "radius", "plants", "frames", "moving", "route_speed", "paced", "render_target", "events", "lighting", "seed", "fov", "async_horizon", "scope")
+CONFIG = ("renderer", "build", "width", "height", "radius", "plants", "frames", "moving", "route_speed", "paced", "render_target", "events", "lighting", "seed", "fov", "async_horizon", "scope", "lighting_mode")
 
 def summarize(values):
     values = sorted(values)
@@ -25,7 +25,7 @@ def load_capture(directory, require_clean=False):
     directory = Path(directory)
     metadata = dict(line.split("=", 1) for line in (directory / "metadata.txt").read_text(encoding="utf-8").splitlines())
     metadata.setdefault("paced", "0")
-    for key, value in (("events", "0"), ("lighting", "excluded"), ("seed", "1337"), ("fov", "45"), ("async_horizon", "legacy_unspecified"), ("scope", "legacy_partial_camera_survey")):
+    for key, value in (("events", "0"), ("lighting", "excluded"), ("seed", "1337"), ("fov", "45"), ("async_horizon", "legacy_unspecified"), ("scope", "legacy_partial_camera_survey"), ("lighting_mode", "synchronous")):
         metadata.setdefault(key, value)
     metadata.setdefault("render_target", "default_window")
     for field in ("revision", "state", *CONFIG):
@@ -67,6 +67,17 @@ def load_capture(directory, require_clean=False):
         lighting = {phase: {key: summarize([float(r[key]) for r in rows if r["phase"] == phase]) for key in ("frame_ms", *timings)} for phase in ("startup", "steady", "invalidation")}
         lighting["updates"] = sum(int(r["light_updates"]) for r in rows)
         lighting["roof_reads"] = sum(int(r["roof_reads"]) for r in rows)
+        if "light_pending" in rows[0]:
+            pending = [int(r["light_pending"]) for r in rows]
+            latencies = [float(r["light_completion_s"]) for r in rows]
+            if any(v < 0 for v in pending) or any(not math.isfinite(v) or v < 0 for v in latencies):
+                raise ValueError("Invalid lighting pending/latency")
+            lighting["pending_frames"] = sum(v > 0 for v in pending)
+            lighting["pending_at_end"] = pending[-1]
+            lighting["completion_seconds"] = summarize([v for v in latencies if v > 0])
+            if "roof_ready" in rows[0]:
+                lighting["unknown_roof_frames"] = sum(r["roof_ready"] == "0" for r in rows)
+                lighting["ready_roof_anchor_lag"] = summarize([float(r["roof_anchor_lag"]) for r in rows if r["roof_ready"] == "1"])
         lighting["minimum_coverage"] = min(int(r["coverage"]) for r in rows)
     worker = None
     if "worker_build_ms" in rows[0]:

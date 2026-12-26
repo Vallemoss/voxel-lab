@@ -350,7 +350,7 @@ int main(int argc,char* argv[]) {
             loading.cancel();
             std::cerr << "Current player volume became blocked or unknown; trying the safe spawn" << '\n';
             if (resetPlayerPose(world, player, camera, terrain)) {
-                physics = {};
+                physics = {};torchSceneDirty=true;localLighting.invalidateAll();
                 simulation = advancePlayerPhysics(world, player, physics, {}, false, 0.0);
             }
         }
@@ -480,7 +480,7 @@ int main(int argc,char* argv[]) {
         if(terrain&&!updateWaterEffects(renderer,world,view.eye)){applicationFailed=true;break;}
         if(!terrain&&meshUpdates.rebuiltChunks)localLighting.invalidateAll();
         const bool lightDirty=torchSceneDirty;
-        if(!localLighting.update(renderer,world,terrain?&stream.regions:nullptr,view.eye,input.hotbar.item()==PaletteItem::Torch,lightDirty,input.frameSeconds)){applicationFailed=true;break;}
+        if(!localLighting.updateBounded(renderer,world,terrain?&stream.regions:nullptr,view.eye,input.hotbar.item()==PaletteItem::Torch,lightDirty,input.frameSeconds)){applicationFailed=true;break;}
         if(torchSceneDirty){if(!torches.rebuild(world)){applicationFailed=true;break;}torchSceneDirty=false;}
         RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         if (printSelection && !selectionPrintWasDownForFrame) {

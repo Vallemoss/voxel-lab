@@ -17,6 +17,46 @@
 #include <algorithm>
 #include <iostream>
 namespace {
+void testBoundedRoof(){
+ TerrainRegionSet fixture;auto& w=fixture.active;assert(ensureRegion(w,{0,0,0}));
+ for(int z=0;z<16;++z)for(int x=0;x<16;++x)assert(setBlock(w,x,10,z,BlockType::Stone));
+ LocalLighting bounded,reference;RendererState b,r;
+ const auto roof=[](GLuint texture){std::vector<float> out(RoofSide*RoofSide);glBindTexture(GL_TEXTURE_2D,texture);glGetTexImage(GL_TEXTURE_2D,0,GL_RED,GL_FLOAT,out.data());return out;};
+ const auto field=[](GLuint texture){std::vector<LightPixel> out(LightCellCount);glBindTexture(GL_TEXTURE_3D,texture);glGetTexImage(GL_TEXTURE_3D,0,GL_RGBA,GL_UNSIGNED_BYTE,out.data());return out;};
+ const auto settle=[&](std::array<double,3> eye){
+  for(int i=0;i<1000;++i){const auto reads=bounded.columnReads;assert(bounded.updateBounded(b,w,&fixture,eye,true,false,1./60,257,0));assert(bounded.columnReads-reads<=257);if(!bounded.pendingColumns)break;}
+  assert(!bounded.pendingColumns);assert(reference.update(r,w,&fixture,eye,true,true));
+  assert(roof(b.skyRoofTexture)==roof(r.skyRoofTexture));assert(field(b.localLightTexture)==field(r.localLightTexture));
+ };
+ assert(bounded.updateBounded(b,w,&fixture,{8,5,8},true,true,0,1,0));
+ assert(b.occlusionReady&&b.skyTransition==1&&!b.previousLightTexture);
+ for(auto p:field(b.localLightTexture))assert(p==LightPixel{});
+ settle({8,5,8});const auto old=roof(b.skyRoofTexture);
+ assert(bounded.updateBounded(b,w,&fixture,{4,5,4},true,false,.15,1,0));
+ assert(bounded.pendingColumns&&roof(b.skyRoofTexture)==old); // No partial candidate publication.
+ assert(setBlock(w,8,10,8,BlockType::Air));bounded.invalidate({8,10,8});reference.invalidate({8,10,8});
+ assert(bounded.updateBounded(b,w,&fixture,{4,5,4},true,true,0,1,0));
+ assert(b.skyTransition==1&&!b.previousLightTexture);for(auto p:field(b.localLightTexture))assert(p==LightPixel{});
+ const auto masked=roof(b.skyRoofTexture);std::size_t altered=0;for(std::size_t i=0;i<old.size();++i)altered+=old[i]!=masked[i];assert(altered<=1); // Distant valid sky never blacks out on a local edit.
+ settle({4,5,4});
+ // Moving residency preserves authoritative content and the presented roof.
+ const auto residentRoof=roof(b.skyRoofTexture);const auto residentField=field(b.localLightTexture);
+ fixture.inactive=w.regions;w.regions.clear();
+ assert(bounded.updateBounded(b,w,&fixture,{4,5,4},true,false,.15,257,0));
+ assert(roof(b.skyRoofTexture)==residentRoof&&field(b.localLightTexture)==residentField);
+ LocalLighting residencyReference;RendererState rr;assert(residencyReference.update(rr,w,&fixture,{4,5,4},true,true));
+ assert(roof(rr.skyRoofTexture)==residentRoof&&field(rr.localLightTexture)==residentField);residencyReference.release();
+ w.regions=fixture.inactive;fixture.inactive.clear();
+ for(double speed:{6.,10.}){
+  settle({4,5,4});const auto startMinimum=b.skyRoofMinimum;bool advanced=false;
+  for(int frame=0;frame<360;++frame){const auto reads=bounded.columnReads;assert(bounded.updateBounded(b,w,&fixture,{4+frame/60.*speed,5,4},true,false,1./60,257,0));assert(bounded.columnReads-reads<=257);advanced|=b.skyRoofMinimum!=startMinimum;const auto rm=renderToWorldPoint({b.skyRoofMinimum[0],0,b.skyRoofMinimum[1]});assert(std::abs(4+frame/60.*speed-(rm[0]+RoofSide/2))<=8);if(bounded.completionSeconds>0){assert(reference.update(r,w,&fixture,{4+frame/60.*speed,5,4},true,true,.15));assert(roof(b.skyRoofTexture)==roof(r.skyRoofTexture));}}
+  assert(advanced); // Completion while still walking/sprinting, without a stationary drain.
+  settle({4+359/60.*speed,5,4});
+ }
+ settle({-32,5,32});
+ bounded.release();reference.release();std::cout<<"Bounded roof GPU equivalence passed: complete coverage, signed shifts, interrupted edit and conservative startup\n";
+}
+
 std::vector<unsigned char> frame(const RendererState& r,const CameraState& c){
  glClear(GL_DEPTH_BUFFER_BIT);
  drawFrame(r,c,{},960,540);
@@ -190,7 +230,7 @@ int main(int argc,char** argv){
  assert(renderer.skyTransition==1); // No stale sky survives any geometry edit.
  assert(light.update(renderer,world,&fixture,{80,5,9},false,false,0));
  assert(renderer.skyTransition==1); // Large teleports reset bounded presentation history.
- testLightingContinuity(renderer);
+ testLightingContinuity(renderer);testBoundedRoof();
  hud.release();torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);testHeldTorchFrames(argc==2?argv[1]:nullptr);testTorchOrbit();testCaveReadability(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();
  std::cout<<"Torch/cave/held-source GPU regression passed\n";
 }
