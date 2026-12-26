@@ -492,7 +492,7 @@ int main(int argc,char* argv[]) {
         } else {
             refreshOverlay = true;
         }
-        torches.draw(camera,frameBufferWidth,frameBufferHeight,input.hotbar.item()==PaletteItem::Torch,counters);
+        torches.draw(camera,frameBufferWidth,frameBufferHeight,input.hotbar.item()==PaletteItem::Torch,renderer.animationSeconds,counters);
         hotbarOverlay.draw(input.hotbar,frameBufferWidth,frameBufferHeight);
         glfwSwapBuffers(window);
         const double frameEnd = glfwGetTime();
