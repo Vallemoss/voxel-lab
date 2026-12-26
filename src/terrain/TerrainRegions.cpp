@@ -73,6 +73,19 @@ bool prepareChanges(const World& world, const GridPosition& position, WorldChang
 bool generateRegion(const TerrainSettings& settings, const GridPosition& position, Region& candidate, double* generation) {
     ScopedHostTime timer(generation);
     candidate.position = position;
+    if(hasSignedTerrain(settings.profile)){
+        constexpr int width=RegionWidth*ChunkSize,height=RegionHeight*ChunkSize,depth=RegionDepth*ChunkSize;
+        const int originX=position.x*width,originY=position.y*height,originZ=position.z*depth;
+        for(int z=0;z<depth;++z)for(int x=0;x<width;++x){
+            std::array<BlockType,height> column;
+            if(!sampleTerrainRange(settings,originX+x,originZ+z,originY,column))return false;
+            for(int y=0;y<height;++y){
+                const std::size_t chunk=x/ChunkSize+RegionWidth*(z/ChunkSize+RegionDepth*(y/ChunkSize));
+                candidate.chunks[chunk].blocks[x%ChunkSize+ChunkSize*(z%ChunkSize+ChunkSize*(y%ChunkSize))]=column[y];
+            }
+        }
+        return true;
+    }
     // Region storage advances along X first, then Z, then Y.
     std::size_t index = 0;
     for (int y = 0; y < RegionHeight; ++y) {

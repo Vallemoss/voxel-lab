@@ -1,0 +1,94 @@
+# SPDX-FileCopyrightText: 2026 Vallemoss
+# SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+# See LICENSE for local-use permissions and redistribution restrictions.
+
+"""Validate and summarize natural runtime captures without treating missing GPU samples as zero."""
+import argparse
+import csv
+import json
+import math
+from pathlib import Path
+import statistics
+
+FIELDS = ("frame_ms", "loading_ms", "volume_ms", "horizon_ms", "plants_ms", "water_ms", "draw_ms", "swap_ms", "gpu_ms")
+CONFIG = ("renderer", "build", "width", "height", "radius", "plants", "frames", "moving", "route_speed", "paced", "render_target")
+
+def summarize(values):
+    values = sorted(values)
+    if not values:
+        return {"count": 0, "mean": None, "median": None, "p95": None, "p99": None, "max": None}
+    percentile = lambda p: values[max(0, math.ceil(len(values) * p) - 1)]
+    return {"count": len(values), "mean": statistics.mean(values), "median": statistics.median(values),
+            "p95": percentile(.95), "p99": percentile(.99), "max": values[-1]}
+
+def load_capture(directory, require_clean=False):
+    directory = Path(directory)
+    metadata = dict(line.split("=", 1) for line in (directory / "metadata.txt").read_text(encoding="utf-8").splitlines())
+    metadata.setdefault("paced", "0")
+    metadata.setdefault("render_target", "default_window")
+    for field in ("revision", "state", *CONFIG):
+        if not metadata.get(field):
+            raise ValueError("Missing metadata: " + field)
+    if require_clean and metadata["state"] != "clean":
+        raise ValueError("Capture source is not clean")
+    with (directory / "frames.csv").open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    if len(rows) != int(metadata["frames"]) or not rows:
+        raise ValueError("Frame count differs from metadata")
+    values = {field: [] for field in FIELDS}
+    for index, row in enumerate(rows):
+        if int(row["frame"]) != index:
+            raise ValueError("Frames must be contiguous and ordered")
+        for field in FIELDS:
+            text = row[field]
+            if field == "gpu_ms" and text == "":
+                continue
+            value = float(text)
+            if not math.isfinite(value) or value < 0:
+                raise ValueError("Invalid timing: " + field)
+            values[field].append(value)
+        for field in ("draws", "triangles", "columns", "far_pending"):
+            if int(row[field]) < 0:
+                raise ValueError("Invalid counter: " + field)
+    worker = None
+    if "worker_build_ms" in rows[0]:
+        durations = [float(r["worker_build_ms"]) for r in rows]
+        if any(not math.isfinite(v) or v < 0 for v in durations):
+            raise ValueError("Invalid worker duration")
+        for row in rows:
+            if not 0 <= int(row["stale_jobs"]) <= int(row["worker_jobs"]):
+                raise ValueError("Invalid worker counters")
+        worker = {"build_elapsed_ms": sum(durations), "jobs": sum(int(r["worker_jobs"]) for r in rows),
+                  "stale_jobs": sum(int(r["stale_jobs"]) for r in rows)}
+    return {"worker": worker, "path": str(directory), "metadata": metadata, "summary": {k: summarize(v) for k, v in values.items()},
+            "geometry": {k: {"min": min(int(r[k]) for r in rows), "max": max(int(r[k]) for r in rows)}
+                         for k in ("draws", "triangles", "columns", "far_pending")}}
+
+def compare_configuration(captures):
+    for capture in captures[1:]:
+        for field in CONFIG:
+            if capture["metadata"][field] != captures[0]["metadata"][field]:
+                raise ValueError("Incompatible capture configuration: " + field)
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("captures", nargs="+", type=Path)
+    parser.add_argument("--require-clean", action="store_true")
+    parser.add_argument("--output", type=Path)
+    options = parser.parse_args()
+    try:
+        captures = [load_capture(p, options.require_clean) for p in options.captures]
+        compare_configuration(captures)
+        if options.output and options.output.exists():
+            parser.error("Output exists; choose a new filename")
+        report = json.dumps({"scope": "Natural camera survey; offscreen or recorded window target; separate from interactive FPS",
+                             "captures": captures}, indent=2)
+        if options.output:
+            options.output.write_text(report + "\n", encoding="utf-8")
+        else:
+            print(report)
+    except (ValueError, KeyError, OSError) as error:
+        parser.error(str(error))
+
+if __name__ == "__main__":
+    main()

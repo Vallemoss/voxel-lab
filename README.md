@@ -12,9 +12,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven 3D terrain streaming, safe spawn, back-face culling and frustum culling.
 - A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
-- 100 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
+- 102 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.127: gameplay now submits bounded horizon jobs to the persistent worker and uploads only current-revision results on the OpenGL thread. [Runtime performance and movement](https://github.com/Vallemoss/voxel-lab/wiki/Runtime-Performance-and-Movement) records contracts, limitations and measurements.
+Checkpoint 3.128: the durable runtime analyzer validates source provenance, matching configurations, frame ordering and finite timings. [Runtime performance and movement](https://github.com/Vallemoss/voxel-lab/wiki/Runtime-Performance-and-Movement) records contracts, limitations and measurements.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -49,7 +49,8 @@ Click once to capture the cursor. That click does not edit the world. Gravity co
 
 | Input | Action |
 | --- | --- |
-| WASD, mouse, Space | Walk, look around and jump from the ground. |
+| WASD, mouse, Space | Walk at 6 blocks/s, look around and jump from the ground. |
+| Shift + movement | Sprint at 10 blocks/s; either Shift key works. |
 | Left / right click | Break or place one block per press while captured. |
 | 1 / 2 / 3 | Select grass, dirt or stone. |
 | Escape | Release the cursor. |

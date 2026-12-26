@@ -26,3 +26,8 @@ target_compile_options(region_allocation_faults PRIVATE -Wall -Wextra -Wpedantic
 target_link_libraries(region_allocation_faults PRIVATE voxel_terrain_regions voxel_mesh)
 add_test(NAME regression.allocation_failures COMMAND region_allocation_faults)
 set_tests_properties(regression.allocation_failures PROPERTIES LABELS "regression;terrain;fault-injection")
+
+if(Python3_Interpreter_FOUND)
+ add_test(NAME tools.runtime_capture COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/runtime_capture_tests.py")
+ set_tests_properties(tools.runtime_capture PROPERTIES LABELS "tools;diagnostics")
+endif()

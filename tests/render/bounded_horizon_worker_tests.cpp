@@ -27,7 +27,12 @@ int run(){
    if(result->revision==42){
     assert(result->mesh.indices==expected.indices&&result->mesh.vertices.size()==expected.vertices.size());
     for(std::size_t i=0;i<expected.vertices.size();++i){auto a=expected.vertices[i],b=result->mesh.vertices[i];assert(a.x==b.x&&a.y==b.y&&a.z==b.z&&a.flags==b.flags);}
-   }else assert(result->revision==43&&result->mesh.volumetric);
+   }else{
+    assert(result->revision==43&&result->mesh.volumetric);
+    auto cave=buildCaveHorizonMesh(live.settings,0,0,snapshot.get());
+    assert(result->mesh.indices==cave.indices&&result->mesh.vertices.size()==cave.vertices.size());
+    for(std::size_t i=0;i<cave.vertices.size();++i){auto a=cave.vertices[i],b=result->mesh.vertices[i];assert(a.x==b.x&&a.y==b.y&&a.z==b.z&&a.flags==b.flags);}
+   }
    ++results;
   }else std::this_thread::sleep_for(std::chrono::milliseconds(1));
  }

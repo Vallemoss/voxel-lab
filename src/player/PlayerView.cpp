@@ -48,7 +48,7 @@ PlayerView samplePlayerView(const World& world, const PlayerBody& player, const 
     const auto& previous = physics.history.previous;
     Aabb previousBox;
     CollisionVector previousEye;
-    const double maximumStep = (PlayerWalkSpeed + std::max(PlayerJumpSpeed,PlayerFallSpeedLimit))
+    const double maximumStep = (PlayerSprintSpeed + std::max(PlayerJumpSpeed,PlayerFallSpeedLimit))
         * PlayerPhysicsTick + 2.0 * PlayerGroundProbe;
     if (!sameBody(physics.history.current,player) || !sameShape(previous,player)
         || !playerBounds(previous,previousBox) || !playerEyePosition(previous,previousEye)

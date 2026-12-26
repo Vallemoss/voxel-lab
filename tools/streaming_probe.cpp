@@ -19,6 +19,7 @@
 #include <cassert>
 #include <iostream>
 #include <string_view>
+#include <thread>
 namespace {
 using Clock=std::chrono::steady_clock;
 double ms(Clock::time_point start){return std::chrono::duration<double,std::milli>(Clock::now()-start).count();}
@@ -112,7 +113,26 @@ int main(int argc,char** argv){
  RendererState fallback;assert(initializeRenderer(fallback,source.active));fallback.debugMaterialOutput=true;fallback.horizon.source=&source;
  for(int i=0;i<5000;++i){assert(updateHorizonRenderer(fallback,settings,{0,-3,0},{0,-64,0},12,64));if(fallback.horizon.cursor==fallback.horizon.queue.size())break;}
  pose(camera,{0,-64,0},89.99f);auto boundary=measure(fallback,camera,source,{0,-64,0},query);mismatches+=!correct(boundary);++poses;
- frame(root/"boundary.rgba",fallback,camera);shutdownRenderer(fallback);
+ frame(root/"boundary.rgba",fallback,camera);
+ if(live){
+  auto& region=source.inactive.at({2,-2,0});
+  assert(setRegionBlock(region,70,-40,2,BlockType::Stone));invalidateHorizon(fallback.horizon,{70,-40,2});
+  fallback.asyncHorizonEnabled=true;assert(updateHorizonRenderer(fallback,settings,{0,-3,0},{0,-64,0},12,4));
+  assert(setRegionBlock(region,70,-39,2,BlockType::Stone));invalidateHorizon(fallback.horizon,{70,-39,2});
+  for(int frame=0;frame<10000;++frame){
+   assert(updateHorizonRenderer(fallback,settings,{0,-3,0},{0,-64,0},12,4));
+   if(fallback.horizon.cursor==fallback.horizon.queue.size()&&fallback.horizon.dirty.empty()&&fallback.horizonWorker->outstanding()==0)break;
+   std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  assert(fallback.horizon.cursor==fallback.horizon.queue.size()&&fallback.horizon.dirty.empty());
+  assert(fallback.horizonStaleJobs>=1);
+  auto expected=buildCaveHorizonMesh(settings,4,0,&source);const auto& actual=fallback.horizon.tiles.at({4,0}).mesh;
+  assert(actual.indices==expected.indices&&actual.vertices.size()==expected.vertices.size());
+  for(std::size_t i=0;i<expected.vertices.size();++i){auto a=actual.vertices[i],b=expected.vertices[i];assert(a.x==b.x&&a.y==b.y&&a.z==b.z&&a.flags==b.flags);}
+  assert(fallback.horizonMeshes.at({4,0}).serial==fallback.horizon.tiles.at({4,0}).serial&&glGetError()==GL_NO_ERROR);
+  std::cout<<"ASYNC_EDIT_PUBLICATION stale_results="<<fallback.horizonStaleJobs<<" current_tile="<<fallback.horizon.tiles.at({4,0}).serial<<'\n';
+ }
+ shutdownRenderer(fallback);
  TerrainStream terrain(terrainPreset(TerrainProfile::Natural,1337));PlayerBody body;assert(resetTerrainStream(terrain,body)==StreamStatus::Updated);
  RendererState surface;surface.exactRadiusChunks=4;assert(initializeRenderer(surface,terrain.regions.active));surface.horizon.source=&terrain.regions;surface.debugMaterialOutput=true;
  for(int x:{-32,-16,0,15,16,31,32,48}){

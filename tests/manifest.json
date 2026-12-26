@@ -1,5 +1,5 @@
 {
-  "cpp_cases": 100,
+  "cpp_cases": 102,
   "cases": [
     {
       "group": "diagnostics",
@@ -588,6 +588,18 @@
       "group": "render",
       "case": "horizon_revision_publication",
       "path": "tests/render/horizon_revision_publication_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "terrain",
+      "case": "prepared_physical_regions",
+      "path": "tests/terrain/prepared_physical_regions_tests.cpp",
+      "previous": null
+    },
+    {
+      "group": "player",
+      "case": "sprint_visual_history",
+      "path": "tests/player/sprint_visual_history_tests.cpp",
       "previous": null
     }
   ],
