@@ -38,3 +38,29 @@ namespace {int heldFramingTest(){
   }
  }
  return 0;}const bool heldReg=test_harness::add("held_torch_complete_visual_bounds_fit_aspects",heldFramingTest);}
+
+namespace {int flameVolumeTest(){
+ for(int type=11;type<16;++type)for(unsigned frame=0;frame<8;++frame){
+  const auto t=static_cast<BlockType>(type);const auto anchor=torchFlameCenter(t);const auto vertices=buildTorchFlame(t,frame);
+  assert(vertices.size()>=186*6&&vertices.size()<=259*6);
+  double volume=0;float ymin=100,ymax=-100,xmin=100,xmax=-100,zmin=100,zmax=-100;
+  for(std::size_t i=0;i<vertices.size();i+=3){
+   const auto& a=vertices[i];const auto& b=vertices[i+1];const auto& c=vertices[i+2];
+   const double nx=(b.y-a.y)*(c.z-a.z)-(b.z-a.z)*(c.y-a.y),ny=(b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z),nz=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+   const double length=std::sqrt(nx*nx+ny*ny+nz*nz);assert(length>1e-10&&(nx*a.nx+ny*a.ny+nz*a.nz)/length>.9999);
+   volume+=(a.x*(b.y*c.z-b.z*c.y)-a.y*(b.x*c.z-b.z*c.x)+a.z*(b.x*c.y-b.y*c.x))/6.;
+  }
+  for(const auto& p:vertices){ymin=std::min(ymin,p.y);ymax=std::max(ymax,p.y);xmin=std::min(xmin,p.x);xmax=std::max(xmax,p.x);zmin=std::min(zmin,p.z);zmax=std::max(zmax,p.z);assert(p.u>0&&p.u<1&&p.v>0&&p.v<1);}
+  assert(volume>.0001&&xmax-xmin>.2&&zmax-zmin>.2&&ymax-ymin>.28);
+  assert(std::abs(ymin-(anchor[1]-.029f))<.000001f); // Every mount retains the authored world-up base.
+  // Vertical ray through the attachment must meet actual head triangles above the flame foot.
+  float head=-100;
+  const auto body=buildTorchBody(t);
+  for(std::size_t i=0;i<body.size();i+=3){const auto& a=body[i];const auto& b=body[i+1];const auto& c=body[i+2];if(a.ny<.5f)continue;
+   const float d=(b.z-c.z)*(a.x-c.x)+(c.x-b.x)*(a.z-c.z);if(std::abs(d)<1e-8)continue;
+   const float u=((b.z-c.z)*(anchor[0]-c.x)+(c.x-b.x)*(anchor[2]-c.z))/d,v=((c.z-a.z)*(anchor[0]-c.x)+(a.x-c.x)*(anchor[2]-c.z))/d;
+   if(u>=-.0001&&v>=-.0001&&u+v<=1.0001)head=std::max(head,u*a.y+v*b.y+(1-u-v)*c.y);
+  }
+  assert(head-ymin>.02f&&head-ymin<.04f);
+ }
+ return 0;}const bool flameReg=test_harness::add("volumetric_flame_mount_contact_and_closed_winding",flameVolumeTest);}

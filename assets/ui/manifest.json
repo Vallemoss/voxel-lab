@@ -76,6 +76,25 @@
     "floor_quads": 67,
     "wall_quads": 85,
     "uv_origin": "top left",
-    "masters": "Private Blender and GIMP masters; excluded from public runtime assets"
+    "masters": "Private Blender and GIMP masters; excluded from public runtime assets",
+    "flame_png_sha256": "799530dcfcb9ee1b0d2acbb6be19f8786caaf3d2bc00fb21fb9e2149b77c9f73",
+    "smoke_png_sha256": "9c4dce0c322da79ba31d21765769b9323e55561293589d21a484ca2eb942ca4c"
+  },
+  "smoke_low": {
+    "size": [
+      32,
+      32
+    ],
+    "frame_size": [
+      16,
+      16
+    ],
+    "frames": 4,
+    "alpha": "straight",
+    "lifetime_seconds": 0.86,
+    "max_live_per_source": 2,
+    "max_visible_sources": 24,
+    "max_particles": 48,
+    "view_distance_cells": 24
   }
 }

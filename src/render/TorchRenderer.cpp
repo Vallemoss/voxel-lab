@@ -41,74 +41,115 @@ bool TorchRenderer::initialize(){
  glVertexAttribPointer(2,3,GL_FLOAT,GL_FALSE,sizeof(TorchVertex),reinterpret_cast<void*>(5*sizeof(float)));glEnableVertexAttribArray(2);
  glBindVertexArray(0);
  const char* fvs=R"(#version 330 core
- layout(location=0)in vec3 center;layout(location=1)in vec2 texcoord;layout(location=2)in vec3 offset;
- uniform mat4 transform;uniform vec3 right;out vec2 uv;
- void main(){gl_Position=transform*vec4(center+right*offset.x+vec3(0,offset.y,0),1);uv=texcoord;}
+ layout(location=0)in vec3 position;layout(location=1)in vec2 texcoord;layout(location=3)in vec3 instancePosition;
+ uniform mat4 transform;uniform bool instanced;out vec2 uv;
+ void main(){gl_Position=transform*vec4(position+(instanced?instancePosition:vec3(0)),1);uv=texcoord;}
  )";
  const char* ffs=R"(#version 330 core
- in vec2 uv;uniform sampler2D image;uniform int frame;out vec4 color;
- void main(){vec4 b=texture(image,vec2((uv.x+float(frame))/8.,uv.y));if(b.a<.5)discard;color=b;}
+ in vec2 uv;uniform sampler2D image;out vec4 color;
+ void main(){vec4 b=texture(image,uv);if(b.a<.5)discard;color=b;}
  )";
  flameProgram=makeRenderProgram(fvs,ffs);flameTexture=imageTexture("assets/ui/flame_low.png",256,32);
- if(!flameProgram||!flameTexture){release();return false;}
- glGenVertexArrays(1,&flameVao);glGenBuffers(1,&flameVbo);glBindVertexArray(flameVao);glBindBuffer(GL_ARRAY_BUFFER,flameVbo);
+ const char* svs=R"(#version 330 core
+ layout(location=0)in vec3 position;layout(location=1)in vec2 texcoord;layout(location=2)in float opacity;
+ uniform mat4 transform;out vec2 uv;out float alpha;
+ void main(){gl_Position=transform*vec4(position,1);uv=texcoord;alpha=opacity;}
+ )";
+ const char* sfs=R"(#version 330 core
+ in vec2 uv;in float alpha;uniform sampler2D image;out vec4 color;
+ void main(){vec4 b=texture(image,uv);color=vec4(b.rgb,b.a*alpha);}
+ )";
+ smokeProgram=makeRenderProgram(svs,sfs);smokeTexture=imageTexture("assets/ui/smoke_low.png",32,32);
+ if(!flameProgram||!flameTexture||!smokeProgram||!smokeTexture){release();return false;}
+ std::vector<TorchVertex> prototypes;const auto center=torchFlameCenter(BlockType::Torch);
+ for(unsigned frame=0;frame<8;++frame){
+  auto vertices=buildTorchFlame(BlockType::Torch,frame);flameRanges[frame]={GLint(prototypes.size()),GLint(vertices.size())};
+  for(auto& p:vertices){p.x-=center[0];p.y-=center[1];p.z-=center[2];}prototypes.insert(prototypes.end(),vertices.begin(),vertices.end());
+ }
+ prototypeBytes=prototypes.size()*sizeof(TorchVertex);
+ glGenVertexArrays(1,&flameVao);glGenBuffers(1,&flameVbo);glGenBuffers(1,&flameInstances);glBindVertexArray(flameVao);
+ glBindBuffer(GL_ARRAY_BUFFER,flameVbo);glBufferData(GL_ARRAY_BUFFER,prototypeBytes,prototypes.data(),GL_STATIC_DRAW);
  glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(TorchVertex),nullptr);glEnableVertexAttribArray(0);
  glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(TorchVertex),reinterpret_cast<void*>(3*sizeof(float)));glEnableVertexAttribArray(1);
- glVertexAttribPointer(2,3,GL_FLOAT,GL_FALSE,sizeof(TorchVertex),reinterpret_cast<void*>(5*sizeof(float)));glEnableVertexAttribArray(2);
+ glBindBuffer(GL_ARRAY_BUFFER,flameInstances);glVertexAttribPointer(3,3,GL_FLOAT,GL_FALSE,3*sizeof(float),nullptr);glEnableVertexAttribArray(3);glVertexAttribDivisor(3,1);
+ glGenVertexArrays(1,&smokeVao);glGenBuffers(1,&smokeVbo);glBindVertexArray(smokeVao);glBindBuffer(GL_ARRAY_BUFFER,smokeVbo);
+ glBufferData(GL_ARRAY_BUFFER,SmokeParticleLimit*6*6*sizeof(float),nullptr,GL_STREAM_DRAW);
+ glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,6*sizeof(float),nullptr);glEnableVertexAttribArray(0);
+ glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,6*sizeof(float),reinterpret_cast<void*>(3*sizeof(float)));glEnableVertexAttribArray(1);
+ glVertexAttribPointer(2,1,GL_FLOAT,GL_FALSE,6*sizeof(float),reinterpret_cast<void*>(5*sizeof(float)));glEnableVertexAttribArray(2);
  glBindVertexArray(0);return glGetError()==GL_NO_ERROR;
 }
 bool TorchRenderer::rebuild(const World& world){
- instances=gatherWorldTorches(world);std::vector<TorchVertex> all;
+ instances=gatherWorldTorches(world);std::vector<TorchVertex> all;std::vector<std::array<float,3>> centers;centers.reserve(instances.size());
  for(const auto& i:instances){
   const auto p=worldToRenderPoint({double(i.position.x),double(i.position.y),double(i.position.z)});
-  auto body=buildTorchBody(i.type);for(auto& v:body){v.x+=p[0];v.y+=p[1];v.z+=p[2];}
-  all.insert(all.end(),body.begin(),body.end());
+  auto body=buildTorchBody(i.type);for(auto& v:body){v.x+=p[0];v.y+=p[1];v.z+=p[2];}all.insert(all.end(),body.begin(),body.end());
+  const auto center=torchFlameCenter(i.type);centers.push_back({float(p[0])+center[0],float(p[1])+center[1],float(p[2])+center[2]});
  }
  placedCount=GLsizei(all.size());auto held=buildTorchBody(BlockType::Torch);heldCount=GLsizei(held.size());all.insert(all.end(),held.begin(),held.end());
  glBindBuffer(GL_ARRAY_BUFFER,vbo);glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(all.size()*sizeof(TorchVertex)),all.data(),GL_DYNAMIC_DRAW);
- std::vector<TorchVertex> flames;
- const auto quad=[&](std::array<float,3> p){
-  for(unsigned i:{0u,1u,2u,2u,3u,0u}){
-   const bool r=i==1||i==2,top=i>=2;
-   flames.push_back({p[0],p[1],p[2],r?.999f:.001f,top?.001f:.999f,r?.19f:-.19f,top?.46f:0.f,0});
-  }
- };
- for(const auto& i:instances){auto p=worldToRenderPoint({double(i.position.x),double(i.position.y),double(i.position.z)});
-  auto center=torchFlameCenter(i.type);quad({float(p[0])+center[0],float(p[1])+center[1],float(p[2])+center[2]});}
- placedFlames=GLsizei(flames.size());quad(torchFlameCenter(BlockType::Torch));
- glBindBuffer(GL_ARRAY_BUFFER,flameVbo);glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(flames.size()*sizeof(TorchVertex)),flames.data(),GL_DYNAMIC_DRAW);
+ if(centers.empty())centers.push_back({0,0,0}); // Held VAO always has a valid enabled instance attribute.
+ glBindBuffer(GL_ARRAY_BUFFER,flameInstances);glBufferData(GL_ARRAY_BUFFER,centers.size()*sizeof(centers[0]),centers.data(),GL_DYNAMIC_DRAW);
  return glGetError()==GL_NO_ERROR;
 }
 void TorchRenderer::draw(const CameraState& c,int width,int height,bool held,double seconds,RenderCounters& counts,const RendererState* scene){
  if(!program||width<=0||height<=0)return;
+ struct State {
+  GLint program,vao,array,active,texture,srcRgb,dstRgb,srcAlpha,dstAlpha,cullMode,frontFace;GLboolean depth,cull,blend,write;
+  State(){glGetIntegerv(GL_CURRENT_PROGRAM,&program);glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&vao);glGetIntegerv(GL_ARRAY_BUFFER_BINDING,&array);glGetIntegerv(GL_ACTIVE_TEXTURE,&active);glActiveTexture(GL_TEXTURE0);glGetIntegerv(GL_TEXTURE_BINDING_2D,&texture);depth=glIsEnabled(GL_DEPTH_TEST);cull=glIsEnabled(GL_CULL_FACE);blend=glIsEnabled(GL_BLEND);glGetBooleanv(GL_DEPTH_WRITEMASK,&write);glGetIntegerv(GL_BLEND_SRC_RGB,&srcRgb);glGetIntegerv(GL_BLEND_DST_RGB,&dstRgb);glGetIntegerv(GL_BLEND_SRC_ALPHA,&srcAlpha);glGetIntegerv(GL_BLEND_DST_ALPHA,&dstAlpha);glGetIntegerv(GL_CULL_FACE_MODE,&cullMode);glGetIntegerv(GL_FRONT_FACE,&frontFace);}
+  ~State(){glUseProgram(program);glBindVertexArray(vao);glBindBuffer(GL_ARRAY_BUFFER,array);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texture);glActiveTexture(active);glDepthMask(write);glCullFace(cullMode);glFrontFace(frontFace);glBlendFuncSeparate(srcRgb,dstRgb,srcAlpha,dstAlpha);if(depth)glEnable(GL_DEPTH_TEST);else glDisable(GL_DEPTH_TEST);if(cull)glEnable(GL_CULL_FACE);else glDisable(GL_CULL_FACE);if(blend)glEnable(GL_BLEND);else glDisable(GL_BLEND);}
+ } state;
+ glEnable(GL_DEPTH_TEST);glDepthMask(GL_TRUE);glDisable(GL_BLEND);glEnable(GL_CULL_FACE);glCullFace(GL_BACK);glFrontFace(GL_CCW);
  const auto projection=glm::perspectiveRH_NO(glm::radians(scene?scene->verticalFovDegrees:45.f),float(width)/height,scene?scene->nearPlane:.1f,scene?scene->farPlane:100.f);
  const auto view=glm::lookAtRH(c.position,c.position+cameraForward(c),c.worldUp);
- glUseProgram(program);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texture);glUniform1i(glGetUniformLocation(program,"image"),0);glBindVertexArray(vao);
- glUniform1i(glGetUniformLocation(program,"formLight"),scene&&scene->environment.effectsEnabled&&scene->environment.lightingEnabled);
- const auto submit=[&](glm::mat4 t,glm::mat3 normal,int first,int count){if(!count)return;glUniformMatrix3fv(glGetUniformLocation(program,"normalTransform"),1,GL_FALSE,glm::value_ptr(normal));glUniformMatrix4fv(glGetUniformLocation(program,"transform"),1,GL_FALSE,glm::value_ptr(t));glDrawArrays(GL_TRIANGLES,first,count);++counts.drawCalls;counts.nonIndexedTriangles+=count/3;};
- submit(projection*view,glm::mat3(1),0,placedCount);
- const auto flame=[&](glm::mat4 transform,glm::vec3 right,int first,int count){
+ const auto body=[&](glm::mat4 transform,glm::mat3 normal,int first,int count){
+  if(!count)return;
+  glUseProgram(program);glBindVertexArray(vao);glBindTexture(GL_TEXTURE_2D,texture);
+  glUniform1i(glGetUniformLocation(program,"image"),0);glUniform1i(glGetUniformLocation(program,"formLight"),scene&&scene->environment.effectsEnabled&&scene->environment.lightingEnabled);
+  glUniformMatrix3fv(glGetUniformLocation(program,"normalTransform"),1,GL_FALSE,glm::value_ptr(normal));glUniformMatrix4fv(glGetUniformLocation(program,"transform"),1,GL_FALSE,glm::value_ptr(transform));
+  glDrawArrays(GL_TRIANGLES,first,count);++counts.drawCalls;counts.nonIndexedTriangles+=count/3;
+ };
+ const auto range=flameRanges[torchFlameFrame(seconds)];
+ const auto flame=[&](glm::mat4 transform,bool instanced,int count){
   if(!count)return;
   glUseProgram(flameProgram);glBindVertexArray(flameVao);glBindTexture(GL_TEXTURE_2D,flameTexture);
-  glUniform1i(glGetUniformLocation(flameProgram,"image"),0);glUniform1i(glGetUniformLocation(flameProgram,"frame"),int(torchFlameFrame(seconds)));
-  glUniform3fv(glGetUniformLocation(flameProgram,"right"),1,glm::value_ptr(right));
+  glUniform1i(glGetUniformLocation(flameProgram,"image"),0);glUniform1i(glGetUniformLocation(flameProgram,"instanced"),instanced);
   glUniformMatrix4fv(glGetUniformLocation(flameProgram,"transform"),1,GL_FALSE,glm::value_ptr(transform));
-  const bool culled=glIsEnabled(GL_CULL_FACE);
-  glDisable(GL_CULL_FACE);glDrawArrays(GL_TRIANGLES,first,count);if(culled)glEnable(GL_CULL_FACE);
-  ++counts.drawCalls;counts.nonIndexedTriangles+=count/3;
+  glEnable(GL_CULL_FACE);glDrawArraysInstanced(GL_TRIANGLES,range[0],range[1],count);if(state.cull)glEnable(GL_CULL_FACE);
+  ++counts.drawCalls;counts.nonIndexedTriangles+=std::size_t(range[1]/3)*count;
  };
- const auto right=glm::normalize(glm::cross(cameraForward(c),c.worldUp));
- flame(projection*view,right,0,placedFlames);
+ smokeCount=smokeSources=0;
+ const auto smoke=[&](const TorchSmokeBatch& batch,glm::mat4 transform,glm::vec3 right,glm::vec3 up,std::array<double,3> offset){
+  if(!batch.count)return;
+  std::array<std::array<float,6>,SmokeParticleLimit*6> vertices;unsigned at=0;
+  for(unsigned n=0;n<batch.count;++n){const auto& p=batch.particles[n];
+   const auto center=glm::vec3(p.position[0]-offset[0],p.position[1]-offset[1],p.position[2]-offset[2]);
+   for(unsigned i:{0u,1u,2u,2u,3u,0u}){const bool r=i==1||i==2,top=i>=2;const auto point=center+(right*(r?.5f:-.5f)+up*(top?.5f:-.5f))*p.diameter;
+    const float u=(float(p.frame%2)+(r?.999f:.001f))*.5f,v=(float(p.frame/2)+(top?.001f:.999f))*.5f;
+    vertices[at++]={point.x,point.y,point.z,u,v,p.alpha};}
+  }
+  glUseProgram(smokeProgram);glBindVertexArray(smokeVao);glBindBuffer(GL_ARRAY_BUFFER,smokeVbo);glBufferSubData(GL_ARRAY_BUFFER,0,at*sizeof(vertices[0]),vertices.data());glBindTexture(GL_TEXTURE_2D,smokeTexture);
+  glUniform1i(glGetUniformLocation(smokeProgram,"image"),0);glUniformMatrix4fv(glGetUniformLocation(smokeProgram,"transform"),1,GL_FALSE,glm::value_ptr(transform));
+  glDisable(GL_CULL_FACE);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
+  glDrawArrays(GL_TRIANGLES,0,at);glDepthMask(GL_TRUE);glDisable(GL_BLEND);if(state.cull)glEnable(GL_CULL_FACE);
+  ++counts.drawCalls;counts.nonIndexedTriangles+=at/3;smokeCount+=batch.count;smokeSources+=batch.sources;
+ };
+ body(projection*view,glm::mat3(1),0,placedCount);flame(projection*view,true,int(instances.size()));
+ const bool smokeEnabled=scene&&scene->environment.effectsEnabled;
+ const auto right=glm::normalize(glm::cross(cameraForward(c),c.worldUp));const auto up=glm::normalize(glm::cross(right,cameraForward(c)));
+ if(smokeEnabled){const auto eye=renderToWorldPoint({c.position.x,c.position.y,c.position.z});const auto batch=gatherTorchSmoke(instances,eye,seconds,held?SmokeParticleLimit-2:SmokeParticleLimit,held?SmokeSourceLimit-1:SmokeSourceLimit);const auto origin=renderToWorldPoint({0,0,0});smoke(batch,projection*view,right,up,origin);}
  if(held){
-  glClear(GL_DEPTH_BUFFER_BIT);
-  const auto pose=torchHeldPose(width,height);
-  auto model=glm::translate(glm::mat4(1),glm::vec3(pose.x,pose.y,pose.z));
-  model=glm::rotate(model,glm::radians(pose.rollDegrees),glm::vec3(0,0,1));model=glm::scale(model,glm::vec3(pose.scale));
-  glUseProgram(program);glBindVertexArray(vao);glBindTexture(GL_TEXTURE_2D,texture);
+  glClear(GL_DEPTH_BUFFER_BIT);const auto pose=torchHeldPose(width,height);
+  auto model=glm::translate(glm::mat4(1),glm::vec3(pose.x,pose.y,pose.z));model=glm::rotate(model,glm::radians(pose.rollDegrees),glm::vec3(0,0,1));model=glm::scale(model,glm::vec3(pose.scale));
   const auto heldProjection=glm::perspectiveRH_NO(glm::radians(45.f),float(width)/height,.05f,100.f);
-  submit(heldProjection*model,glm::mat3(model),placedCount,heldCount);
-  flame(heldProjection*model,{1,0,0},placedFlames,6);
+  body(heldProjection*model,glm::mat3(model),placedCount,heldCount);
+  const auto anchor=torchFlameCenter(BlockType::Torch);const auto attachment=glm::vec3(model*glm::vec4(anchor[0],anchor[1],anchor[2],1));
+  const auto fireModel=glm::scale(glm::translate(glm::mat4(1),attachment),glm::vec3(pose.scale));flame(heldProjection*fireModel,false,1);
+  if(smokeEnabled){const TorchInstance source{{0,0,0},BlockType::Torch};const auto batch=gatherTorchSmoke(std::span<const TorchInstance>(&source,1),{0,0,0},seconds,2,1);smoke(batch,heldProjection*fireModel,{1,0,0},{0,1,0},{anchor[0],anchor[1],anchor[2]});}
  }
- glBindVertexArray(0);glUseProgram(0);
 }
-void TorchRenderer::release(){glDeleteProgram(flameProgram);glDeleteVertexArrays(1,&flameVao);glDeleteBuffers(1,&flameVbo);glDeleteTextures(1,&flameTexture);flameProgram=flameVao=flameVbo=flameTexture=0;glDeleteProgram(program);glDeleteVertexArrays(1,&vao);glDeleteBuffers(1,&vbo);glDeleteTextures(1,&texture);program=vao=vbo=texture=0;instances.clear();}
+void TorchRenderer::release(){
+ glDeleteProgram(smokeProgram);glDeleteVertexArrays(1,&smokeVao);glDeleteBuffers(1,&smokeVbo);glDeleteTextures(1,&smokeTexture);smokeProgram=smokeVao=smokeVbo=smokeTexture=0;
+ glDeleteProgram(flameProgram);glDeleteVertexArrays(1,&flameVao);glDeleteBuffers(1,&flameVbo);glDeleteBuffers(1,&flameInstances);glDeleteTextures(1,&flameTexture);flameProgram=flameVao=flameVbo=flameInstances=flameTexture=0;
+ glDeleteProgram(program);glDeleteVertexArrays(1,&vao);glDeleteBuffers(1,&vbo);glDeleteTextures(1,&texture);program=vao=vbo=texture=0;instances.clear();smokeCount=smokeSources=0;prototypeBytes=0;
+}

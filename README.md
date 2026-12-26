@@ -6,7 +6,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
-- A fantasy pixel-art hotbar, floor/wall torches and animated held-torch light.
+- A fantasy pixel-art hotbar, faithful floor/wall torches, cached volumetric fire, bounded smoke and animated held-torch light.
 - Occluded skylight and RGB emission in a bounded local field; diffuse-bounce GI remains planned.
 - Reference-derived 16/32/64 block textures and cached exposed-face meshes with tight spatial bounds.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
@@ -14,9 +14,9 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven 3D terrain streaming, safe spawn, back-face culling and frustum culling.
 - A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
-- 111 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
+- 113 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
-Checkpoint 3.140: approved concept-faithful Low32 torch bodies, rigid wall mounts and bounds-based held framing, following the bounded lighting continuity correction. The HUD retains the original approved concept artwork. [Hotbar, torches and local lighting](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) records the current contracts, tests and limitations.
+Checkpoint 3.141: cached volumetric torch fire, source-stable bounded smoke, faithful Low32 bodies and responsive held framing, following the bounded lighting continuity correction. The HUD retains the original approved concept artwork. [Hotbar, torches and local lighting](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) records the current contracts, tests and limitations.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 

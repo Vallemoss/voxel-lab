@@ -68,6 +68,7 @@ class NativeAssets(unittest.TestCase):
             "hotbar_concept_isolated": (1328, 208),
             "torch_low": (32, 32),
             "flame_low": (256, 32),
+            "smoke_low": (32, 32),
         }
         for name, size in sizes.items():
             width, height, _ = decode_rgba(ROOT / "assets/ui" / f"{name}.png")
@@ -81,6 +82,11 @@ class NativeAssets(unittest.TestCase):
         self.assertEqual(hashlib.sha256((ROOT / "assets/ui/torch_low.png").read_bytes()).hexdigest(), provenance["body_png_sha256"])
         self.assertEqual(hashlib.sha256((ROOT / "src/render/TorchModel.inc").read_bytes()).hexdigest(), provenance["mesh_sha256"])
         self.assertEqual((provenance["floor_quads"], provenance["wall_quads"]), (67, 85))
+        for name, key in [("flame_low", "flame_png_sha256"), ("smoke_low", "smoke_png_sha256")]:
+            self.assertEqual(hashlib.sha256((ROOT / "assets/ui" / f"{name}.png").read_bytes()).hexdigest(), provenance[key])
+        _, _, smoke = decode_rgba(ROOT / "assets/ui/smoke_low.png")
+        self.assertGreater(max(smoke[3::4]), 0)
+        self.assertLess(max(smoke[3::4]), 128)
 
     def test_concept_pixels_and_transparency(self):
         manifest = json.loads((ROOT / "assets/ui/manifest.json").read_text())

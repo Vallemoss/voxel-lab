@@ -18,6 +18,7 @@
 #include "src/render/StatsOverlay.hpp"
 #include "src/render/HotbarOverlay.hpp"
 #include "src/render/TorchRenderer.hpp"
+#include "src/render/FlameAnimation.hpp"
 #include "src/render/LocalLighting.hpp"
 #include "src/world/World.hpp"
 #include "src/diagnostics/Performance.hpp"
@@ -309,7 +310,7 @@ int main(int argc,char* argv[]) {
             continue;
         }
         if(input.craftRequested)std::cout<<(craftOakPlanks(inventory)?"Crafted 4 Oak Planks":"Crafting requires one Oak Log and inventory space")<<'\n';
-        renderer.animationSeconds=std::fmod(renderer.animationSeconds+std::min(input.frameSeconds,.25),3600.0);
+        renderer.animationSeconds=advanceEffectClock(renderer.animationSeconds,input.frameSeconds);
         renderer.vegetationMode=VegetationQuality(input.vegetationMode);
         renderer.environment.effectsEnabled=input.effectsEnabled;
         renderer.environment.lightingEnabled=input.lightingEnabled;
