@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Vallemoss
+﻿// SPDX-FileCopyrightText: 2026 Vallemoss
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
@@ -26,8 +26,8 @@ inline BlockType mountedTorch(GridPosition face) {
 inline TorchBox torchBox(BlockType type) {
  TorchBox b{{-.13,-.5,-.13},{.13,.3,.13}};
  const auto s=torchSupport(type);
- if(s.x){b.min[0]=s.x<0?-.5:-.06;b.max[0]=s.x<0?.06:.5;b.min[1]=-.4;}
- if(s.z){b.min[2]=s.z<0?-.5:-.06;b.max[2]=s.z<0?.06:.5;b.min[1]=-.4;}
+ if(s.x){b.min[0]=s.x<0?-.5:-.06;b.max[0]=s.x<0?.06:.5;b.min[1]=-.5;}
+ if(s.z){b.min[2]=s.z<0?-.5:-.06;b.max[2]=s.z<0?.06:.5;b.min[1]=-.5;}
  return b;
 }
 // Ray-box intersection preserves the cell traversal's forward interval and normal.
@@ -45,3 +45,4 @@ inline bool intersectTorch(BlockType type,GridPosition cell,const std::array<dou
  }
  hit=lo;return true;
 }
+

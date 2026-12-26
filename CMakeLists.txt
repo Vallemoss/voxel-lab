@@ -398,3 +398,8 @@ if(VOXEL_BUILD_GAME AND BUILD_TESTING)
  target_compile_options(hud_gpu_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
  target_link_libraries(hud_gpu_tests PRIVATE voxel_atlas voxel_glad glfw)
 endif()
+
+target_sources(voxel_world PRIVATE src/render/TorchGeometry.cpp)
+if(VOXEL_BUILD_GAME)
+ target_sources(voxel PRIVATE src/render/TorchRenderer.cpp)
+endif()

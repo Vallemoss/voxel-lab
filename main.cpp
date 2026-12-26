@@ -17,6 +17,7 @@
 #include "src/render/VolumeRenderer.hpp"
 #include "src/render/StatsOverlay.hpp"
 #include "src/render/HotbarOverlay.hpp"
+#include "src/render/TorchRenderer.hpp"
 #include "src/world/World.hpp"
 #include "src/diagnostics/Performance.hpp"
 #include "src/player/Raycast.hpp"
@@ -269,6 +270,9 @@ int main(int argc,char* argv[]) {
     StatsOverlay overlay;
     HotbarOverlay hotbarOverlay;
     if(!hotbarOverlay.initialize()){detachInput(window,input);shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
+    TorchRenderer torches;
+    bool torchSceneDirty=true;
+    if(!torches.initialize()||!torches.rebuild(world)){hotbarOverlay.release();detachInput(window,input);shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
     bool refreshOverlay = true;
     double previousTime = glfwGetTime();
     double previousFrameEnd = 0.0;
@@ -355,7 +359,7 @@ int main(int argc,char* argv[]) {
         // Shift from the confirmed body before sampling the visual eye or accepting edits.
         if (terrain) {
             const auto status = advanceTerrainLoading(loading, stream, renderer, player);
-            if (status == StreamStatus::Updated) invalidatePlayerHistory(physics);
+            if (status == StreamStatus::Updated) {invalidatePlayerHistory(physics);torchSceneDirty=true;}
             if (status != streamStatus && status != StreamStatus::Stable && status != StreamStatus::Updated
                 && status != StreamStatus::Preparing && status != StreamStatus::Ready)
                 std::cerr << "Terrain shift deferred: " << streamStatusName(status) << '\n';
@@ -376,6 +380,7 @@ int main(int argc,char* argv[]) {
             const EditResult edit = applyPlayerViewEdit(world, player, physics, input.interpolationEnabled, input.editAction,
                 {editDirection.x, editDirection.y, editDirection.z}, input.placementType);
             std::cout << formatEditResult(edit) << '\n';
+            if(edit.status==EditStatus::Applied)torchSceneDirty=true;
             if(edit.status==EditStatus::Applied&&edit.action==EditAction::Break)collectBrokenBlock(inventory,edit.before);
             // Reverting the last edit in a region can free a cache slot.
             if (terrain && edit.status == EditStatus::Applied) {
@@ -470,7 +475,8 @@ int main(int argc,char* argv[]) {
         }
         if(terrain&&!updateSurfaceFeatures(renderer,stream.regions,view.eye)){applicationFailed=true;break;}
         if(terrain&&!updateWaterEffects(renderer,world,view.eye)){applicationFailed=true;break;}
-        const RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
+        if(torchSceneDirty){if(!torches.rebuild(world)){applicationFailed=true;break;}torchSceneDirty=false;}
+        RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         if (printSelection && !selectionPrintWasDownForFrame) {
             std::cout << "Chunk meshes: considered " << counters.meshesConsidered << "; submitted "
                 << counters.meshesSubmitted << "; culled " << counters.meshesCulled
@@ -486,6 +492,7 @@ int main(int argc,char* argv[]) {
         } else {
             refreshOverlay = true;
         }
+        torches.draw(camera,frameBufferWidth,frameBufferHeight,input.hotbar.item()==PaletteItem::Torch,counters);
         hotbarOverlay.draw(input.hotbar,frameBufferWidth,frameBufferHeight);
         glfwSwapBuffers(window);
         const double frameEnd = glfwGetTime();
@@ -518,6 +525,7 @@ int main(int argc,char* argv[]) {
 
     // Shutdown: release GPU resources before destroying the context
     loading.cancel();
+    torches.release();
     hotbarOverlay.release();
     overlay.release();
     detachInput(window, input);
