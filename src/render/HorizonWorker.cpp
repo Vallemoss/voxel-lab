@@ -1,0 +1,53 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#include "HorizonWorker.hpp"
+#include <thread>
+#include <chrono>
+#include <mutex>
+#include <condition_variable>
+struct HorizonWorker::State {
+ mutable std::mutex mutex;std::condition_variable wake;bool stop=false;
+ std::array<std::optional<HorizonBuildRequest>,2> queue;
+ std::array<std::optional<HorizonBuildResult>,2> results;
+ std::size_t head=0,queued=0,resultHead=0,ready=0,count=0;std::thread thread;
+ State():thread([this]{run();}){}
+ ~State(){{std::lock_guard lock(mutex);stop=true;}wake.notify_all();thread.join();}
+ void run(){
+  for(;;){
+   std::unique_lock lock(mutex);wake.wait(lock,[&]{return stop||queued;});if(stop)return;
+   auto request=std::move(*queue[head]);queue[head].reset();head=(head+1)%2;--queued;lock.unlock();
+   const auto started=std::chrono::steady_clock::now();HorizonMesh mesh;
+   try{mesh=request.volume?buildCaveHorizonMesh(request.settings,request.key[0],request.key[1],request.source.get()):buildHorizonMesh(request.settings,request.key[0],request.key[1],request.step,request.source.get());}catch(...){}
+   lock.lock();results[(resultHead+ready)%2].emplace(HorizonBuildResult{request.key,request.step,request.revision,std::move(mesh),std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count()});++ready;
+  }
+ }
+};
+HorizonWorker::HorizonWorker():state(std::make_unique<State>()){}
+HorizonWorker::~HorizonWorker()=default;
+bool HorizonWorker::submit(HorizonBuildRequest request){
+ if(!validTerrainSettings(request.settings)||(request.step!=1&&request.step!=2&&request.step!=4)||(request.volume&&!hasSignedTerrain(request.settings.profile)))return false;
+ if(request.source){
+  auto& a=request.settings;auto& b=request.source->settings;
+  if(a.seed!=b.seed||a.profile!=b.profile||a.minimumSurfaceY!=b.minimumSurfaceY||a.maximumSurfaceY!=b.maximumSurfaceY)return false;
+ }
+
+ std::lock_guard lock(state->mutex);if(state->stop||state->count==2)return false;
+ state->queue[(state->head+state->queued)%2].emplace(std::move(request));++state->queued;++state->count;state->wake.notify_one();return true;
+}
+std::optional<HorizonBuildResult> HorizonWorker::poll(){
+ std::lock_guard lock(state->mutex);if(!state->ready)return {};
+ auto result=std::move(state->results[state->resultHead]);state->results[state->resultHead].reset();state->resultHead=(state->resultHead+1)%2;--state->ready;--state->count;return result;
+}
+std::size_t HorizonWorker::outstanding()const{std::lock_guard lock(state->mutex);return state->count;}
+std::shared_ptr<const TerrainRegionSet> snapshotHorizonSource(const TerrainRegionSet& source,HorizonKey key){
+ auto snapshot=std::make_shared<TerrainRegionSet>(source.settings);
+ const auto minX=std::int64_t(key[0])*16-4,maxX=std::int64_t(key[0])*16+19,minZ=std::int64_t(key[1])*16-4,maxZ=std::int64_t(key[1])*16+19;
+ for(const auto* map:{&source.active.regions,&source.inactive})for(const auto& [address,region]:*map){
+  auto x=std::int64_t(address[0])*32,z=std::int64_t(address[2])*32;
+  if(x+31<minX||x>maxX||z+31<minZ||z>maxZ)continue;
+  if(map==&source.active.regions)snapshot->active.regions.emplace(address,region);else snapshot->inactive.emplace(address,region);
+ }
+ return snapshot;
+}

@@ -1,0 +1,25 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#pragma once
+#include "HorizonCache.hpp"
+#include "terrain/TerrainRegions.hpp"
+#include <memory>
+#include <optional>
+struct HorizonBuildRequest {
+ HorizonKey key;int step=1;bool volume=false;std::uint64_t revision=0;
+ TerrainSettings settings;std::shared_ptr<const TerrainRegionSet> source;
+};
+struct HorizonBuildResult {HorizonKey key;int step;std::uint64_t revision;HorizonMesh mesh;double buildMilliseconds=0;};
+// One persistent CPU worker, at most two submitted/result jobs; no OpenGL calls.
+class HorizonWorker {
+ struct State;std::unique_ptr<State> state;
+public:
+ HorizonWorker();~HorizonWorker();
+ HorizonWorker(const HorizonWorker&)=delete;HorizonWorker& operator=(const HorizonWorker&)=delete;
+ bool submit(HorizonBuildRequest);
+ std::optional<HorizonBuildResult> poll();
+ std::size_t outstanding() const;
+};
+std::shared_ptr<const TerrainRegionSet> snapshotHorizonSource(const TerrainRegionSet&,HorizonKey);

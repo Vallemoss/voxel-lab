@@ -380,3 +380,7 @@ if(VOXEL_BUILD_GAME)
  target_compile_options(runtime_benchmark PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
  target_link_libraries(runtime_benchmark PRIVATE voxel_features voxel_terrain_visual voxel_horizon voxel_atlas voxel_terrain_stream voxel_visibility voxel_diagnostics voxel_glad glfw glm::glm)
 endif()
+
+find_package(Threads REQUIRED)
+target_sources(voxel_horizon PRIVATE src/render/HorizonWorker.cpp)
+target_link_libraries(voxel_horizon PUBLIC Threads::Threads)
