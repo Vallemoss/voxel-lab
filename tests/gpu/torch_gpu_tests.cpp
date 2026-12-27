@@ -324,6 +324,22 @@ int main(int argc,char** argv){
    if(volumeWindowReady(classic,{0,0,0})){ready=true;break;}
   }
   assert(ready);releaseVolumeRenderer(classic);
+  TerrainRegionSet asynchronous(terrainPreset(TerrainProfile::Geology,1337));
+  assert(activateTerrainRegion(asynchronous,{0,0,0})==TerrainRegionStatus::Generated);
+  RendererState background;background.exactRadiusChunks=1;background.asyncNativeEnabled=true;
+  assert(updateVolumeRenderer(background,asynchronous,{0,0,0},{0,4,0},8,1));
+  assert(background.nativeWorker&&background.nativeWorker->outstanding());
+  assert(setBlock(asynchronous.active,0,0,0,BlockType::OakPlanks));
+  assert(refreshVolumeEdit(background,asynchronous,{0,0,0}));
+  ready=false;for(int i=0;i<10000;++i){
+   assert(updateVolumeRenderer(background,asynchronous,{0,0,0},{0,4,0},8,1));
+   if(volumeWindowReady(background,{0,0,0})){ready=true;break;}
+   std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  assert(ready&&background.nativeCompletedJobs>0&&background.nativeStaleJobs>=1);
+  assert(background.volumeCpuCache.chunks.at({0,0,0}).blocks[0]==BlockType::OakPlanks);
+  releaseVolumeRenderer(background);
+  std::cout<<"Asynchronous native generation rejects edited snapshots and completes coverage"<<'\n';
   std::cout<<"Classic bounded native updates complete without signed-column priming"<<'\n';
   std::cout<<"Live native preparation primes at most one vertical column per update"<<'\n';
  }

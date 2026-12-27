@@ -292,7 +292,7 @@ target_link_libraries(terrain_probe PRIVATE voxel_terrain)
 target_compile_options(terrain_probe PRIVATE -Wall -Wextra -Wpedantic)
 
 # Exact visual columns keep underground geometry independent of the physical Y window.
-add_library(voxel_terrain_visual STATIC src/render/TerrainVisual.cpp)
+add_library(voxel_terrain_visual STATIC src/render/TerrainVisual.cpp src/render/NativeWorker.cpp)
 target_include_directories(voxel_terrain_visual PUBLIC src)
 target_link_libraries(voxel_terrain_visual PUBLIC voxel_terrain_regions voxel_mesh)
 target_compile_options(voxel_terrain_visual PRIVATE -Wall -Wextra -Wpedantic)

@@ -84,7 +84,7 @@ int main(int argc,char** argv){
  assert(coldNative||volumeWindowReady(r,stream.center));
  for(int i=0;i<20000;++i){assert(updateHorizonRenderer(r,stream.regions.settings,stream.center,startEye,radius,64));if(r.horizon.cursor==r.horizon.queue.size())break;}
  assert(r.horizon.coverage==radius);
- r.asyncHorizonEnabled=asyncHorizon;
+ r.asyncHorizonEnabled=asyncHorizon;r.asyncNativeEnabled=true;
  LocalLighting light;StaticLighting staticLight;std::size_t torchRevision=0;TorchRenderer torches;assert(torches.initialize());assert(torches.rebuild(stream.regions.active));
  const auto initialLighting=Clock::now();if(warmLight)assert(light.update(r,stream.regions.active,&stream.regions,startEye,true,true));const double initialLightingMs=ms(initialLighting,Clock::now());
  std::array<Query,8> queries{};for(auto& q:queries)glGenQueries(1,&q.name);

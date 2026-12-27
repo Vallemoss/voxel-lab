@@ -36,6 +36,8 @@ Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel
 
 Runtime regression series are automated with `python tools/run_runtime_series.py benchmark-results/new-series --cases cold-day cold-night --runs 3`. The runner requires clean matching source/build metadata, retains each run separately and records coverage completion alongside timing. [Performance and terrain evolution](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution) records checkpoints 3.161 onward.
 
+Current performance/terrain milestone: **3.162**. Live signed native columns use one bounded asynchronous CPU job with immutable edited-region snapshots. Stale results are rejected after edits; complete existing GPU ownership is retained. Synchronous reference/loading paths and legacy profiles remain available. [Implementation and validation](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution).
+
 ## Build and run on Windows
 
 Follow [Getting Started](https://github.com/Vallemoss/voxel-lab/wiki/Getting-Started) for the MSYS2 UCRT64 dependency setup. From PowerShell in the project root, with those tools installed:

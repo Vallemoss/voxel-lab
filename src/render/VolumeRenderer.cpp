@@ -56,6 +56,18 @@ bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPo
  if(r.volumeCachingEnabled)r.volumeCpuCache.verticalBatching=true;
  if(r.exactRadiusChunks){r.volumeTarget=visualColumnWindow(eye,r.exactRadiusChunks);if(!r.volumeTarget)return false;}
  try {
+  r.nativeSnapshotMilliseconds=0;
+  if(r.nativeWorker)if(auto result=r.nativeWorker->poll()){
+   ++r.nativeCompletedJobs;r.nativeWorkerMilliseconds+=result->milliseconds;
+   if(result->revision!=r.nativeEpoch){++r.nativeStaleJobs;}
+   else{
+    if(!result->ready)return false;
+    r.volumeCpuCache.settings=source.settings;
+    for(auto& [key,chunk]:result->cache.chunks)r.volumeCpuCache.chunks.insert_or_assign(key,std::move(chunk));
+    r.volumeCpuCache.primedColumns+=result->cache.primedColumns;
+    r.volumeCpuCache.sourceReads+=result->cache.sourceReads;
+   }
+  }
   if(r.volumePendingKey&&!desired(r,*r.volumePendingKey,center)){release(r.volumePending);r.volumePendingKey.reset();}
   if(!r.volumePendingKey) {
    std::vector<HorizonKey> keys;
@@ -94,7 +106,19 @@ bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPo
    const auto k=*r.volumePendingKey;
    for(auto d:{HorizonKey{0,0},HorizonKey{1,0},HorizonKey{-1,0},HorizonKey{0,1},HorizonKey{0,-1}}){
     bool complete=true;for(int y=-16;y<=16;++y)complete=complete&&r.volumeCpuCache.chunks.contains({k[0]+d[0],y,k[1]+d[1]});
-    if(!complete){Chunk ignored;return readTerrainVisualChunk(source,{k[0]+d[0],0,k[1]+d[1]},ignored,&r.volumeCpuCache);}
+    if(!complete){
+     if(r.asyncNativeEnabled){
+      if(!r.nativeWorker)r.nativeWorker=std::make_unique<NativeWorker>();
+      if(!r.nativeWorker->outstanding()){
+       const auto start=std::chrono::steady_clock::now();const HorizonKey column{k[0]+d[0],k[1]+d[1]};
+       auto snapshot=snapshotHorizonSource(source,column);
+       r.nativeSnapshotMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+       if(!r.nativeWorker->submit({column,r.nativeEpoch,std::move(snapshot)}))return false;
+      }
+      return true;
+     }
+     Chunk ignored;return readTerrainVisualChunk(source,{k[0]+d[0],0,k[1]+d[1]},ignored,&r.volumeCpuCache);
+    }
    }
   }
   const auto start=std::chrono::steady_clock::now();
@@ -117,7 +141,7 @@ bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPo
 }
 bool refreshVolumeEdit(RendererState& r,const TerrainRegionSet& source,GridPosition block) {
  try {
-  invalidateTerrainVisualCache(r.volumeCpuCache,block);
+  ++r.nativeEpoch;invalidateTerrainVisualCache(r.volumeCpuCache,block);
   WorldChanges changes;markBlockChanged(changes,block);
   std::set<HorizonKey> affected;
   for(auto key:changes.chunks){HorizonKey column{key[0],key[2]};if(r.volumeColumns.contains(column)){affected.insert(column);r.volumeColumnRevisions[column]=++r.volumeRevision;r.volumeCommittedRevisions.erase(column);}}
@@ -131,6 +155,7 @@ bool refreshVolumeEdit(RendererState& r,const TerrainRegionSet& source,GridPosit
  }catch(const std::bad_alloc&){return false;}
 }
 void releaseVolumeRenderer(RendererState& r) {
+ r.nativeWorker.reset();++r.nativeEpoch;
  for(auto& [key,meshes]:r.volumeColumns){(void)key;release(meshes);}
  r.volumeColumns.clear();r.volumeColumnRevisions.clear();r.volumeCommittedRevisions.clear();r.volumeSource=nullptr;r.volumeSettings.reset();release(r.volumePending);r.volumePendingKey.reset();r.volumeCpuCache={};
 }

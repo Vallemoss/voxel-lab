@@ -12,6 +12,7 @@
 #include "HorizonCoverage.hpp"
 #include "HorizonWorker.hpp"
 #include "TerrainVisual.hpp"
+#include "NativeWorker.hpp"
 #include "VisualCoverage.hpp"
 #include "TextureQuality.hpp"
 #include "SurfaceFeatures.hpp"
@@ -96,6 +97,11 @@ struct RendererState {
  std::optional<VisualColumnWindow> volumeTarget;
  TerrainVisualCache volumeCpuCache;
  bool volumeCachingEnabled=true;
+ bool asyncNativeEnabled=false;
+ std::unique_ptr<NativeWorker> nativeWorker;
+ std::uint64_t nativeEpoch=0;
+ std::size_t nativeCompletedJobs=0,nativeStaleJobs=0;
+ double nativeWorkerMilliseconds=0,nativeSnapshotMilliseconds=0;
  GLint debugMaterialLocation=-1;
  bool debugMaterialOutput=false;
  HorizonCache horizon;
