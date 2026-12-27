@@ -35,6 +35,13 @@ bool replace(std::vector<GpuChunkMesh>& meshes,const TerrainRegionSet& source,Ch
  return true;
 }
 }
+bool currentVolumeColumn(const RendererState& r,HorizonKey key,const TerrainSettings& settings,const TerrainRegionSet* source){
+ if(!source||r.volumeSource!=source||!r.volumeSettings||!hasSignedTerrain(settings.profile))return false;
+ const auto& s=*r.volumeSettings;
+ if(s.seed!=settings.seed||s.profile!=settings.profile||s.minimumSurfaceY!=settings.minimumSurfaceY||s.maximumSurfaceY!=settings.maximumSurfaceY)return false;
+ auto current=r.volumeColumnRevisions.find(key),committed=r.volumeCommittedRevisions.find(key);
+ return r.volumeColumns.contains(key)&&current!=r.volumeColumnRevisions.end()&&committed!=r.volumeCommittedRevisions.end()&&current->second==committed->second;
+}
 bool volumeWindowReady(const RendererState& r,GridPosition center) {
  const auto target=r.volumeTarget.value_or(VisualColumnWindow{(center.x-1)*2,(center.x+1)*2-1,(center.z-1)*2,(center.z+1)*2-1});
  for(int z=target.minZ;z<=target.maxZ;++z)for(int x=target.minX;x<=target.maxX;++x)
@@ -43,6 +50,7 @@ bool volumeWindowReady(const RendererState& r,GridPosition center) {
 }
 bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPosition center,const std::array<double,3>& eye,std::size_t budget,double cpuBudgetMilliseconds) {
  if(budget==0||budget>64||!std::isfinite(cpuBudgetMilliseconds)||cpuBudgetMilliseconds<0)return false;
+ if(r.volumeSource!=&source||!r.volumeSettings||r.volumeSettings->seed!=source.settings.seed||r.volumeSettings->profile!=source.settings.profile||r.volumeSettings->minimumSurfaceY!=source.settings.minimumSurfaceY||r.volumeSettings->maximumSurfaceY!=source.settings.maximumSurfaceY){releaseVolumeRenderer(r);r.volumeSource=&source;r.volumeSettings=source.settings;}
  if(r.volumeCachingEnabled)r.volumeCpuCache.verticalBatching=true;
  if(r.exactRadiusChunks){r.volumeTarget=visualColumnWindow(eye,r.exactRadiusChunks);if(!r.volumeTarget)return false;}
  try {
@@ -53,7 +61,7 @@ bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPo
  for(int z=target.minZ;z<=target.maxZ;++z)for(int x=target.minX;x<=target.maxX;++x)
     if(!r.volumeColumns.contains({x,z}))keys.push_back({x,z});
    if(keys.empty()){
-    for(auto it=r.volumeColumns.begin();it!=r.volumeColumns.end();)if(!desired(r,it->first,center)){release(it->second);it=r.volumeColumns.erase(it);}else ++it;
+    for(auto it=r.volumeColumns.begin();it!=r.volumeColumns.end();)if(!desired(r,it->first,center)){r.volumeColumnRevisions.erase(it->first);r.volumeCommittedRevisions.erase(it->first);release(it->second);it=r.volumeColumns.erase(it);}else ++it;
     return true;
    }
    auto distance=[&](auto k){return std::pow(k[0]*16.0+7.5-eye[0],2)+std::pow(k[1]*16.0+7.5-eye[2],2);};
@@ -62,7 +70,7 @@ bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPo
     auto farthest=r.volumeColumns.end();
     for(auto it=r.volumeColumns.begin();it!=r.volumeColumns.end();++it)if(!desired(r,it->first,center)&&(farthest==r.volumeColumns.end()||distance(it->first)>distance(farthest->first)))farthest=it;
     if(farthest==r.volumeColumns.end())return false;
-    release(farthest->second);r.volumeColumns.erase(farthest);
+    r.volumeColumnRevisions.erase(farthest->first);r.volumeCommittedRevisions.erase(farthest->first);release(farthest->second);r.volumeColumns.erase(farthest);
    }
    r.volumePendingKey=keys.front();r.volumeNextIndex=0;r.volumePreparedY.clear();r.volumePending.reserve(33);
    std::iota(r.volumeYOrder.begin(),r.volumeYOrder.end(),-16);
@@ -80,7 +88,9 @@ bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPo
   if(r.volumeNextIndex==33) {
    auto [it,inserted]=r.volumeColumns.try_emplace(*r.volumePendingKey);
    if(!inserted)release(it->second);
-   it->second.swap(r.volumePending);r.volumePendingKey.reset();
+   it->second.swap(r.volumePending);
+   const auto revision=++r.volumeRevision;r.volumeColumnRevisions[*r.volumePendingKey]=revision;r.volumeCommittedRevisions[*r.volumePendingKey]=revision;
+   r.volumePendingKey.reset();
   }
   return true;
  }catch(const std::bad_alloc&){return false;}
@@ -89,15 +99,18 @@ bool refreshVolumeEdit(RendererState& r,const TerrainRegionSet& source,GridPosit
  try {
   invalidateTerrainVisualCache(r.volumeCpuCache,block);
   WorldChanges changes;markBlockChanged(changes,block);
+  std::set<HorizonKey> affected;
+  for(auto key:changes.chunks){HorizonKey column{key[0],key[2]};if(r.volumeColumns.contains(column)){affected.insert(column);r.volumeColumnRevisions[column]=++r.volumeRevision;r.volumeCommittedRevisions.erase(column);}}
   for(auto key:changes.chunks) {
    HorizonKey column{key[0],key[2]};
    if(auto it=r.volumeColumns.find(column);it!=r.volumeColumns.end())if(!replace(it->second,source,key,r.volumeCachingEnabled?&r.volumeCpuCache:nullptr))return false;
    if(r.volumePendingKey==column&&r.volumePreparedY.contains(key[1]))if(!replace(r.volumePending,source,key,r.volumeCachingEnabled?&r.volumeCpuCache:nullptr))return false;
   }
+  for(auto column:affected)r.volumeCommittedRevisions[column]=r.volumeColumnRevisions[column];
   return true;
  }catch(const std::bad_alloc&){return false;}
 }
 void releaseVolumeRenderer(RendererState& r) {
  for(auto& [key,meshes]:r.volumeColumns){(void)key;release(meshes);}
- r.volumeColumns.clear();release(r.volumePending);r.volumePendingKey.reset();r.volumeCpuCache={};
+ r.volumeColumns.clear();r.volumeColumnRevisions.clear();r.volumeCommittedRevisions.clear();r.volumeSource=nullptr;r.volumeSettings.reset();release(r.volumePending);r.volumePendingKey.reset();r.volumeCpuCache={};
 }

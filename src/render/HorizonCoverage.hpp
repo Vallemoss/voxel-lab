@@ -13,13 +13,14 @@ struct HorizonCoverageState {
 };
 // Lookup returns only actual resident GPU uploads. The CPU oracle is also usable
 // with deterministic stamps in tests; no GL handles or optimistic tile counts.
-template<class Lookup> HorizonCoverageState inspectHorizonCoverage(const HorizonCache& cache,Lookup&& lookup){
+template<class Lookup,class NativeOwner> HorizonCoverageState inspectHorizonCoverage(const HorizonCache& cache,Lookup&& lookup,NativeOwner&& nativeOwner){
  HorizonCoverageState state;if(!cache.initialized)return state;
  state.requested=cache.radius;state.prepared=cache.coverage;
  auto complete=[&](int radius,bool desired){
   for(int z=-radius;z<=radius;++z)for(int x=-radius;x<=radius;++x){
    if(std::max(std::abs(x),std::abs(z))!=radius)continue;
    HorizonKey key{cache.centerX+x,cache.centerZ+z};
+   if(nativeOwner(key))continue;
    if(!horizonTileReady(cache,key,desired))return false;
    auto stamp=lookup(key);if(!stamp||!stamp->resident)return false;
    const auto& tile=cache.tiles.at(key);
@@ -27,7 +28,9 @@ template<class Lookup> HorizonCoverageState inspectHorizonCoverage(const Horizon
   }
   return true;
  };
- while(state.presented<state.prepared&&complete(state.presented+1,true))++state.presented;
+ while(state.presented<cache.radius&&complete(state.presented+1,true))++state.presented;
  while(state.fallback<cache.radius&&complete(state.fallback+1,false))++state.fallback;
  return state;
 }
+
+template<class Lookup> HorizonCoverageState inspectHorizonCoverage(const HorizonCache& cache,Lookup&& lookup){return inspectHorizonCoverage(cache,std::forward<Lookup>(lookup),[](HorizonKey){return false;});}

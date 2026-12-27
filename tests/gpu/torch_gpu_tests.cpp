@@ -192,6 +192,8 @@ void testTorchOrbit(){
  torch.release();std::cout<<"Volumetric fire visible at eight angles for all five mounts and eight frames\n";
 }
 void testLightingContinuity(RendererState& renderer);
+void testScopedLightEdits();
+void testNativeEditCoverage();
 void testDaylightLightingScene(const char* destination);
 void testCaveReadability(const char* destination);
 int main(int argc,char** argv){
@@ -291,7 +293,7 @@ int main(int argc,char** argv){
  assert(renderer.skyTransition==1); // No stale sky survives any geometry edit.
  assert(light.update(renderer,world,&fixture,{80,5,9},false,false,0));
  assert(renderer.skyTransition==1); // Large teleports reset bounded presentation history.
- testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();testSignedLightCache();
+ testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();testSignedLightCache();testScopedLightEdits();testNativeEditCoverage();
  hud.release();torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);testHeldTorchFrames(argc==2?argv[1]:nullptr);testTorchOrbit();testCaveReadability(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();
  std::cout<<"Torch/cave/held-source GPU regression passed\n";
 }

@@ -4,6 +4,7 @@
 
 #include "Renderer.hpp"
 #include "HorizonRenderer.hpp"
+#include "VolumeRenderer.hpp"
 #include "HorizonFog.hpp"
 #include "Frustum.hpp"
 #include "SceneSpace.hpp"
@@ -75,7 +76,7 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  r.horizonCoverage=inspectHorizonCoverage(c,[&](HorizonKey key)->std::optional<HorizonUploadStamp>{
   auto it=r.horizonMeshes.find(key);if(it==r.horizonMeshes.end())return {};
   const auto& tile=it->second;return HorizonUploadStamp{tile.serial,tile.step,!tile.exteriorHeightfield,bool(tile.vao&&tile.vbo&&tile.ebo)};
- });
+ },[&](HorizonKey key){return currentVolumeColumn(r,key,settings,c.source);});
  const double y0=std::max(hasSignedTerrain(settings.profile)?double(WorldMinimumY)-0.5:double(detailedCenter.y*32)-0.5,double(detailedCenter.y*32)-0.5);
  const double y1=std::min(hasSignedTerrain(settings.profile)?double(WorldMaximumY)+0.5:double((detailedCenter.y+2)*32)-0.5,double((detailedCenter.y+2)*32)-0.5);
  const auto low=worldToRenderPoint({((double(detailedCenter.x)-1.0)*32)-0.5,y0,((double(detailedCenter.z)-1.0)*32)-0.5});

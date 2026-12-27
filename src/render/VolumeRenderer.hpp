@@ -12,3 +12,6 @@ bool updateVolumeRenderer(RendererState&,const TerrainRegionSet&,GridPosition ce
 bool refreshVolumeEdit(RendererState&,const TerrainRegionSet&,GridPosition block);
 bool volumeWindowReady(const RendererState&,GridPosition center);
 void releaseVolumeRenderer(RendererState&);
+
+// Certifies complete native Y coverage, including a legitimately empty column.
+bool currentVolumeColumn(const RendererState&,HorizonKey,const TerrainSettings&,const TerrainRegionSet*);

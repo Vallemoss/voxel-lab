@@ -34,6 +34,12 @@ int run(){
  auto wrong=mesh;wrong.step=4;assert(!commitHorizonMesh(cache,request,revision,std::move(wrong)));
  invalidateHorizon(cache,{16,0,0});assert(requestHorizon(cache,settings,1,0,12));
  assert(!commitHorizonMesh(cache,request,revision,std::move(mesh)));finish();assert(inspect().presented==-1);uploadAll();assert(inspect().presented==12);
+ // Complete native owners can certify dirty proxy columns without clearing the
+ // proxy queue. Removing any required owner immediately withdraws that cover.
+ invalidateHorizon(cache,{16,0,0});std::set<HorizonKey> native=cache.dirty;
+ const auto withNative=[&]{return inspectHorizonCoverage(cache,[&](HorizonKey k)->std::optional<HorizonUploadStamp>{auto i=uploaded.find(k);return i==uploaded.end()?std::nullopt:std::optional(i->second);},[&](HorizonKey k){return native.contains(k);});};
+ assert(withNative().prepared==-1&&withNative().presented==12&&withNative().fallback==12&&!cache.dirty.empty());
+ native.erase({1,0});assert(withNative().presented==-1&&withNative().fallback==-1);
  // Representation or profile changes cannot reuse a surface as a cave ceiling.
  cache.wantVolume=true;settings.profile=TerrainProfile::Reaches;assert(requestHorizon(cache,settings,1,0,12));assert(cache.tiles.empty()&&inspect().fallback==-1);
  auto stale=cache.revision;request=cache.queue.front();mesh=buildCaveHorizonMesh(settings,request.key[0],request.key[1]);

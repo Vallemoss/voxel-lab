@@ -82,6 +82,11 @@ struct RendererState {
  HorizonKey waterEffectAnchor{};double waterEffectEyeY=0;
  GLint waterEffectLocation=-1,waterEffectFramesLocation=-1,billboardLocation=-1;
  std::map<HorizonKey,std::vector<GpuChunkMesh>> volumeColumns;
+ // Only complete, successfully committed native columns receive a stamp.
+ const TerrainRegionSet* volumeSource=nullptr;
+ std::optional<TerrainSettings> volumeSettings;
+ std::uint64_t volumeRevision=0;
+ std::map<HorizonKey,std::uint64_t> volumeColumnRevisions,volumeCommittedRevisions;
  std::optional<HorizonKey> volumePendingKey;
  std::vector<GpuChunkMesh> volumePending;
  int volumeNextY=-16,volumeNextIndex=0;

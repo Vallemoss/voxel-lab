@@ -21,7 +21,7 @@ class LocalLighting {
  std::map<ChunkKey,Chunk> cellChunks;
  GridPosition lastMinimum{},lastRoofMinimum{};
  std::optional<GridPosition> lastHeld;
- bool ready=false,columnsDirty=false,deferRoof=false,conservativeNeeded=true,roofPublicationNeeded=true;
+ bool ready=false,fieldDirty=false,columnsDirty=false,deferRoof=false,conservativeNeeded=true,roofPublicationNeeded=true;
  std::vector<std::array<int,2>> editedRoofs;
  std::vector<std::array<int,2>> roofQueue;
  std::optional<GridPosition> workAnchor,localAnchor,requestedAnchor;std::size_t roofCursor=0,localCursor=0;double workSeconds=0;std::chrono::steady_clock::time_point workStarted;
@@ -42,8 +42,25 @@ public:
  bool updateAsync(RendererState&,const World&,const TerrainRegionSet*,std::array<double,3> eye,bool held,bool dirty,double activeSeconds=.15,std::size_t regionBudget=8,double milliseconds=1);
  bool updateBounded(RendererState&,const World&,const TerrainRegionSet*,std::array<double,3> eye,bool held,bool dirty,double activeSeconds=.15,std::size_t columnBudget=512,double milliseconds=1);
  bool update(RendererState&,const World&,const TerrainRegionSet*,std::array<double,3> eye,bool held,bool dirty,double activeSeconds=.15);
- void invalidate(GridPosition p){
-  if(workerEdits.size()<RoofSide*RoofSide)workerEdits.push_back({p.x,p.z});else{workerReset=true;workerEdits.clear();}invalidateWorker(false);roofs.erase({p.x,p.z});columnsDirty=true;if(editedRoofs.size()<RoofSide*RoofSide)editedRoofs.push_back({p.x,p.z});else{conservativeNeeded=true;editedRoofs.clear();}roofPublicationNeeded=true;workAnchor.reset();localAnchor.reset();
+ void invalidate(GridPosition p,BlockType before,BlockType after){
+  bool roofChanged=true;
+  if(isKnownBlock(before)&&isKnownBlock(after)){
+   const bool wasOpaque=isOpaqueFullCube(before),isOpaque=isOpaqueFullCube(after);
+   if(wasOpaque==isOpaque)roofChanged=false;
+   else{
+    auto found=roofs.find({p.x,p.z});int roof=INT_MAX;
+    if(found!=roofs.end())roof=found->second;
+    else{const long long x=static_cast<long long>(p.x)-lastRoofMinimum.x,z=static_cast<long long>(p.z)-lastRoofMinimum.z;if(roofCoverageRetained&&!roofPublicationNeeded&&x>=0&&x<RoofSide&&z>=0&&z<RoofSide&&publishedRoofs.size()==RoofSide*RoofSide)roof=publishedRoofs[std::size_t(x+RoofSide*z)];}
+    if(roof!=INT_MAX)roofChanged=isOpaque?p.y>roof:p.y>=roof;
+   }
+  }
+  invalidate(p,roofChanged);
+ }
+ void invalidate(GridPosition p){invalidate(p,true);}
+ void invalidate(GridPosition p,bool roofChanged){
+  fieldDirty=true;
+  if(roofChanged){
+  if(workerEdits.size()<RoofSide*RoofSide)workerEdits.push_back({p.x,p.z});else{workerReset=true;workerEdits.clear();}invalidateWorker(false);roofs.erase({p.x,p.z});columnsDirty=true;if(editedRoofs.size()<RoofSide*RoofSide)editedRoofs.push_back({p.x,p.z});else{conservativeNeeded=true;editedRoofs.clear();}roofPublicationNeeded=true;workAnchor.reset();localAnchor.reset();}
   for(auto d:{GridPosition{},GridPosition{1,0,0},GridPosition{-1,0,0},GridPosition{0,1,0},GridPosition{0,-1,0},GridPosition{0,0,1},GridPosition{0,0,-1}}){
    const long long x=static_cast<long long>(p.x)+d.x,y=static_cast<long long>(p.y)+d.y,z=static_cast<long long>(p.z)+d.z;
    if(x<INT_MIN||x>INT_MAX||y<INT_MIN||y>INT_MAX||z<INT_MIN||z>INT_MAX)continue;

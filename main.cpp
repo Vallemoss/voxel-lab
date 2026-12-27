@@ -411,7 +411,7 @@ int main(int argc,char* argv[]) {
             const EditResult edit = applyPlayerViewEdit(world, player, physics, input.interpolationEnabled, input.editAction,
                 {editDirection.x, editDirection.y, editDirection.z}, input.placementType);
             std::cout << formatEditResult(edit) << '\n';
-            if(edit.status==EditStatus::Applied){torchSceneDirty=true;localLighting.invalidate(edit.position);}
+            if(edit.status==EditStatus::Applied){torchSceneDirty=true;localLighting.invalidate(edit.position,edit.before,edit.after);}
             if(edit.status==EditStatus::Applied&&edit.action==EditAction::Break)collectBrokenBlock(inventory,edit.before);
             // Reverting the last edit in a region can free a cache slot.
             if (terrain && edit.status == EditStatus::Applied) {

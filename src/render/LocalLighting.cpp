@@ -32,15 +32,15 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  if(!std::isfinite(activeSeconds)||activeSeconds<0)return false;
  transitionSeconds=std::min(.15,transitionSeconds+activeSeconds);
  const bool teleport=ready&&(std::abs(static_cast<long long>(minimum.x)-lastMinimum.x)>8||std::abs(static_cast<long long>(minimum.y)-lastMinimum.y)>8||std::abs(static_cast<long long>(minimum.z)-lastMinimum.z)>8);
- const bool cancelHistory=columnsDirty||teleport;
- if(cancelHistory)transitionSeconds=.15;
+ const bool cancelHistory=fieldDirty||columnsDirty||teleport;
+ if(cancelHistory){transitionSeconds=.15;r.previousLightTexture=0;}
  // Queue rapid ordinary anchor changes until the previous sky presentation settles.
  // RGB can still rebuild at every held-source cell inside this retained anchor.
  if(ready&&!cancelHistory&&transitionSeconds<.15)minimum=lastMinimum;
  r.skyTransition=float(transitionSeconds/.15);
  const bool moved=!ready||!samePosition(lastMinimum,minimum);
  const bool changedHand=hand.has_value()!=lastHeld.has_value()||(hand&&lastHeld&&!samePosition(*hand,*lastHeld));
- if(!dirty&&!moved&&!changedHand&&!columnsDirty)return true;
+ if(!dirty&&!moved&&!changedHand&&!fieldDirty&&!columnsDirty)return true;
  const auto roofRead=[&](int x,int z){return highest(source,world,x,z);};
  const SkyRead sky=roofRead;
  // Retain exactly the chunks intersecting this build. A 33-cell axis spans
@@ -101,7 +101,7 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  const auto min=worldToRenderPoint({double(minimum.x),double(minimum.y),double(minimum.z)});
  const auto rm=worldToRenderPoint({double(roofMinimum.x),0.,double(roofMinimum.z)});
  r.localLightTexture=volumeTexture;r.skyRoofTexture=roofTexture;r.localLightMinimum={float(min[0]),float(min[1]),float(min[2])};if(!deferRoof)r.skyRoofMinimum={float(rm[0]),float(rm[2])};
- editedRoofs.clear();r.occlusionReady=true;columnsDirty=false;lastMinimum=minimum;lastHeld=hand;ready=true;conservativeNeeded=false;++rebuilds;
+ editedRoofs.clear();r.occlusionReady=true;fieldDirty=false;columnsDirty=false;lastMinimum=minimum;lastHeld=hand;ready=true;conservativeNeeded=false;++rebuilds;
  lastBuildMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();
  glActiveTexture(GL_TEXTURE0);return glGetError()==GL_NO_ERROR;
 }
@@ -128,7 +128,7 @@ bool LocalLighting::updateBounded(RendererState& r,const World& world,const Terr
  GridPosition anchor{int(std::floor(eye[0]/4))*4,int(std::floor(eye[1]/4))*4,int(std::floor(eye[2]/4))*4};
  // A moving candidate retains unfinished overlapping coordinates. New strips
  // append behind them, so ordinary four-cell shifts cannot restart acquisition.
- const bool jump=requestedAnchor&&(std::abs(static_cast<long long>(anchor.x)-requestedAnchor->x)>8||std::abs(static_cast<long long>(anchor.y)-requestedAnchor->y)>8||std::abs(static_cast<long long>(anchor.z)-requestedAnchor->z)>8);
+ const bool jump=requestedAnchor&&(std::abs(static_cast<long long>(anchor.x)-requestedAnchor->x)>8||std::abs(static_cast<long long>(anchor.z)-requestedAnchor->z)>8);
  requestedAnchor=anchor;
  if(jump){conservativeNeeded=true;workAnchor.reset();localAnchor.reset();}
  if(!workAnchor||workAnchor->x!=anchor.x||workAnchor->z!=anchor.z){
@@ -179,7 +179,7 @@ bool LocalLighting::updateAsync(RendererState& r,const World& world,const Terrai
  if(workerProcedural&&(*workerProcedural!=(source!=nullptr)||workerSettings->seed!=settings.seed||workerSettings->profile!=settings.profile||workerSettings->minimumSurfaceY!=settings.minimumSurfaceY||workerSettings->maximumSurfaceY!=settings.maximumSurfaceY)){invalidateAll();workerSeeded=false;}
  workerSettings=settings;workerProcedural=source!=nullptr;
  const GridPosition anchor{int(std::floor(eye[0]/4))*4,int(std::floor(eye[1]/4))*4,int(std::floor(eye[2]/4))*4};
- const bool jump=requestedAnchor&&(std::abs(static_cast<long long>(anchor.x)-requestedAnchor->x)>8||std::abs(static_cast<long long>(anchor.y)-requestedAnchor->y)>8||std::abs(static_cast<long long>(anchor.z)-requestedAnchor->z)>8);
+ const bool jump=requestedAnchor&&(std::abs(static_cast<long long>(anchor.x)-requestedAnchor->x)>8||std::abs(static_cast<long long>(anchor.z)-requestedAnchor->z)>8);
  if(jump){invalidateWorker(false);conservativeNeeded=true;}
  requestedAnchor=anchor;
  if(!roofWorker){roofWorker=std::make_unique<RoofWorker>();roofWorker->cancel(contentRevision);}
