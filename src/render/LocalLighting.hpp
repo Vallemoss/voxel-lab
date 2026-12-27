@@ -35,7 +35,8 @@ class LocalLighting {
  int highest(const TerrainRegionSet*,const World&,int x,int z);
 public:
  double lastBuildMilliseconds=0,lastRoofMilliseconds=0,lastFieldMilliseconds=0,lastUploadMilliseconds=0;
- std::size_t rebuilds=0,columnReads=0,propagationSteps=0,pendingColumns=0,workFrames=0;
+ std::size_t rebuilds=0,columnReads=0,sourceChunkReads=0,propagationSteps=0,pendingColumns=0,workFrames=0;
+ std::size_t cachedCellChunks()const{return cellChunks.size();}
  double completionSeconds=0;bool roofReady=false,roofCoverageRetained=false;
  double lastSnapshotMilliseconds=0,lastWorkerMilliseconds=0;std::size_t workerJobs=0,cancelledJobs=0,staleJobs=0,workerReads=0,workerCacheColumns=0,snapshotBytes=0,asyncPending=0,lastSnapshotRegions=0;
  bool updateAsync(RendererState&,const World&,const TerrainRegionSet*,std::array<double,3> eye,bool held,bool dirty,double activeSeconds=.15,std::size_t regionBudget=8,double milliseconds=1);

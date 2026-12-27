@@ -18,6 +18,8 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
 Checkpoints 3.145-3.154 add measured roof-worker updates, GPU-verified LOD/resident coverage, separate fog bands and an opt-in geological generator with contextual soil, static watersheds and sparse habitats. Initial roof loading and the local light field still have synchronous costs; temporary conservative coverage and distant-water presentation differences remain documented. [Evidence and limits](https://github.com/Vallemoss/voxel-lab/wiki/Lighting-Coverage-and-Geology) record the scoped results; [hotbar and torches](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) retain the authored artwork contracts.
 
+Checkpoint 3.155 bounds local-light chunk reads to the current 33-cube footprint, fixing repeated generation during negative-coordinate descent. Normal gameplay writes buffered, rotating diagnostics under `benchmark-results/sessions/`; `latest-session.txt` identifies the current CSV. Raw intervals and stage timings retain stalls independently of physics/display sampling. [Measurement scope and session-log limits](https://github.com/Vallemoss/voxel-lab/wiki/Lighting-Coverage-and-Geology#3155---signed-light-cache-and-normal-session-diagnostics) distinguish light-work results from gameplay FPS.
+
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
 Launch the current natural terrain with `.\build\release\voxel.exe --world natural --texture-quality low`. Both --texture-quality and the earlier --textures spelling are accepted; `voxel.exe --help` lists the supported options and world profiles.

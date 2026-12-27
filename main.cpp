@@ -3,6 +3,9 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include <iostream>
+#include <sstream>
+#include "src/diagnostics/SessionLog.hpp"
+#include "BuildInfo.hpp"
 #include "src/persistence/Save.hpp"
 #include <string>
 #include <exception>
@@ -281,6 +284,18 @@ int main(int argc,char* argv[]) {
         localLighting.release();hotbarOverlay.release();torches.release();shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;
     }
     if(!torches.initialize()||!torches.rebuild(world)){hotbarOverlay.release();detachInput(window,input);shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
+    SessionLog sessionLog;
+    std::ostringstream sessionContext;
+    sessionContext<<"# format=voxel-session-v1; timings=raw host milliseconds; swap includes presentation wait\n"
+        <<"# executable="<<sessionExecutableIdentity(argv[0])<<"\n# build="<<VoxelBuildConfiguration
+        <<"; configure_revision="<<VoxelSourceRevisionAtConfigure<<"; configure_tree="<<VoxelSourceTreeAtConfigure
+        <<"\n# renderer="<<glGetString(GL_RENDERER)<<"; driver="<<glGetString(GL_VERSION)
+        <<"\n# profile="<<terrainName(terrainSettings.profile)<<"; generator="<<unsigned(terrainSettings.profile)
+        <<"; seed="<<terrainSettings.seed<<"; initial_view="<<input.viewDistance<<"; textures="<<int(renderer.textureQuality)
+        <<"; vsync=1; toggle_bits=effects,lighting,fog,sky,held,interpolation\n# command=";
+    for(int i=0;i<argc;++i)sessionContext<<'"'<<argv[i]<<'"'<<' ';
+    sessionContext<<'\n';
+    sessionLog.start("benchmark-results/sessions",sessionContext.str());
     bool refreshOverlay = true;
     double previousTime = glfwGetTime();
     double previousFrameEnd = 0.0;
@@ -289,6 +304,11 @@ int main(int argc,char* argv[]) {
     glfwSetWindowTitle(window, "Voxel Lab | warming up");
 
     while (glfwWindowShouldClose(window) == GLFW_FALSE) {
+        SessionFrame sessionFrame;
+        const double sessionFrameStart=glfwGetTime();
+        auto sessionLap=std::chrono::steady_clock::now();
+        const auto stage=[&](std::size_t index){const auto now=std::chrono::steady_clock::now();sessionFrame.stages[index]=std::chrono::duration<double,std::milli>(now-sessionLap).count();sessionLap=now;};
+        const auto lightReadsBefore=localLighting.sourceChunkReads,lightRebuildsBefore=localLighting.rebuilds;
         glfwPollEvents();
         if (glfwWindowShouldClose(window) == GLFW_TRUE) {
             break;
@@ -314,6 +334,7 @@ int main(int argc,char* argv[]) {
             previousTime = glfwGetTime();
             continue;
         }
+        stage(0);
         if(input.craftRequested)std::cout<<(craftOakPlanks(inventory)?"Crafted 4 Oak Planks":"Crafting requires one Oak Log and inventory space")<<'\n';
         renderer.animationSeconds=advanceEffectClock(renderer.animationSeconds,input.frameSeconds);
         renderer.vegetationMode=VegetationQuality(input.vegetationMode);
@@ -364,6 +385,7 @@ int main(int argc,char* argv[]) {
             applicationFailed = true;
             break;
         }
+        stage(1);
         // Shift from the confirmed body before sampling the visual eye or accepting edits.
         if (terrain) {
             const auto status = advanceTerrainLoading(loading, stream, renderer, player);
@@ -373,6 +395,7 @@ int main(int argc,char* argv[]) {
                 std::cerr << "Terrain shift deferred: " << streamStatusName(status) << '\n';
             streamStatus = status;
         }
+        stage(2);
         const auto& motion = simulation.motion;
         // Freeze one visual origin for this frame; edits protect both physical and displayed volumes
         const PlayerView view = samplePlayerView(world,player,physics,input.interpolationEnabled);
@@ -464,11 +487,14 @@ int main(int argc,char* argv[]) {
         const bool selectionPrintWasDownForFrame = selectionPrintWasDown;
         selectionPrintWasDown = printSelection;
         if(meshUpdates.rebuiltChunks){renderer.featuresDirty=true;renderer.waterEffectsDirty=true;torchSceneDirty=true;}
+        stage(3);
         if(terrain&&hasSignedTerrain(terrainSettings.profile)&&!updateVolumeRenderer(renderer,stream.regions,stream.center,view.eye,NativeLiveSliceBudget,NativeLiveBudgetMilliseconds)){applicationFailed=true;break;}
+        stage(4);
         if(terrain){renderer.horizon.source=&stream.regions;renderer.asyncHorizonEnabled=true;}
         if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,input.viewDistance,horizonWorkBudget(renderer.horizon,loading.job.has_value()),input.frameSeconds)) {
             std::cerr << "Failed to prepare distant terrain\n";applicationFailed=true;break;
         }
+        stage(5);
         renderer.showChunkBorders=input.showChunkBorders;
         if(input.showChunkBorders&&!updateChunkBorders(renderer,terrain?stream.center:GridPosition{})){applicationFailed=true;break;}
         const auto debugView=inspectDebugView(player.feet,{forward.x,forward.y,forward.z},camera.pitchDegrees);
@@ -482,17 +508,22 @@ int main(int argc,char* argv[]) {
             }
         }
         if(terrain&&!updateSurfaceFeatures(renderer,stream.regions,view.eye)){applicationFailed=true;break;}
+        stage(6);
         if(terrain&&!updateWaterEffects(renderer,world,view.eye)){applicationFailed=true;break;}
+        stage(7);
         if(!terrain&&meshUpdates.rebuiltChunks)localLighting.invalidateAll();
         const bool lightDirty=torchSceneDirty;
         if(!localLighting.updateAsync(renderer,world,terrain?&stream.regions:nullptr,view.eye,input.hotbar.item()==PaletteItem::Torch,lightDirty,input.frameSeconds)){applicationFailed=true;break;}
+        stage(8);
         if(torchSceneDirty){if(!torches.rebuild(world)){applicationFailed=true;break;}torchSceneDirty=false;}
+        stage(9);
         RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         if (printSelection && !selectionPrintWasDownForFrame) {
             std::cout << "Chunk meshes: considered " << counters.meshesConsidered << "; submitted "
                 << counters.meshesSubmitted << "; culled " << counters.meshesCulled
                 << " | frustum " << (renderer.frustumCullingEnabled ? "on" : "off") << '\n';
         }
+        stage(10);
         if (input.showStats) {
             if (refreshOverlay && !overlay.refresh(makeStatsPanel(displayedStats, player.feet,input.extendedStats?&debugView:nullptr))) {
                 std::cerr << "Statistics display unavailable\n";
@@ -503,13 +534,28 @@ int main(int argc,char* argv[]) {
         } else {
             refreshOverlay = true;
         }
+        const auto torchDrawBegin=std::chrono::steady_clock::now();
         torches.draw(camera,frameBufferWidth,frameBufferHeight,input.hotbar.item()==PaletteItem::Torch,renderer.animationSeconds,counters,&renderer);
+        const double torchDrawMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-torchDrawBegin).count();
+        sessionFrame.stages[9]+=torchDrawMs;
         const auto panelArea=statsPanelArea(frameBufferWidth,frameBufferHeight,input.largeStats);
         const int reservedStats=input.showStats&&panelArea.scale?StatsPanel::width*panelArea.scale+16:0;
         hotbarOverlay.draw(input.hotbar,frameBufferWidth,frameBufferHeight,reservedStats);
+        stage(11);sessionFrame.stages[11]-=torchDrawMs;
         glfwSwapBuffers(window);
+        stage(12);
         const double frameEnd = glfwGetTime();
 
+        sessionFrame.rawInterval=hasFrameBaseline?frameEnd-previousFrameEnd:frameEnd-sessionFrameStart;
+        sessionFrame.activeInterval=input.frameSeconds;
+        sessionFrame.x=view.eye[0];sessionFrame.y=view.eye[1];sessionFrame.z=view.eye[2];
+        sessionFrame.view=input.viewDistance;sessionFrame.width=frameBufferWidth;sessionFrame.height=frameBufferHeight;
+        sessionFrame.toggles=int(input.effectsEnabled)|(int(input.lightingEnabled)<<1)|(int(input.fogEnabled)<<2)|(int(input.skyEnabled)<<3)|(int(input.hotbar.item()==PaletteItem::Torch)<<4)|(int(input.interpolationEnabled)<<5);
+        sessionFrame.coverage=renderer.horizonCoverage.presented;sessionFrame.prepared=renderer.horizonCoverage.prepared;sessionFrame.fallback=renderer.horizonCoverage.fallback;
+        sessionFrame.draws=counters.drawCalls;sessionFrame.triangles=submittedTriangles(counters);
+        sessionFrame.lightReads=localLighting.sourceChunkReads-lightReadsBefore;sessionFrame.lightRebuilds=localLighting.rebuilds-lightRebuildsBefore;
+        sessionFrame.roofPending=localLighting.pendingColumns;sessionFrame.nativePending=renderer.volumePendingKey?33-renderer.volumeNextIndex:0;sessionFrame.farPending=renderer.horizon.queue.size()-renderer.horizon.cursor;
+        sessionLog.record(sessionFrame);
         // Swap-return cadence includes event/input/render work and presentation waits
         if (hasFrameBaseline) {
             recordFrameSample(performance, frameEnd - previousFrameEnd, counters);
@@ -536,6 +582,7 @@ int main(int argc,char* argv[]) {
         } else std::cout << "World saved successfully\n";
     }
 
+    sessionLog.close();
     // Shutdown: release GPU resources before destroying the context
     loading.cancel();
     localLighting.release();

@@ -103,7 +103,7 @@ target_compile_options(voxel_benchmark_scene PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(voxel_benchmark_scene PUBLIC voxel_world)
 
 # Diagnostics data and formatting: independent of graphics
-add_library(voxel_diagnostics STATIC src/diagnostics/Performance.cpp src/diagnostics/StatsPanel.cpp src/diagnostics/DebugView.cpp)
+add_library(voxel_diagnostics STATIC src/diagnostics/SessionLog.cpp src/diagnostics/Performance.cpp src/diagnostics/StatsPanel.cpp src/diagnostics/DebugView.cpp)
 target_link_libraries(voxel_diagnostics PUBLIC voxel_world)
 target_include_directories(voxel_diagnostics PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(voxel_diagnostics PRIVATE -Wall -Wextra -Wpedantic)

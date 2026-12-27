@@ -18,6 +18,22 @@
 #include <iostream>
 #include <thread>
 namespace {
+void testSignedLightCache(){
+ for(auto profile:{TerrainProfile::Natural,TerrainProfile::Geology}){
+  TerrainRegionSet source(terrainPreset(profile,1337));LocalLighting light;RendererState renderer;
+  for(int step=0;step<=10;++step){
+   std::array<double,3> eye{-65.-step*4,160.-step*40,3.-step*4};const auto before=light.sourceChunkReads;
+   assert(light.update(renderer,source.active,&source,eye,true,false));assert(light.sourceChunkReads-before<=27&&light.cachedCellChunks()<=27);
+   if(step!=0&&step!=6&&step!=10)continue;
+   GridPosition minimum{int(std::floor(eye[0]/4))*4-16,int(std::floor(eye[1]/4))*4-16,int(std::floor(eye[2]/4))*4-16};
+   std::map<ChunkKey,Chunk> oracleChunks;
+   auto expected=buildLightVolume(minimum,[&](GridPosition p){const auto a=splitBlockPosition(p);const ChunkKey k{a.chunk.x,a.chunk.y,a.chunk.z};auto it=oracleChunks.find(k);if(it==oracleChunks.end()){Chunk c;assert(readTerrainVisualChunk(source,a.chunk,c));it=oracleChunks.emplace(k,std::move(c)).first;}return BlockQuery{BlockQueryStatus::Available,getChunkBlock(it->second,a.local.x,a.local.y,a.local.z)};},[&](int x,int z){return sampleSkyRoofColumn(source.active,&source,x,z);},GridPosition{int(std::floor(eye[0]+.5)),int(std::floor(eye[1]+.5)),int(std::floor(eye[2]+.5))});
+   for(std::size_t i=0;i<expected.cells.size();++i)if(expected.blocked[i])expected.cells[i][0]|=16;
+   std::vector<LightPixel> actual(LightCellCount);glBindTexture(GL_TEXTURE_3D,renderer.localLightTexture);glGetTexImage(GL_TEXTURE_3D,0,GL_RGBA,GL_UNSIGNED_BYTE,actual.data());assert(actual==expected.cells);
+  }light.release();
+ }
+ std::cout<<"Signed light-cache GPU regression passed: bounded source reads and exact RGBA across negative X/Y descent\n";
+}
 void testAsyncRoof(){
  TerrainRegionSet fixture;auto& w=fixture.active;
  for(auto p:{GridPosition{0,0,0},GridPosition{1,0,0},GridPosition{0,0,1},GridPosition{1,0,1}})assert(ensureRegion(w,p));
@@ -275,7 +291,7 @@ int main(int argc,char** argv){
  assert(renderer.skyTransition==1); // No stale sky survives any geometry edit.
  assert(light.update(renderer,world,&fixture,{80,5,9},false,false,0));
  assert(renderer.skyTransition==1); // Large teleports reset bounded presentation history.
- testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();
+ testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();testSignedLightCache();
  hud.release();torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);testHeldTorchFrames(argc==2?argv[1]:nullptr);testTorchOrbit();testCaveReadability(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();
  std::cout<<"Torch/cave/held-source GPU regression passed\n";
 }

@@ -43,13 +43,22 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  if(!dirty&&!moved&&!changedHand&&!columnsDirty)return true;
  const auto roofRead=[&](int x,int z){return highest(source,world,x,z);};
  const SkyRead sky=roofRead;
+ // Retain exactly the chunks intersecting this build. A 33-cell axis spans
+ // at most three chunks; evicting a map endpoint during reads can evict the
+ // current negative-coordinate chunk thousands of times in one rebuild.
+ const auto firstChunk=splitBlockPosition(minimum).chunk;
+ const auto lastChunk=splitBlockPosition({minimum.x+LightSide-1,minimum.y+LightSide-1,minimum.z+LightSide-1}).chunk;
+ for(auto it=cellChunks.begin();it!=cellChunks.end();){const auto& k=it->first;
+  if(k[0]<firstChunk.x||k[0]>lastChunk.x||k[1]<firstChunk.y||k[1]>lastChunk.y||k[2]<firstChunk.z||k[2]>lastChunk.z)it=cellChunks.erase(it);else ++it;
+ }
+ std::set<ChunkKey> unavailableChunks;
  const LightRead read=[&](GridPosition p)->BlockQuery{
   if(!source)return queryBlock(world,p.x,p.y,p.z);
   const auto a=splitBlockPosition(p);const ChunkKey key{a.chunk.x,a.chunk.y,a.chunk.z};
   auto it=cellChunks.find(key);
   if(it==cellChunks.end()){
-   Chunk next;if(!readTerrainVisualChunk(*source,a.chunk,next))return {};
-   if(cellChunks.size()>=128)cellChunks.erase(cellChunks.begin());
+   if(unavailableChunks.contains(key))return {};
+   ++sourceChunkReads;Chunk next;if(!readTerrainVisualChunk(*source,a.chunk,next)){unavailableChunks.insert(key);return {};}
    it=cellChunks.emplace(key,std::move(next)).first;
   }
   const auto l=a.local;
