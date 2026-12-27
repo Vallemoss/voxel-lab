@@ -367,7 +367,9 @@ int main(int argc, char** argv) {
         const auto revision=renderer.horizon.revision,serial=renderer.horizon.serial;const auto presented=renderer.horizonCoverage.presented;
         renderer.environment.effectsEnabled=true;renderer.environment.fogEnabled=false;auto clear=image(renderer,camera);
         renderer.environment.fogEnabled=true;const auto fogged=image(renderer,camera);assert(fogged!=clear);
-        const auto phase=renderer.environment.clock.phase;renderer.environment.clock.phase=0;assert(image(renderer,camera)!=fogged);renderer.environment.clock.phase=phase;
+        const auto saveProbe=[&](const char* suffix,const auto& pixels){std::ofstream out(std::string(argv[2])+suffix,std::ios::binary);out.write(reinterpret_cast<const char*>(pixels.data()),pixels.size());assert(out);};
+        saveProbe("-fog-off.rgba",clear);saveProbe("-fog-on.rgba",fogged);
+        const auto phase=renderer.environment.clock.phase;renderer.environment.clock.phase=0;const auto nightFog=image(renderer,camera);assert(nightFog!=fogged);saveProbe("-night.rgba",nightFog);renderer.environment.clock.phase=phase;
         const auto readinessEnd=renderer.horizonFogEnd;renderer.horizonFogEnd=8;assert(image(renderer,camera)!=fogged);
         float atmosphere[2]{},readiness[2]{};glGetUniformfv(renderer.shaderProgram,renderer.fogRangeLocation,atmosphere);glGetUniformfv(renderer.shaderProgram,renderer.readinessFogRangeLocation,readiness);
         assert(atmosphere[0]==104&&atmosphere[1]==160&&std::abs(readiness[0]-5.2f)<.001f&&readiness[1]==8);
