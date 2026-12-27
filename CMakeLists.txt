@@ -407,14 +407,14 @@ endif()
 target_sources(voxel_world PRIVATE src/render/LightVolume.cpp)
 
 if(VOXEL_BUILD_GAME)
- target_sources(voxel PRIVATE src/render/LocalLighting.cpp)
+ target_sources(voxel PRIVATE src/render/LocalLighting.cpp src/render/StaticLighting.cpp)
 endif()
 
 if(VOXEL_BUILD_GAME AND BUILD_TESTING)
- add_executable(torch_gpu_tests EXCLUDE_FROM_ALL tests/gpu/torch_gpu_tests.cpp tests/gpu/edit_coverage.cpp tests/gpu/lighting_continuity.cpp tests/gpu/cave_readability.cpp src/app/Camera.cpp
+ add_executable(torch_gpu_tests EXCLUDE_FROM_ALL tests/gpu/torch_gpu_tests.cpp tests/gpu/static_lighting.cpp tests/gpu/edit_coverage.cpp tests/gpu/lighting_continuity.cpp tests/gpu/cave_readability.cpp src/app/Camera.cpp
   src/render/Renderer.cpp src/render/HorizonRenderer.cpp src/render/VolumeRenderer.cpp
   src/render/FeatureRenderer.cpp src/render/FluidRenderer.cpp src/render/WaterEffectRenderer.cpp
-  src/render/TorchRenderer.cpp src/render/HotbarOverlay.cpp src/render/LocalLighting.cpp)
+  src/render/TorchRenderer.cpp src/render/HotbarOverlay.cpp src/render/LocalLighting.cpp src/render/StaticLighting.cpp)
  target_compile_definitions(torch_gpu_tests PRIVATE GLFW_INCLUDE_NONE)
  target_compile_options(torch_gpu_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
  target_link_libraries(torch_gpu_tests PRIVATE voxel_features voxel_terrain_visual voxel_horizon voxel_atlas
@@ -431,7 +431,7 @@ if(VOXEL_BUILD_GAME)
 endif()
 
 if(TARGET runtime_benchmark)
- target_sources(runtime_benchmark PRIVATE src/render/LocalLighting.cpp src/render/TorchRenderer.cpp)
+ target_sources(runtime_benchmark PRIVATE src/render/LocalLighting.cpp src/render/StaticLighting.cpp src/render/TorchRenderer.cpp)
 endif()
 target_sources(voxel_terrain PRIVATE src/terrain/LandformSurvey.cpp)
 add_executable(landform_survey tools/landform_survey.cpp)

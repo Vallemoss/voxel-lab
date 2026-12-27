@@ -720,6 +720,12 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
         glUniform3fv(glGetUniformLocation(renderer.shaderProgram,"previousLightMinimum"),1,renderer.previousLightMinimum.data());
         glActiveTexture(GL_TEXTURE4);glBindTexture(GL_TEXTURE_3D,renderer.previousLightTexture);
     }
+    glUniform1i(glGetUniformLocation(renderer.shaderProgram,"staticLightPages"),5);
+    glUniform1i(glGetUniformLocation(renderer.shaderProgram,"staticLightIndex"),6);
+    glUniform1i(glGetUniformLocation(renderer.shaderProgram,"staticLightReady"),renderer.staticLightReady);
+    glUniform3fv(glGetUniformLocation(renderer.shaderProgram,"staticLightMinimum"),1,renderer.staticLightMinimum.data());
+    glActiveTexture(GL_TEXTURE5);glBindTexture(GL_TEXTURE_2D_ARRAY,renderer.staticLightPages);
+    glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_3D,renderer.staticLightIndex);
     setFluidAnimations(renderer);
     glUniform1i(renderer.exteriorLocation,GL_FALSE);glUniform1i(renderer.distantLocation,GL_FALSE);
     const auto sun=sampleSun(renderer.environment.clock.phase);

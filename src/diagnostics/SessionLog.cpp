@@ -22,6 +22,7 @@ namespace {
 std::string header(){
  std::string text="frame,elapsed_s,raw_interval_s,active_interval_s,x,y,z,view,width,height,toggles,coverage,prepared,fallback,draws,triangles,light_source_reads,light_rebuilds,roof_pending,native_pending,far_pending";
  for(auto name:SessionStageNames)text+=std::string(",")+name+"_ms";
+ for(auto name:SessionStaticNames)text+=std::string(",")+name;
  return text+"\n";
 }
 }
@@ -39,7 +40,7 @@ bool SessionLog::start(const std::filesystem::path& path,std::string context){
  close();try{directory=path;
  const auto now=std::chrono::system_clock::now();const auto time=std::chrono::system_clock::to_time_t(now);std::ostringstream identity;
  identity<<"# start_utc="<<std::put_time(std::gmtime(&time),"%Y-%m-%dT%H:%M:%SZ")<<"; session_id="<<std::chrono::duration_cast<std::chrono::microseconds>(now.time_since_epoch()).count()<<'\n';
- metadata=identity.str()+context.substr(0,8192);started=std::chrono::steady_clock::now();if(!metadata.empty()&&metadata.back()!='\n')metadata+='\n';
+ metadata=identity.str()+"# schema=voxel-session-v2\n"+context.substr(0,8192);started=std::chrono::steady_clock::now();if(!metadata.empty()&&metadata.back()!='\n')metadata+='\n';
 
   std::filesystem::create_directories(directory);
   auto oldest=std::filesystem::file_time_type::max();slot=0;
@@ -47,9 +48,11 @@ bool SessionLog::start(const std::filesystem::path& path,std::string context){
   if(!openSlot()){fail();return false;}
   auto stall=directory/"long-stalls.csv";
   stallBytes=std::filesystem::exists(stall)?std::filesystem::file_size(stall):0;
-  const bool reset=stallBytes+metadata.size()+header().size()>=StallLimit;stalls.open(stall,std::ios::binary|(reset?std::ios::trunc:std::ios::app));if(reset)stallBytes=0;
+  bool compatible=true;
+  if(stallBytes){std::ifstream old(stall,std::ios::binary);std::string line;compatible=false;while(std::getline(old,line)){if(line.starts_with("#"))continue;if(!line.empty()&&line.back()=='\r')line.pop_back();compatible=line+"\n"==header();break;}}
+  const bool reset=!compatible||stallBytes+metadata.size()+header().size()>=StallLimit;stalls.open(stall,std::ios::binary|(reset?std::ios::trunc:std::ios::app));if(reset)stallBytes=0;
   if(!stalls){fail();return false;}
-  if(!stallBytes){stalls<<header();stallBytes=header().size();}
+  if(!stallBytes){stalls<<header();stallBytes=header().size();if(!compatible){const std::string resetRecord="# reset=incompatible_previous_schema; previous_stall_records_discarded\n";stalls<<resetRecord;stallBytes+=resetRecord.size();}}
   stalls<<metadata;stallBytes+=metadata.size();enabled=true;seconds=0;frames=0;return true;
  }catch(...){fail();return false;}
 }
@@ -58,6 +61,7 @@ void SessionLog::record(const SessionFrame& f){
  try{
   std::ostringstream s;s<<std::setprecision(9)<<frames++<<','<<std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count()<<','<<f.rawInterval<<','<<f.activeInterval<<','<<f.x<<','<<f.y<<','<<f.z<<','<<f.view<<','<<f.width<<','<<f.height<<','<<f.toggles<<','<<f.coverage<<','<<f.prepared<<','<<f.fallback<<','<<f.draws<<','<<f.triangles<<','<<f.lightReads<<','<<f.lightRebuilds<<','<<f.roofPending<<','<<f.nativePending<<','<<f.farPending;
   for(auto value:f.stages)s<<','<<value;
+  for(auto value:f.staticLight)s<<','<<value;
   s<<'\n';const auto line=s.str();buffer+=line;
   // Keep stalls even when display/physics sampling rejects a long interval.
   if(f.rawInterval>=.25||std::accumulate(f.stages.begin(),f.stages.end(),0.)>=250){stallBuffer+=line;}

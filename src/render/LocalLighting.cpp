@@ -5,6 +5,7 @@
 #include "LocalLighting.hpp"
 #include "Renderer.hpp"
 #include "SceneSpace.hpp"
+#include "world/Torch.hpp"
 #include <chrono>
 #include <climits>
 #include <cmath>
@@ -53,7 +54,17 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  }
  std::set<ChunkKey> unavailableChunks;
  const LightRead read=[&](GridPosition p)->BlockQuery{
-  if(!source)return queryBlock(world,p.x,p.y,p.z);
+  const auto supported=[&](BlockQuery q){
+   if(!isTorch(q.type))return q;
+   const auto d=torchSupport(q.type);const long long x=static_cast<long long>(p.x)+d.x,y=static_cast<long long>(p.y)+d.y,z=static_cast<long long>(p.z)+d.z;
+   if(x<INT_MIN||x>INT_MAX||y<INT_MIN||y>INT_MAX||z<INT_MIN||z>INT_MAX){q.type=BlockType::Air;
+   return q;}
+   auto support=queryBlock(world,int(x),int(y),int(z));
+   if(support.status!=BlockQueryStatus::Available&&source){int height=0;if(sampleTerrainHeight(source->settings,int(x),int(z),height))support={BlockQueryStatus::Available,readTerrainVisualCell(*source,{int(x),int(y),int(z)},height)};}
+   if(support.status!=BlockQueryStatus::Available||!isOpaqueFullCube(support.type))q.type=BlockType::Air;
+   return q;
+  };
+  if(!source)return supported(queryBlock(world,p.x,p.y,p.z));
   const auto a=splitBlockPosition(p);const ChunkKey key{a.chunk.x,a.chunk.y,a.chunk.z};
   auto it=cellChunks.find(key);
   if(it==cellChunks.end()){
@@ -62,7 +73,7 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
    it=cellChunks.emplace(key,std::move(next)).first;
   }
   const auto l=a.local;
-  return {BlockQueryStatus::Available,it->second.blocks[l.x+16*(l.z+16*l.y)]};
+  return supported({BlockQueryStatus::Available,it->second.blocks[l.x+16*(l.z+16*l.y)]});
  };
  const auto fieldStart=std::chrono::steady_clock::now();
  auto field=buildLightVolume(minimum,read,sky,hand);propagationSteps=field.propagationSteps;

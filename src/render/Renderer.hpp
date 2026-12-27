@@ -121,6 +121,9 @@ struct RendererState {
     GLint lightingLocation=-1,sunLocation=-1,ambientLocation=-1,sunColorLocation=-1;
     bool occlusionReady=false;
     GLuint localLightTexture=0,previousLightTexture=0,skyRoofTexture=0;
+    GLuint staticLightPages=0,staticLightIndex=0;
+    std::array<float,3> staticLightMinimum{};
+    bool staticLightReady=false;
     float skyTransition=1;
     std::array<float,3> previousLightMinimum{};
     std::array<float,3> localLightMinimum{};

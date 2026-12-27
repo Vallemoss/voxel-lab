@@ -23,6 +23,7 @@
 #include "src/render/TorchRenderer.hpp"
 #include "src/render/FlameAnimation.hpp"
 #include "src/render/LocalLighting.hpp"
+#include "src/render/StaticLighting.hpp"
 #include "src/world/World.hpp"
 #include "src/diagnostics/Performance.hpp"
 #include "src/player/Raycast.hpp"
@@ -278,6 +279,8 @@ int main(int argc,char* argv[]) {
     TorchRenderer torches;
     bool torchSceneDirty=true;
     LocalLighting localLighting;
+    StaticLighting staticLighting;
+    std::size_t torchStaticRevision=0;
     // Complete initial sky coverage during loading, before the first interactive frame.
     const auto initialView=samplePlayerView(world,player,physics,false);
     if(!localLighting.update(renderer,world,terrain?&stream.regions:nullptr,initialView.eye,input.hotbar.item()==PaletteItem::Torch,true)){
@@ -286,7 +289,7 @@ int main(int argc,char* argv[]) {
     if(!torches.initialize()||!torches.rebuild(world)){hotbarOverlay.release();detachInput(window,input);shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
     SessionLog sessionLog;
     std::ostringstream sessionContext;
-    sessionContext<<"# format=voxel-session-v1; timings=raw host milliseconds; swap includes presentation wait\n"
+    sessionContext<<"# format=voxel-session-v2; timings=raw host milliseconds; swap includes presentation wait\n"
         <<"# executable="<<sessionExecutableIdentity(argv[0])<<"\n# build="<<VoxelBuildConfiguration
         <<"; configure_revision="<<VoxelSourceRevisionAtConfigure<<"; configure_tree="<<VoxelSourceTreeAtConfigure
         <<"\n# renderer="<<glGetString(GL_RENDERER)<<"; driver="<<glGetString(GL_VERSION)
@@ -364,7 +367,7 @@ int main(int argc,char* argv[]) {
         // Fixed-step body physics follows development edits; reset never teleports into a solid
         if (input.resetRequested) {
             loading.cancel();
-            if (resetPlayerPose(world, player, camera, terrain)){physics = {};torchSceneDirty=true;localLighting.invalidateAll();}
+            if (resetPlayerPose(world, player, camera, terrain)){physics = {};torchSceneDirty=true;localLighting.invalidateAll();staticLighting.invalidateAll();}
             else std::cerr << "Reset rejected: spawn volume is blocked or unavailable" << '\n';
             pausePlayerPhysics(physics);
         }
@@ -376,7 +379,7 @@ int main(int argc,char* argv[]) {
             loading.cancel();
             std::cerr << "Current player volume became blocked or unknown; trying the safe spawn" << '\n';
             if (resetPlayerPose(world, player, camera, terrain)) {
-                physics = {};torchSceneDirty=true;localLighting.invalidateAll();
+                physics = {};torchSceneDirty=true;localLighting.invalidateAll();staticLighting.invalidateAll();
                 simulation = advancePlayerPhysics(world, player, physics, {}, false, 0.0);
             }
         }
@@ -411,7 +414,7 @@ int main(int argc,char* argv[]) {
             const EditResult edit = applyPlayerViewEdit(world, player, physics, input.interpolationEnabled, input.editAction,
                 {editDirection.x, editDirection.y, editDirection.z}, input.placementType);
             std::cout << formatEditResult(edit) << '\n';
-            if(edit.status==EditStatus::Applied){torchSceneDirty=true;localLighting.invalidate(edit.position,edit.before,edit.after);}
+            if(edit.status==EditStatus::Applied){torchSceneDirty=true;localLighting.invalidate(edit.position,edit.before,edit.after);staticLighting.invalidate(edit.position);}
             if(edit.status==EditStatus::Applied&&edit.action==EditAction::Break)collectBrokenBlock(inventory,edit.before);
             // Reverting the last edit in a region can free a cache slot.
             if (terrain && edit.status == EditStatus::Applied) {
@@ -511,11 +514,15 @@ int main(int argc,char* argv[]) {
         stage(6);
         if(terrain&&!updateWaterEffects(renderer,world,view.eye)){applicationFailed=true;break;}
         stage(7);
-        if(!terrain&&meshUpdates.rebuiltChunks)localLighting.invalidateAll();
+        if(!terrain&&meshUpdates.rebuiltChunks){localLighting.invalidateAll();staticLighting.invalidateAll();}
+        const auto staticBegin=std::chrono::steady_clock::now();
+        if(!staticLighting.update(renderer,world,terrain?&stream.regions:nullptr,view.eye)){applicationFailed=true;break;}
+        const double staticMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-staticBegin).count();
+        sessionFrame.stages[13]=staticMs;
         const bool lightDirty=torchSceneDirty;
         if(!localLighting.updateAsync(renderer,world,terrain?&stream.regions:nullptr,view.eye,input.hotbar.item()==PaletteItem::Torch,lightDirty,input.frameSeconds)){applicationFailed=true;break;}
-        stage(8);
-        if(torchSceneDirty){if(!torches.rebuild(world)){applicationFailed=true;break;}torchSceneDirty=false;}
+        stage(8);sessionFrame.stages[8]-=staticMs;
+        if(torchSceneDirty||torchStaticRevision!=staticLighting.sceneRevision){if(!torches.rebuild(staticLighting.torches())){applicationFailed=true;break;}torchSceneDirty=false;torchStaticRevision=staticLighting.sceneRevision;}
         stage(9);
         RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         if (printSelection && !selectionPrintWasDownForFrame) {
@@ -555,6 +562,7 @@ int main(int argc,char* argv[]) {
         sessionFrame.draws=counters.drawCalls;sessionFrame.triangles=submittedTriangles(counters);
         sessionFrame.lightReads=localLighting.sourceChunkReads-lightReadsBefore;sessionFrame.lightRebuilds=localLighting.rebuilds-lightRebuildsBefore;
         sessionFrame.roofPending=localLighting.pendingColumns;sessionFrame.nativePending=renderer.volumePendingKey?33-renderer.volumeNextIndex:0;sessionFrame.farPending=renderer.horizon.queue.size()-renderer.horizon.cursor;
+        sessionFrame.staticLight={double(staticLighting.stats.knownSources),double(staticLighting.stats.selectedSources),double(staticLighting.stats.catalogCandidates),double(staticLighting.stats.catalogDrops),double(staticLighting.stats.unsupportedSources),double(staticLighting.stats.sourceOverflow),double(staticLighting.stats.outsideWindow),double(staticLighting.stats.pendingSources),double(staticLighting.stats.pendingPages),double(staticLighting.stats.pages),double(staticLighting.stats.pageOverflow),double(staticLighting.stats.pageCapacity),double(staticLighting.stats.sourceBuilds),double(staticLighting.stats.pageUploads),double(staticLighting.stats.sourceEvictions),double(staticLighting.stats.pageEvictions),double(staticLighting.stats.scannedCells),double(staticLighting.stats.composedCells),double(staticLighting.stats.cpuPayloadBytes),double(staticLighting.stats.gpuPayloadBytes),double(staticLighting.stats.discoveryMilliseconds),double(staticLighting.stats.buildMilliseconds),double(staticLighting.stats.pageMilliseconds)};
         sessionLog.record(sessionFrame);
         // Swap-return cadence includes event/input/render work and presentation waits
         if (hasFrameBaseline) {
@@ -583,6 +591,7 @@ int main(int argc,char* argv[]) {
     }
 
     sessionLog.close();
+    staticLighting.release();
     // Shutdown: release GPU resources before destroying the context
     loading.cancel();
     localLighting.release();

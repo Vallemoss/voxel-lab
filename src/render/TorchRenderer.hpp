@@ -21,6 +21,7 @@ class TorchRenderer {
 public:
  bool initialize();
  bool rebuild(const World&);
+ bool rebuild(const std::vector<TorchInstance>&);
  void draw(const CameraState&,int width,int height,bool held,double seconds,RenderCounters&,const RendererState* scene=nullptr);
  void release();
  const std::vector<TorchInstance>& placed() const {return instances;}

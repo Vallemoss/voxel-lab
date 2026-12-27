@@ -4,6 +4,27 @@
 #pragma once
 // Shared by terrain and torch bodies; callers declare matching light/camera uniforms.
 inline constexpr char VoxelLightFunctions[]=R"VOXEL(
+    uniform sampler2DArray staticLightPages;
+    uniform usampler3D staticLightIndex;
+    uniform vec3 staticLightMinimum;
+    uniform bool staticLightReady;
+    vec3 staticLightCell(ivec3 q,out bool blocked){
+        blocked=true;ivec3 size=textureSize(staticLightIndex,0)*16;
+        if(any(lessThan(q,ivec3(0)))||any(greaterThanEqual(q,size)))return vec3(0);
+        uint encoded=texelFetch(staticLightIndex,q/16,0).r;if(encoded==0u)return vec3(0);
+        int layer=int(encoded)-1;if(layer<0||layer>=textureSize(staticLightPages,0).z)return vec3(0);
+        ivec3 local=q%16;vec4 raw=texelFetch(staticLightPages,ivec3(local.x,local.y+16*local.z,layer),0)*255.0;
+        blocked=raw.r>15.5;return blocked?vec3(0):raw.gba/15.0;
+    }
+    vec3 staticWorldLight(vec3 p){
+        if(!staticLightReady)return vec3(0);
+        vec3 grid=p-staticLightMinimum;ivec3 lo=ivec3(floor(grid));vec3 f=fract(grid);
+        vec3 values[8];float weights[8];int open=0;
+        for(int i=0;i<8;++i){ivec3 d=ivec3(i&1,(i>>1)&1,(i>>2)&1);bool blocked;values[i]=staticLightCell(lo+d,blocked);if(!blocked)open|=1<<i;vec3 w=mix(vec3(1)-f,f,vec3(d));weights[i]=w.x*w.y*w.z;}
+        ivec3 nearest=ivec3(floor(f+vec3(.5)));int root=nearest.x+2*nearest.y+4*nearest.z;int connected=open==255?255:open&(1<<root);
+        for(int step=0;step<4&&connected!=open;++step){int next=connected;for(int i=0;i<8;++i)if((connected&(1<<i))!=0)next|=((1<<(i^1))|(1<<(i^2))|(1<<(i^4)))&open;if(next==connected)break;connected=next;}
+        vec3 value=vec3(0);float weight=0;for(int i=0;i<8;++i)if((connected&(1<<i))!=0){value+=values[i]*weights[i];weight+=weights[i];}return weight>0?value/weight:vec3(0);
+    }
     float directSky(vec3 p) {
         ivec2 column=ivec2(floor(p.xz-roofMinimum+vec2(.5)));
         ivec2 size=textureSize(skyRoofs,0);
@@ -62,13 +83,14 @@ inline constexpr char VoxelLightFunctions[]=R"VOXEL(
         vec4 light=reconstructedLight(p,lightMinimum,false);
         if(skyTransition<1.0&&!exteriorHeightfield)
             light.r=mix(reconstructedLight(p,previousLightMinimum,true).r,light.r,smoothstep(0.0,1.0,skyTransition));
+        light.gba=max(light.gba,staticWorldLight(p));
         return light;
     }
     vec3 voxelIllumination(vec4 light,vec3 normal,vec3 point,vec3 openLight){
-        float nearby=1.0-smoothstep(4.0,18.0,length(point-cameraEye));
+        float nearby=1.0/(1.0+pow(length(point-cameraEye)/18.0,2.0));
         vec3 viewDirection=normalize(cameraEye-point+vec3(.00001));
         float form=.55+.25*max(normal.y,0.0)+.20*abs(dot(normal,viewDirection));
-        // Configurable near-field presentation cue, separate from propagated sky/RGB.
+        // Configurable smooth presentation cue, separate from propagated sky/RGB.
         vec3 visibility=caveVisibility*nearby*form*vec3(.85,.93,1.10)*(1.0-light.r);
         vec3 emission=pow(light.gba,vec3(1.7));
         return vec3(.004,.005,.008)+visibility+light.r*openLight+emission*1.3;

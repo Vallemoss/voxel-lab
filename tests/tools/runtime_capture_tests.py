@@ -25,6 +25,8 @@ class CaptureContracts(unittest.TestCase):
             directory = Path(temp); self.fixture(directory)
             capture = summary.load_capture(directory, True)
             self.assertEqual(capture["summary"]["gpu_ms"]["count"], 1)
+            self.assertEqual(capture["summary"]["physics_ms"]["count"], 0)
+            self.assertIsNone(capture["summary"]["static_ms"]["median"])
             self.assertEqual(capture["summary"]["gpu_ms"]["median"], 0)
             self.assertEqual(capture["summary"]["frame_ms"]["median"], 5)
             self.assertEqual(capture["summary"]["frame_ms"]["p99"], 9)
@@ -61,6 +63,10 @@ class CaptureContracts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp); self.fixture(directory)
             first = summary.load_capture(directory)
+            second = summary.load_capture(directory)
+            for key, value in (("route", "surface_camera"), ("route", "vertical_camera_y160_to_minus240_negative_xz"), ("route", "controlled_2x2_shaft_gravity_fall_y160_to_minus240"), ("physics", "fixed_tick_gravity_collision_terrain_stream"), ("texture_quality", "low")):
+                second = summary.load_capture(directory); second["metadata"][key] = value
+                with self.assertRaises(ValueError): summary.compare_configuration([first, second])
             second = summary.load_capture(directory)
             second["metadata"]["radius"] = "32"
             with self.assertRaises(ValueError): summary.compare_configuration([first, second])

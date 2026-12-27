@@ -164,7 +164,7 @@ void testHeldTorchFrames(const char* destination){
  assert(glGetError()==GL_NO_ERROR);std::cout<<"Held body/fire runtime bounds fit 960x540, 640x360, 1920x1080 and 360x640\n";
 }
 void testTorchGlState(TorchRenderer& torch,const CameraState& camera,RendererState& scene){
- GLuint sentinel[3]{};glGenTextures(3,sentinel);for(int i=0;i<3;++i){glActiveTexture(GL_TEXTURE2+i);glBindTexture(i==1?GL_TEXTURE_2D:GL_TEXTURE_3D,sentinel[i]);}
+ GLuint sentinel[5]{};glGenTextures(5,sentinel);for(int i=0;i<5;++i){glActiveTexture(GL_TEXTURE2+i);glBindTexture(i==1?GL_TEXTURE_2D:i==3?GL_TEXTURE_2D_ARRAY:GL_TEXTURE_3D,sentinel[i]);}
  glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);glEnable(GL_BLEND);glBlendFuncSeparate(GL_ONE,GL_DST_COLOR,GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  glDisable(GL_CULL_FACE);glCullFace(GL_FRONT);glFrontFace(GL_CW);glUseProgram(scene.shaderProgram);glActiveTexture(GL_TEXTURE5);
  RenderCounters counts;torch.draw(camera,960,540,true,2,counts,&scene);
@@ -173,7 +173,7 @@ void testTorchGlState(TorchRenderer& torch,const CameraState& camera,RendererSta
  glGetIntegerv(GL_ACTIVE_TEXTURE,&value);assert(value==GL_TEXTURE5);glGetIntegerv(GL_CURRENT_PROGRAM,&value);assert(value==GLint(scene.shaderProgram));
  glGetIntegerv(GL_BLEND_SRC_RGB,&value);assert(value==GL_ONE);glGetIntegerv(GL_BLEND_DST_RGB,&value);assert(value==GL_DST_COLOR);
  glGetIntegerv(GL_CULL_FACE_MODE,&value);assert(value==GL_FRONT);glGetIntegerv(GL_FRONT_FACE,&value);assert(value==GL_CW);
- for(int i=0;i<3;++i){glActiveTexture(GL_TEXTURE2+i);glGetIntegerv(i==1?GL_TEXTURE_BINDING_2D:GL_TEXTURE_BINDING_3D,&value);assert(value==GLint(sentinel[i]));}glDeleteTextures(3,sentinel);
+ for(int i=0;i<5;++i){glActiveTexture(GL_TEXTURE2+i);glGetIntegerv(i==1?GL_TEXTURE_BINDING_2D:i==3?GL_TEXTURE_BINDING_2D_ARRAY:GL_TEXTURE_BINDING_3D,&value);assert(value==GLint(sentinel[i]));}glDeleteTextures(5,sentinel);
  assert(torch.lastSmokeParticles()<=48&&torch.lastSmokeSources()<=24&&torch.flamePrototypeBytes()>0);
  glEnable(GL_DEPTH_TEST);glDepthMask(GL_TRUE);glDisable(GL_BLEND);glEnable(GL_CULL_FACE);glCullFace(GL_BACK);glFrontFace(GL_CCW);glActiveTexture(GL_TEXTURE0);
 }
@@ -194,6 +194,7 @@ void testTorchOrbit(){
 void testLightingContinuity(RendererState& renderer);
 void testScopedLightEdits();
 void testNativeEditCoverage();
+void testStaticLighting(const char*);
 void testDaylightLightingScene(const char* destination);
 void testCaveReadability(const char* destination);
 int main(int argc,char** argv){
@@ -243,7 +244,7 @@ int main(int argc,char** argv){
   assert(setBlock(world,10,5,8,BlockType::Air));assert(torch.rebuild(world));
  }
  // Emission crosses a signed region border and is removed without residue.
- assert(ensureRegion(world,{-1,0,0}));assert(setBlock(world,-1,4,8,BlockType::Torch));
+ assert(ensureRegion(world,{-1,0,0}));assert(setBlock(world,-1,3,8,BlockType::Stone));assert(setBlock(world,-1,4,8,BlockType::Torch));
  light.invalidate({-1,4,8});assert(light.update(renderer,world,&fixture,{8,5,9},false,true));
  const auto level=[&](int x,int y,int z){
   std::vector<LightPixel> pixels(LightCellCount);glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_3D,renderer.localLightTexture);
@@ -293,7 +294,7 @@ int main(int argc,char** argv){
  assert(renderer.skyTransition==1); // No stale sky survives any geometry edit.
  assert(light.update(renderer,world,&fixture,{80,5,9},false,false,0));
  assert(renderer.skyTransition==1); // Large teleports reset bounded presentation history.
- testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();testSignedLightCache();testScopedLightEdits();testNativeEditCoverage();
+ testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();testSignedLightCache();testScopedLightEdits();testNativeEditCoverage();testStaticLighting(argc==2?argv[1]:nullptr);
  hud.release();torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);testHeldTorchFrames(argc==2?argv[1]:nullptr);testTorchOrbit();testCaveReadability(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();
  std::cout<<"Torch/cave/held-source GPU regression passed\n";
 }

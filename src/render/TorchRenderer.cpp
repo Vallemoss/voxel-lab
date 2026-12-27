@@ -96,8 +96,9 @@ bool TorchRenderer::initialize(){
  glVertexAttribPointer(2,1,GL_FLOAT,GL_FALSE,6*sizeof(float),reinterpret_cast<void*>(5*sizeof(float)));glEnableVertexAttribArray(2);
  glBindVertexArray(0);return glGetError()==GL_NO_ERROR;
 }
-bool TorchRenderer::rebuild(const World& world){
- instances=gatherWorldTorches(world);std::vector<TorchVertex> all;std::vector<std::array<float,3>> centers;centers.reserve(instances.size());
+bool TorchRenderer::rebuild(const World& world){return rebuild(gatherWorldTorches(world));}
+bool TorchRenderer::rebuild(const std::vector<TorchInstance>& torches){
+ instances=torches;std::vector<TorchVertex> all;std::vector<std::array<float,3>> centers;centers.reserve(instances.size());
  for(const auto& i:instances){
   const auto p=worldToRenderPoint({double(i.position.x),double(i.position.y),double(i.position.z)});
   auto body=buildTorchBody(i.type);for(auto& v:body){v.x+=p[0];v.y+=p[1];v.z+=p[2];}all.insert(all.end(),body.begin(),body.end());
@@ -112,9 +113,9 @@ bool TorchRenderer::rebuild(const World& world){
 void TorchRenderer::draw(const CameraState& c,int width,int height,bool held,double seconds,RenderCounters& counts,const RendererState* scene){
  if(!program||width<=0||height<=0)return;
  struct State {
-  GLint program,vao,array,active,texture,srcRgb,dstRgb,srcAlpha,dstAlpha,cullMode,frontFace,lightBindings[3];GLboolean depth,cull,blend,write;
-  State(){glGetIntegerv(GL_CURRENT_PROGRAM,&program);glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&vao);glGetIntegerv(GL_ARRAY_BUFFER_BINDING,&array);glGetIntegerv(GL_ACTIVE_TEXTURE,&active);glActiveTexture(GL_TEXTURE0);glGetIntegerv(GL_TEXTURE_BINDING_2D,&texture);depth=glIsEnabled(GL_DEPTH_TEST);cull=glIsEnabled(GL_CULL_FACE);blend=glIsEnabled(GL_BLEND);glGetBooleanv(GL_DEPTH_WRITEMASK,&write);glGetIntegerv(GL_BLEND_SRC_RGB,&srcRgb);glGetIntegerv(GL_BLEND_DST_RGB,&dstRgb);glGetIntegerv(GL_BLEND_SRC_ALPHA,&srcAlpha);glGetIntegerv(GL_BLEND_DST_ALPHA,&dstAlpha);glGetIntegerv(GL_CULL_FACE_MODE,&cullMode);glGetIntegerv(GL_FRONT_FACE,&frontFace);for(int i=0;i<3;++i){glActiveTexture(GL_TEXTURE2+i);glGetIntegerv(i==1?GL_TEXTURE_BINDING_2D:GL_TEXTURE_BINDING_3D,&lightBindings[i]);}glActiveTexture(GL_TEXTURE0);}
-  ~State(){glUseProgram(program);glBindVertexArray(vao);glBindBuffer(GL_ARRAY_BUFFER,array);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texture);for(int i=0;i<3;++i){glActiveTexture(GL_TEXTURE2+i);glBindTexture(i==1?GL_TEXTURE_2D:GL_TEXTURE_3D,lightBindings[i]);}glActiveTexture(active);glDepthMask(write);glCullFace(cullMode);glFrontFace(frontFace);glBlendFuncSeparate(srcRgb,dstRgb,srcAlpha,dstAlpha);if(depth)glEnable(GL_DEPTH_TEST);else glDisable(GL_DEPTH_TEST);if(cull)glEnable(GL_CULL_FACE);else glDisable(GL_CULL_FACE);if(blend)glEnable(GL_BLEND);else glDisable(GL_BLEND);}
+  GLint program,vao,array,active,texture,srcRgb,dstRgb,srcAlpha,dstAlpha,cullMode,frontFace,lightBindings[5];GLboolean depth,cull,blend,write;
+  State(){glGetIntegerv(GL_CURRENT_PROGRAM,&program);glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&vao);glGetIntegerv(GL_ARRAY_BUFFER_BINDING,&array);glGetIntegerv(GL_ACTIVE_TEXTURE,&active);glActiveTexture(GL_TEXTURE0);glGetIntegerv(GL_TEXTURE_BINDING_2D,&texture);depth=glIsEnabled(GL_DEPTH_TEST);cull=glIsEnabled(GL_CULL_FACE);blend=glIsEnabled(GL_BLEND);glGetBooleanv(GL_DEPTH_WRITEMASK,&write);glGetIntegerv(GL_BLEND_SRC_RGB,&srcRgb);glGetIntegerv(GL_BLEND_DST_RGB,&dstRgb);glGetIntegerv(GL_BLEND_SRC_ALPHA,&srcAlpha);glGetIntegerv(GL_BLEND_DST_ALPHA,&dstAlpha);glGetIntegerv(GL_CULL_FACE_MODE,&cullMode);glGetIntegerv(GL_FRONT_FACE,&frontFace);for(int i=0;i<5;++i){glActiveTexture(GL_TEXTURE2+i);glGetIntegerv(i==1?GL_TEXTURE_BINDING_2D:i==3?GL_TEXTURE_BINDING_2D_ARRAY:GL_TEXTURE_BINDING_3D,&lightBindings[i]);}glActiveTexture(GL_TEXTURE0);}
+  ~State(){glUseProgram(program);glBindVertexArray(vao);glBindBuffer(GL_ARRAY_BUFFER,array);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texture);for(int i=0;i<5;++i){glActiveTexture(GL_TEXTURE2+i);glBindTexture(i==1?GL_TEXTURE_2D:i==3?GL_TEXTURE_2D_ARRAY:GL_TEXTURE_3D,lightBindings[i]);}glActiveTexture(active);glDepthMask(write);glCullFace(cullMode);glFrontFace(frontFace);glBlendFuncSeparate(srcRgb,dstRgb,srcAlpha,dstAlpha);if(depth)glEnable(GL_DEPTH_TEST);else glDisable(GL_DEPTH_TEST);if(cull)glEnable(GL_CULL_FACE);else glDisable(GL_CULL_FACE);if(blend)glEnable(GL_BLEND);else glDisable(GL_BLEND);}
  } state;
  glEnable(GL_DEPTH_TEST);glDepthMask(GL_TRUE);glDisable(GL_BLEND);glEnable(GL_CULL_FACE);glCullFace(GL_BACK);glFrontFace(GL_CCW);
  const auto projection=glm::perspectiveRH_NO(glm::radians(scene?scene->verticalFovDegrees:45.f),float(width)/height,scene?scene->nearPlane:.1f,scene?scene->farPlane:100.f);
@@ -122,6 +123,8 @@ void TorchRenderer::draw(const CameraState& c,int width,int height,bool held,dou
  glUseProgram(program);
  const auto sun=sampleSun(scene?scene->environment.clock.phase:.5);
  glUniform1i(glGetUniformLocation(program,"voxelLight"),2);glUniform1i(glGetUniformLocation(program,"skyRoofs"),3);glUniform1i(glGetUniformLocation(program,"previousVoxelLight"),4);
+ glUniform1i(glGetUniformLocation(program,"staticLightPages"),5);glUniform1i(glGetUniformLocation(program,"staticLightIndex"),6);glUniform1i(glGetUniformLocation(program,"staticLightReady"),scene&&scene->staticLightReady);
+ if(scene){glUniform3fv(glGetUniformLocation(program,"staticLightMinimum"),1,scene->staticLightMinimum.data());glActiveTexture(GL_TEXTURE5);glBindTexture(GL_TEXTURE_2D_ARRAY,scene->staticLightPages);glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_3D,scene->staticLightIndex);glActiveTexture(GL_TEXTURE0);}
  glUniform1i(glGetUniformLocation(program,"lightingEnabled"),scene&&scene->environment.effectsEnabled&&scene->environment.lightingEnabled);
  glUniform1i(glGetUniformLocation(program,"occlusionEnabled"),scene&&scene->occlusionReady);
  glUniform1i(glGetUniformLocation(program,"exteriorHeightfield"),0);

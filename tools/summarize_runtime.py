@@ -11,7 +11,8 @@ from pathlib import Path
 import statistics
 
 FIELDS = ("frame_ms", "loading_ms", "volume_ms", "horizon_ms", "plants_ms", "water_ms", "draw_ms", "swap_ms", "gpu_ms")
-CONFIG = ("renderer", "build", "width", "height", "radius", "plants", "frames", "moving", "route_speed", "paced", "render_target", "events", "lighting", "seed", "fov", "async_horizon", "scope", "lighting_mode", "warm_lighting", "coverage_contract", "world", "profile", "fog_policy")
+OPTIONAL_FIELDS = ("physics_ms", "static_ms", "torch_ms")
+CONFIG = ("renderer", "build", "width", "height", "radius", "plants", "frames", "moving", "route_speed", "paced", "render_target", "events", "lighting", "seed", "fov", "async_horizon", "scope", "lighting_mode", "warm_lighting", "coverage_contract", "world", "profile", "fog_policy", "route", "physics", "texture_quality")
 
 def summarize(values):
     values = sorted(values)
@@ -28,6 +29,9 @@ def load_capture(directory, require_clean=False):
     for key, value in (("events", "0"), ("lighting", "excluded"), ("seed", "1337"), ("fov", "45"), ("async_horizon", "legacy_unspecified"), ("scope", "legacy_partial_camera_survey"), ("lighting_mode", "synchronous"), ("warm_lighting", "0"), ("coverage_contract", "cpu_prepared_v1"), ("world", "natural"), ("profile", "11"), ("fog_policy", "legacy_unspecified")):
         metadata.setdefault(key, value)
     metadata.setdefault("render_target", "default_window")
+    metadata.setdefault("route", "legacy_unspecified")
+    metadata.setdefault("physics", "legacy_unspecified")
+    metadata.setdefault("texture_quality", "legacy_unspecified")
     for field in ("revision", "state", *CONFIG):
         if not metadata.get(field):
             raise ValueError("Missing metadata: " + field)
@@ -37,11 +41,13 @@ def load_capture(directory, require_clean=False):
         rows = list(csv.DictReader(stream))
     if len(rows) != int(metadata["frames"]) or not rows:
         raise ValueError("Frame count differs from metadata")
-    values = {field: [] for field in FIELDS}
+    values = {field: [] for field in (*FIELDS, *OPTIONAL_FIELDS)}
     for index, row in enumerate(rows):
         if int(row["frame"]) != index:
             raise ValueError("Frames must be contiguous and ordered")
-        for field in FIELDS:
+        for field in (*FIELDS, *OPTIONAL_FIELDS):
+            if field not in row:
+                continue
             text = row[field]
             if field == "gpu_ms" and text == "":
                 continue
@@ -120,7 +126,7 @@ def main():
         compare_configuration(captures)
         if options.output and options.output.exists():
             parser.error("Output exists; choose a new filename")
-        report = json.dumps({"scope": "Natural camera survey; offscreen or recorded window target; separate from interactive FPS",
+        report = json.dumps({"scope": "Recorded runtime camera survey or controlled shaft fall; see each capture route and physics scope; separate from interactive FPS",
                              "captures": captures}, indent=2)
         if options.output:
             options.output.write_text(report + "\n", encoding="utf-8")
