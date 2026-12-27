@@ -46,7 +46,7 @@ def load_capture(directory, require_clean=False):
         if int(row["frame"]) != index:
             raise ValueError("Frames must be contiguous and ordered")
         for field in (*FIELDS, *OPTIONAL_FIELDS):
-            if field not in row:
+            if field in OPTIONAL_FIELDS and field not in row:
                 continue
             text = row[field]
             if field == "gpu_ms" and text == "":

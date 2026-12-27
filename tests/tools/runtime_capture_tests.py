@@ -30,6 +30,13 @@ class CaptureContracts(unittest.TestCase):
             self.assertEqual(capture["summary"]["gpu_ms"]["median"], 0)
             self.assertEqual(capture["summary"]["frame_ms"]["median"], 5)
             self.assertEqual(capture["summary"]["frame_ms"]["p99"], 9)
+    def test_missing_required_stage_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp); self.fixture(directory)
+            path = directory / "frames.csv"
+            path.write_text(path.read_text().replace("loading_ms", "removed_loading_ms"))
+            with self.assertRaises(KeyError): summary.load_capture(directory)
+
     def test_lighting_phases_counters_and_configuration_are_preserved(self):
         import csv
         with tempfile.TemporaryDirectory() as temp:
