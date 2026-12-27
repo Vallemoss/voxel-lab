@@ -19,6 +19,10 @@ inline constexpr char VoxelLightFunctions[]=R"VOXEL(
     vec3 staticWorldLight(vec3 p){
         if(!staticLightReady)return vec3(0);
         vec3 grid=p-staticLightMinimum;ivec3 lo=ivec3(floor(grid));vec3 f=fract(grid);
+        // An unavailable nearest Air corner makes the connected result zero.
+        // Reject sparse empty pages before paying for all eight corner lookups.
+        bool nearestBlocked;staticLightCell(ivec3(floor(grid+vec3(.5))),nearestBlocked);
+        if(nearestBlocked)return vec3(0);
         vec3 values[8];float weights[8];int open=0;
         for(int i=0;i<8;++i){ivec3 d=ivec3(i&1,(i>>1)&1,(i>>2)&1);bool blocked;values[i]=staticLightCell(lo+d,blocked);if(!blocked)open|=1<<i;vec3 w=mix(vec3(1)-f,f,vec3(d));weights[i]=w.x*w.y*w.z;}
         ivec3 nearest=ivec3(floor(f+vec3(.5)));int root=nearest.x+2*nearest.y+4*nearest.z;int connected=open==255?255:open&(1<<root);

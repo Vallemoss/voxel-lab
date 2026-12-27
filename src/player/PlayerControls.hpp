@@ -6,6 +6,7 @@
 #pragma once
 #include "PlayerPhysics.hpp"
 #include <cmath>
+#include <algorithm>
 // Digital axes share one speed budget; pitch never changes ground-plane speed.
 inline CollisionVector horizontalMovement(double yaw,int forward,int strafe,bool sprint) {
  if(!std::isfinite(yaw)||forward<-1||forward>1||strafe<-1||strafe>1)return {};

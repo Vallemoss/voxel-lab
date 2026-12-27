@@ -13,9 +13,10 @@ int run(){
  std::filesystem::create_directories(path);{std::ofstream old(path/"long-stalls.csv");old<<"frame,old_stage_ms\nold,999\n";}
  SessionLog log;assert(log.start(path,"# executable=test; profile=geology; seed=1337\n"));
  SessionFrame frame;frame.rawInterval=.016;frame.activeInterval=.016;frame.x=-65;frame.y=-240;frame.view=32;
- frame.stages[8]=4.5;log.record(frame);log.close();
+ frame.motion={.975,-30,0,1,1,2,1};frame.stages[8]=4.5;log.record(frame);log.close();
  assert(read(path/"long-stalls.csv").find("incompatible_previous_schema")!=std::string::npos);assert(read(path/"long-stalls.csv").find("old,999")==std::string::npos);
  auto latest=read(path/"latest-session.txt");latest.pop_back();auto contents=read(path/latest);assert(contents.find("# executable=test")!=std::string::npos&&contents.find("-65,-240")!=std::string::npos&&contents.find("light_ms")!=std::string::npos);
+ assert(contents.find("day_phase")!=std::string::npos&&contents.find("0.975,-30,0,1,1,2,1")!=std::string::npos);
  assert(log.start(path,"# executable=second\n"));frame.rawInterval=5.25;frame.activeInterval=.25;frame.stages[8]=5100;log.record(frame);
  frame.rawInterval=.016;frame.stages[8]=999;log.record(frame);frame.stages[8]=4.5;for(int i=0;i<180000;++i)log.record(frame);log.close();
  assert(read(path/"long-stalls.csv").find("5.25,0.25")!=std::string::npos);assert(read(path/"long-stalls.csv").find(",999,")!=std::string::npos);

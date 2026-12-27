@@ -12,7 +12,9 @@
 
 inline constexpr std::array<const char*,14> SessionStageNames{"input","physics","loading","edit_mesh","native","horizon","plants","water","light","torch","draw","overlay","swap","static_light"};
 inline constexpr std::array<const char*,23> SessionStaticNames{"static_known_sources","static_selected_sources","static_catalog_candidates","static_catalog_drops","static_unsupported_sources","static_source_overflow","static_outside_window","static_pending_sources","static_pending_pages","static_pages","static_page_overflow","static_page_capacity","static_source_builds_total","static_page_uploads_total","static_source_evictions_total","static_page_evictions_total","static_scanned_cells","static_composed_cells","static_cpu_payload_bytes","static_gpu_payload_bytes","static_discovery_ms","static_build_ms","static_page_ms"};
+inline constexpr std::array<const char*,7> SessionMotionNames{"day_phase","vertical_velocity","grounded","flying","unknown_contact","physics_ticks","native_primed_columns"};
 struct SessionFrame {
+ std::array<double,SessionMotionNames.size()> motion{};
  std::array<double,SessionStaticNames.size()> staticLight{};
  std::array<double,SessionStageNames.size()> stages{};
  double rawInterval=0,activeInterval=0,x=0,y=0,z=0;

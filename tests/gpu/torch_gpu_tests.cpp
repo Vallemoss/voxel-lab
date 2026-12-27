@@ -5,6 +5,7 @@
 #include "render/Renderer.hpp"
 #include "render/TorchRenderer.hpp"
 #include "render/LocalLighting.hpp"
+#include "render/VolumeRenderer.hpp"
 #include "render/HotbarOverlay.hpp"
 #include "render/SceneSpace.hpp"
 #include "app/Camera.hpp"
@@ -307,6 +308,17 @@ int main(int argc,char** argv){
   }
   centered.release();glActiveTexture(GL_TEXTURE0);
   std::cout<<"Held light GPU levels14..1 and zero at14 retained at signed fractional anchors"<<'\n';
+ }
+ {
+  TerrainRegionSet source(terrainPreset(TerrainProfile::Geology,1337));RendererState budgeted;budgeted.exactRadiusChunks=1;
+  bool ready=false;for(int i=0;i<2048;++i){
+   const auto before=budgeted.volumeCpuCache.primedColumns;
+   assert(updateVolumeRenderer(budgeted,source,{0,4,0},{0,150,0},8,1));
+   assert(budgeted.volumeCpuCache.primedColumns-before<=1);
+   if(volumeWindowReady(budgeted,{0,4,0})){ready=true;break;}
+  }
+  assert(ready);releaseVolumeRenderer(budgeted);
+  std::cout<<"Live native preparation primes at most one vertical column per update"<<'\n';
  }
  testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();testSignedLightCache();testScopedLightEdits();testNativeEditCoverage();testStaticLighting(argc==2?argv[1]:nullptr);
  hud.release();torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);testHeldTorchFrames(argc==2?argv[1]:nullptr);testTorchOrbit();testCaveReadability(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();

@@ -34,11 +34,14 @@ bool rebaseTerrainEdit(TerrainLoading& loading,const GridPosition& position,Bloc
 StreamStatus advanceTerrainLoading(TerrainLoading& loading, TerrainStream& stream, RendererState& renderer,
                                    const PlayerBody& player, LoadingTimings* timings, const CollisionVector& velocity) {
     GridPosition target;
+    const auto blockedPrediction=stream.blockedTarget;
     auto request = terrainDestination(stream, player, target);
     if(request==StreamStatus::Stable){
+        stream.blockedTarget=blockedPrediction;
         const auto predicted=terrainLookaheadPlayer(stream,player,velocity);
         GridPosition future;
-        if(terrainDestination(stream,predicted,future)==StreamStatus::Preparing){target=future;request=StreamStatus::Preparing;}
+        const auto futureRequest=terrainDestination(stream,predicted,future);
+        if(futureRequest==StreamStatus::Preparing||futureRequest==StreamStatus::CacheFull){target=future;request=futureRequest;}
     }
     if (request != StreamStatus::Preparing || !stream.regions.active.changes.chunks.empty()) {
         if (loading.job) {

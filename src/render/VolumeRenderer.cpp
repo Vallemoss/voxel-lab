@@ -79,6 +79,21 @@ bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPo
    std::stable_sort(r.volumeYOrder.begin(),r.volumeYOrder.end(),[&](int a,int b){return std::abs(a*16.0+7.5-eye[1])<std::abs(b*16.0+7.5-eye[1]);});
    r.volumeNextY=r.volumeYOrder.front();
   }
+  // Prime one vertical column per live update, before a mesh can request its
+  // five-column halo in one uninterruptible call. GPU ownership stays unchanged
+  // until the complete 33-slice replacement is committed.
+  if(r.volumeCachingEnabled&&cpuBudgetMilliseconds>0) {
+   const auto target=r.volumeTarget.value_or(VisualColumnWindow{(center.x-1)*2,(center.x+1)*2-1,(center.z-1)*2,(center.z+1)*2-1});
+   for(auto it=r.volumeCpuCache.chunks.begin();it!=r.volumeCpuCache.chunks.end();){
+    const auto k=it->first;
+    if(k[0]<target.minX-1||k[0]>target.maxX+1||k[2]<target.minZ-1||k[2]>target.maxZ+1)it=r.volumeCpuCache.chunks.erase(it);else ++it;
+   }
+   const auto k=*r.volumePendingKey;
+   for(auto d:{HorizonKey{0,0},HorizonKey{1,0},HorizonKey{-1,0},HorizonKey{0,1},HorizonKey{0,-1}}){
+    bool complete=true;for(int y=-16;y<=16;++y)complete=complete&&r.volumeCpuCache.chunks.contains({k[0]+d[0],y,k[1]+d[1]});
+    if(!complete){Chunk ignored;return readTerrainVisualChunk(source,{k[0]+d[0],0,k[1]+d[1]},ignored,&r.volumeCpuCache);}
+   }
+  }
   const auto start=std::chrono::steady_clock::now();
   for(std::size_t n=0;n<budget&&r.volumeNextIndex<33;++n) {
    if(n&&cpuBudgetMilliseconds>0&&std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count()>=cpuBudgetMilliseconds)break;

@@ -289,7 +289,7 @@ int main(int argc,char* argv[]) {
     if(!torches.initialize()||!torches.rebuild(world)){hotbarOverlay.release();detachInput(window,input);shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
     SessionLog sessionLog;
     std::ostringstream sessionContext;
-    sessionContext<<"# format=voxel-session-v2; timings=raw host milliseconds; swap includes presentation wait\n"
+    sessionContext<<"# format=voxel-session-v3; timings=raw host milliseconds; swap includes presentation wait\n"
         <<"# executable="<<sessionExecutableIdentity(argv[0])<<"\n# build="<<VoxelBuildConfiguration
         <<"; configure_revision="<<VoxelSourceRevisionAtConfigure<<"; configure_tree="<<VoxelSourceTreeAtConfigure
         <<"\n# renderer="<<glGetString(GL_RENDERER)<<"; driver="<<glGetString(GL_VERSION)
@@ -311,6 +311,7 @@ int main(int argc,char* argv[]) {
         const double sessionFrameStart=glfwGetTime();
         auto sessionLap=std::chrono::steady_clock::now();
         const auto stage=[&](std::size_t index){const auto now=std::chrono::steady_clock::now();sessionFrame.stages[index]=std::chrono::duration<double,std::milli>(now-sessionLap).count();sessionLap=now;};
+        const auto nativePrimedBefore=renderer.volumeCpuCache.primedColumns;
         const auto lightReadsBefore=localLighting.sourceChunkReads,lightRebuildsBefore=localLighting.rebuilds;
         glfwPollEvents();
         if (glfwWindowShouldClose(window) == GLFW_TRUE) {
@@ -367,7 +368,7 @@ int main(int argc,char* argv[]) {
         // Fixed-step body physics follows development edits; reset never teleports into a solid
         if (input.resetRequested) {
             loading.cancel();
-            if (resetPlayerPose(world, player, camera, terrain)){physics = {};torchSceneDirty=true;localLighting.invalidateAll();staticLighting.invalidateAll();}
+            if (resetPlayerPose(world, player, camera, terrain)){physics = {};input.flightEnabled=false;input.flightTap={};input.requestedVelocity={};torchSceneDirty=true;localLighting.invalidateAll();staticLighting.invalidateAll();}
             else std::cerr << "Reset rejected: spawn volume is blocked or unavailable" << '\n';
             pausePlayerPhysics(physics);
         }
@@ -381,7 +382,7 @@ int main(int argc,char* argv[]) {
             loading.cancel();
             std::cerr << "Current player volume became blocked or unknown; trying the safe spawn" << '\n';
             if (resetPlayerPose(world, player, camera, terrain)) {
-                physics = {};torchSceneDirty=true;localLighting.invalidateAll();staticLighting.invalidateAll();
+                physics = {};input.flightEnabled=false;input.flightTap={};input.requestedVelocity={};torchSceneDirty=true;localLighting.invalidateAll();staticLighting.invalidateAll();
                 simulation = advancePlayerPhysics(world, player, physics, {}, false, 0.0);
             }
         }
@@ -566,12 +567,13 @@ int main(int argc,char* argv[]) {
         sessionFrame.lightReads=localLighting.sourceChunkReads-lightReadsBefore;sessionFrame.lightRebuilds=localLighting.rebuilds-lightRebuildsBefore;
         sessionFrame.roofPending=localLighting.pendingColumns;sessionFrame.nativePending=renderer.volumePendingKey?33-renderer.volumeNextIndex:0;sessionFrame.farPending=renderer.horizon.queue.size()-renderer.horizon.cursor;
         sessionFrame.staticLight={double(staticLighting.stats.knownSources),double(staticLighting.stats.selectedSources),double(staticLighting.stats.catalogCandidates),double(staticLighting.stats.catalogDrops),double(staticLighting.stats.unsupportedSources),double(staticLighting.stats.sourceOverflow),double(staticLighting.stats.outsideWindow),double(staticLighting.stats.pendingSources),double(staticLighting.stats.pendingPages),double(staticLighting.stats.pages),double(staticLighting.stats.pageOverflow),double(staticLighting.stats.pageCapacity),double(staticLighting.stats.sourceBuilds),double(staticLighting.stats.pageUploads),double(staticLighting.stats.sourceEvictions),double(staticLighting.stats.pageEvictions),double(staticLighting.stats.scannedCells),double(staticLighting.stats.composedCells),double(staticLighting.stats.cpuPayloadBytes),double(staticLighting.stats.gpuPayloadBytes),double(staticLighting.stats.discoveryMilliseconds),double(staticLighting.stats.buildMilliseconds),double(staticLighting.stats.pageMilliseconds)};
+        sessionFrame.motion={renderer.environment.clock.phase,physics.verticalVelocity,double(physics.grounded),double(physics.flying),double(physics.support==GroundSupport::Unknown||simulation.motion.unknown[1]),double(simulation.ticks),double(renderer.volumeCpuCache.primedColumns>=nativePrimedBefore?renderer.volumeCpuCache.primedColumns-nativePrimedBefore:renderer.volumeCpuCache.primedColumns)};
         sessionLog.record(sessionFrame);
         // Swap-return cadence includes event/input/render work and presentation waits
         if (hasFrameBaseline) {
             recordFrameSample(performance, frameEnd - previousFrameEnd, counters);
             if (performanceReportReady(performance)) {
-                std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection) + " | place " + blockName(input.placementType) + " | interp " + (input.interpolationEnabled ? "on" : "off");
+                std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection) + " | place " + blockName(input.placementType) + " | interp " + (input.interpolationEnabled ? "on" : "off") + " | fly " + (physics.flying ? "on" : "off");
                 if (terrain && streamStatus == StreamStatus::CacheFull) title += " | edited region cache full";
                 displayedStats = performance.window;
                 refreshOverlay = true;

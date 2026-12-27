@@ -167,6 +167,14 @@ void testDaylightLightingScene(const char* destination){
   for(int y=539;y>=0;--y)out.write(reinterpret_cast<const char*>(middle.data()+y*960*3),960*3);
   assert(out);
  }
+ r.environment.clock.phase=0;
+ const auto night=frame();
+ assert(night!=middle);
+ assert(std::accumulate(night.begin(),night.end(),0ull)<std::accumulate(middle.begin(),middle.end(),0ull));
+ const auto yaw=camera.yawDegrees;
+ for(int i=0;i<12;++i){camera.yawDegrees=yaw+180;frame();camera.yawDegrees=yaw;assert(frame()==night);}
+ if(destination){std::ofstream out(std::filesystem::path(destination)/"moonlit-steps-plants.ppm",std::ios::binary);out<<"P6\n960 540\n255\n";for(int y=539;y>=0;--y)out.write(reinterpret_cast<const char*>(night.data()+y*960*3),960*3);assert(out);}
+ std::cout<<"Moonlit scene remains byte-stable after twelve 180-degree turns"<<'\n';
  assert(glGetError()==GL_NO_ERROR);light.release();shutdownRenderer(r);
  std::cout<<"Fixed-camera daylight steps/native plants identical across six signed anchors\n";
 }
