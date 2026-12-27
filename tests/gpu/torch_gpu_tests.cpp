@@ -57,7 +57,8 @@ void testAsyncRoof(){
  for(int frame=0;frame<100;++frame){assert(asynchronous.updateAsync(a,w,&fixture,{12+frame/60.*10,5,8},true,false,1./60));assert(asynchronous.asyncPending<=1);std::this_thread::sleep_for(std::chrono::milliseconds(1));}
  settle({12+99/60.*10,5,8},true);assert(asynchronous.cancelledJobs==cancellations); // Camera targets do not cancel ordinary work.
  assert(asynchronous.updateAsync(a,w,&fixture,{-64,5,32},false,true,0));assert(a.skyTransition==1&&!a.previousLightTexture);settle({-64,5,32},false);
- asynchronous.invalidateAll();assert(asynchronous.updateAsync(a,w,&fixture,{-64,5,32},false,true,0));asynchronous.release(); // Shutdown an outstanding immutable job.
+ asynchronous.invalidateAll();assert(asynchronous.updateAsync(a,w,&fixture,{-64,5,32},false,true,0));asynchronous.release();assert(!asynchronous.asyncPending&&!asynchronous.pendingColumns);asynchronous.release(); // Idempotent shutdown of an outstanding immutable job.
+ settle({-64,5,32},false);asynchronous.release(); // Reuse after release rebuilds valid current coverage.
  reference.release();std::cout<<"Async roof GPU equivalence passed: snapshot/edit revisions, cancelled cache repair, signed teleport, immediate current RGB and bounded shutdown\n";
 }
 

@@ -120,8 +120,9 @@ StatsPanel makeStatsPanel(const FrameStatistics& stats, const std::array<double,
     text(panel, 7, 38, "DRAWS", Label);
     field(158, 38, stats.sampleCount ? std::to_string(stats.lastFrame.drawCalls) : "--", 15, Value);
     if(stats.lastFrame.viewDistanceChunks){
-        text(panel,7,49,"VIEW",Label);field(62,49,std::to_string(stats.lastFrame.viewDistanceChunks),2,Value);
-        text(panel,80,49,"READY",Label);field(158,49,std::to_string(stats.lastFrame.horizonCoverageChunks),2,Value);
+        text(panel,7,49,"REQ",Label);field(42,49,std::to_string(stats.lastFrame.viewDistanceChunks),2,Value);
+        text(panel,50,49,"CPU",Label);field(92,49,std::to_string(stats.lastFrame.horizonPreparedChunks),2,Value);
+        text(panel,105,49,"GPU",Label);field(158,49,std::to_string(stats.lastFrame.horizonCoverageChunks),2,Value);
         text(panel,7,60,"FAR",Label);field(79,60,std::to_string(stats.lastFrame.horizonTilesSubmitted),6,Value);
         text(panel,90,60,"WAIT",Label);field(158,60,std::to_string(stats.lastFrame.horizonPending),6,Value);
     }

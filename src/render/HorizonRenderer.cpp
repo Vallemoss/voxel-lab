@@ -28,7 +28,7 @@ bool upload(GpuHorizonTile& target,const HorizonTile& tile) {
  glVertexAttribIPointer(3,1,GL_UNSIGNED_INT,sizeof(HorizonVertex),reinterpret_cast<const void*>(offsetof(HorizonVertex,flags)));glEnableVertexAttribArray(3);
  glVertexAttribI4ui(0,0,0,0,0);glBindVertexArray(0);
  if(glGetError()!=GL_NO_ERROR){release(next);return false;}
- next.exteriorHeightfield=!mesh.volumetric;next.serial=tile.serial;next.bounds=mesh.bounds;next.count=mesh.indices.size();
+ next.exteriorHeightfield=!mesh.volumetric;next.step=mesh.step;next.serial=tile.serial;next.bounds=mesh.bounds;next.count=mesh.indices.size();
  next.bytes=mesh.vertices.size()*sizeof(HorizonVertex)+mesh.indices.size()*sizeof(std::uint16_t);
  release(target);target=next;return true;
 }
@@ -72,13 +72,17 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
    if(!upload(it->second,c.tiles.at(key))){if(inserted)r.horizonMeshes.erase(it);return false;}
   }
  }catch(const std::bad_alloc&){return false;}
+ r.horizonCoverage=inspectHorizonCoverage(c,[&](HorizonKey key)->std::optional<HorizonUploadStamp>{
+  auto it=r.horizonMeshes.find(key);if(it==r.horizonMeshes.end())return {};
+  const auto& tile=it->second;return HorizonUploadStamp{tile.serial,tile.step,!tile.exteriorHeightfield,bool(tile.vao&&tile.vbo&&tile.ebo)};
+ });
  const double y0=std::max(hasSignedTerrain(settings.profile)?double(WorldMinimumY)-0.5:double(detailedCenter.y*32)-0.5,double(detailedCenter.y*32)-0.5);
  const double y1=std::min(hasSignedTerrain(settings.profile)?double(WorldMaximumY)+0.5:double((detailedCenter.y+2)*32)-0.5,double((detailedCenter.y+2)*32)-0.5);
  const auto low=worldToRenderPoint({((double(detailedCenter.x)-1.0)*32)-0.5,y0,((double(detailedCenter.z)-1.0)*32)-0.5});
  const auto high=worldToRenderPoint({((double(detailedCenter.x)+1.0)*32)-0.5,y1,((double(detailedCenter.z)+1.0)*32)-0.5});
  for(int i=0;i<3;++i){r.detailedMin[i]=float(low[i]);r.detailedMax[i]=float(high[i]);}
  const double nearDistance=std::min({eye[0]-(double(detailedCenter.x)-1.0)*32+0.5,(double(detailedCenter.x)+1.0)*32-0.5-eye[0],eye[2]-(double(detailedCenter.z)-1.0)*32+0.5,(double(detailedCenter.z)+1.0)*32-0.5-eye[2]});
- const float limit=horizonFogLimit(radius,c.coverage,eye[0]-chunk.x*16.0,eye[2]-chunk.z*16.0,nearDistance);
+ const float limit=horizonFogLimit(radius,r.horizonCoverage.presented,eye[0]-chunk.x*16.0,eye[2]-chunk.z*16.0,nearDistance);
  r.horizonFogEnd=approachHorizonFog(r.horizonFogEnd,limit,elapsedSeconds);
  r.environment.fogStart=r.horizonFogEnd*0.65f;r.environment.fogEnd=r.horizonFogEnd;
  r.horizonEnabled=true;r.farPlane=float((radius+3)*16);return true;
@@ -105,5 +109,5 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
 void releaseHorizonRenderer(RendererState& r) {
  r.horizonWorker.reset();r.horizonDispatchRevision=0;r.horizonDispatchCursor=0;
  for(auto& [key,tile]:r.horizonMeshes){(void)key;release(tile);}
- r.horizonMeshes.clear();r.horizon={};r.horizonEnabled=false;r.horizonFogEnd=0;
+ r.horizonMeshes.clear();r.horizon={};r.horizonCoverage={};r.horizonEnabled=false;r.horizonFogEnd=0;
 }

@@ -10,7 +10,7 @@
 #include <set>
 using HorizonKey=std::array<int,2>;
 struct HorizonRequest {HorizonKey key;int step;};
-struct HorizonTile {HorizonMesh mesh;std::uint64_t serial=0;};
+struct HorizonTile {HorizonMesh mesh;std::uint64_t serial=0,preparedRevision=0;};
 struct HorizonCache {
  TerrainSettings settings;
  const TerrainRegionSet* source=nullptr;
@@ -31,3 +31,7 @@ std::size_t horizonPayloadBytes(const HorizonCache&);
 std::size_t horizonWorkBudget(const HorizonCache&,bool foregroundBusy=false);
 
 bool commitHorizonMesh(HorizonCache&,HorizonRequest,std::uint64_t revision,HorizonMesh mesh);
+
+// Ready means the requested LOD, representation and source revision, not presence.
+int desiredHorizonStep(const HorizonCache&,HorizonKey);
+bool horizonTileReady(const HorizonCache&,HorizonKey,bool desiredLod=true);

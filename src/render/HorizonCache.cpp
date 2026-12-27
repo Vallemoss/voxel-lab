@@ -15,7 +15,7 @@ bool inside(const HorizonKey& key,int x,int z,int r){return std::abs(std::int64_
 bool completeRing(const HorizonCache& c,int r){
  for(int z=-r;z<=r;++z)for(int x=-r;x<=r;++x){
   if(std::max(std::abs(x),std::abs(z))!=r)continue;
-  if(!c.tiles.contains({c.centerX+x,c.centerZ+z}))return false;
+  if(!horizonTileReady(c,{c.centerX+x,c.centerZ+z}))return false;
  }
  return true;
 }
@@ -42,7 +42,9 @@ bool requestHorizon(HorizonCache& c,const TerrainSettings& settings,int x,int z,
   else for(auto it=c.tiles.begin();it!=c.tiles.end();)if(!inside(it->first,x,z,radius))it=c.tiles.erase(it);else ++it;
   for(auto it=c.dirty.begin();it!=c.dirty.end();)if(!inside(*it,x,z,radius))it=c.dirty.erase(it);else ++it;
   c.settings=settings;c.centerX=x;c.centerZ=z;c.radius=radius;c.coverage=-1;c.initialized=true;c.volumeMode=c.wantVolume;
-  c.queue.swap(queue);c.cursor=0;++c.revision;c.plannedEditRevision=c.editRevision;updateCoverage(c);
+  c.queue.swap(queue);c.cursor=0;++c.revision;c.plannedEditRevision=c.editRevision;
+  for(auto& [key,tile]:c.tiles)if(!c.dirty.contains(key)&&tile.mesh.ready&&tile.mesh.step==desiredHorizonStep(c,key)&&tile.mesh.volumetric==c.volumeMode)tile.preparedRevision=c.revision;
+  updateCoverage(c);
   return true;
  }catch(const std::bad_alloc&){return false;}
 }
@@ -54,7 +56,7 @@ HorizonProgress advanceHorizon(HorizonCache& c,std::size_t budget,double cpuBudg
    if(done&&cpuBudgetMilliseconds>0&&std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count()>=cpuBudgetMilliseconds)break;
    const auto request=c.queue[c.cursor];auto mesh=c.volumeMode?buildCaveHorizonMesh(c.settings,request.key[0],request.key[1],c.source):buildHorizonMesh(c.settings,request.key[0],request.key[1],request.step,c.source);
    if(!mesh.ready)return HorizonProgress::Failed;
-   HorizonTile tile{std::move(mesh),++c.serial};c.tiles.insert_or_assign(request.key,std::move(tile));c.dirty.erase(request.key);++c.cursor;
+   HorizonTile tile{std::move(mesh),++c.serial,c.revision};c.tiles.insert_or_assign(request.key,std::move(tile));c.dirty.erase(request.key);++c.cursor;
   }
   updateCoverage(c);return c.cursor==c.queue.size()?HorizonProgress::Ready:HorizonProgress::Pending;
  }catch(const std::bad_alloc&){return HorizonProgress::Failed;}
@@ -63,6 +65,7 @@ void invalidateHorizon(HorizonCache& c,const GridPosition& block){
  ++c.editRevision;
  const auto p=splitBlockPosition(block).chunk;
  for(auto offset:std::array<HorizonKey,5>{{{0,0},{1,0},{-1,0},{0,1},{0,-1}}})c.dirty.insert({p.x+offset[0],p.z+offset[1]});
+ c.coverage=-1;if(c.initialized)updateCoverage(c);
 }
 std::size_t horizonPayloadBytes(const HorizonCache& c){
  std::size_t result=0;for(const auto& [key,tile]:c.tiles){(void)key;result+=tile.mesh.vertices.size()*sizeof(HorizonVertex)+tile.mesh.indices.size()*sizeof(std::uint16_t);}return result;
@@ -73,7 +76,19 @@ std::size_t horizonWorkBudget(const HorizonCache& c,bool foregroundBusy) {
 }
 
 bool commitHorizonMesh(HorizonCache& c,HorizonRequest request,std::uint64_t revision,HorizonMesh mesh){
- if(!c.initialized||revision!=c.revision||c.cursor>=c.queue.size()||!mesh.ready)return false;
+ if(!c.initialized||revision!=c.revision||c.cursor>=c.queue.size()||!mesh.ready||mesh.chunkX!=request.key[0]||mesh.chunkZ!=request.key[1]||mesh.step!=request.step||mesh.volumetric!=c.volumeMode)return false;
  auto expected=c.queue[c.cursor];if(expected.key!=request.key||expected.step!=request.step)return false;
- try{c.tiles.insert_or_assign(request.key,HorizonTile{std::move(mesh),++c.serial});c.dirty.erase(request.key);++c.cursor;updateCoverage(c);return true;}catch(const std::bad_alloc&){return false;}
+ try{c.tiles.insert_or_assign(request.key,HorizonTile{std::move(mesh),++c.serial,c.revision});c.dirty.erase(request.key);++c.cursor;updateCoverage(c);return true;}catch(const std::bad_alloc&){return false;}
+}
+
+int desiredHorizonStep(const HorizonCache& c,HorizonKey key){
+ const auto ring=std::max(std::abs(std::int64_t(key[0])-c.centerX),std::abs(std::int64_t(key[1])-c.centerZ));
+ return c.volumeMode?4:ring<=8?1:ring<=16?2:4;
+}
+bool horizonTileReady(const HorizonCache& c,HorizonKey key,bool desiredLod){
+ if(!c.initialized||c.dirty.contains(key))return false;
+ auto found=c.tiles.find(key);if(found==c.tiles.end())return false;
+ const auto& tile=found->second;const auto& mesh=tile.mesh;
+ if(!mesh.ready||mesh.chunkX!=key[0]||mesh.chunkZ!=key[1]||mesh.volumetric!=c.volumeMode)return false;
+ return !desiredLod||(tile.preparedRevision==c.revision&&mesh.step==desiredHorizonStep(c,key));
 }

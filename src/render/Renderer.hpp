@@ -9,6 +9,7 @@
 #include "Mesh.hpp"
 #include "Environment.hpp"
 #include "HorizonCache.hpp"
+#include "HorizonCoverage.hpp"
 #include "HorizonWorker.hpp"
 #include "TerrainVisual.hpp"
 #include "VisualCoverage.hpp"
@@ -63,7 +64,7 @@ enum class MeshProgress { Pending, Ready, Failed };
 
 struct GpuHorizonTile {
  GLuint vao=0,vbo=0,ebo=0;std::uint64_t serial=0;
- bool exteriorHeightfield=false;
+ bool exteriorHeightfield=false;int step=1;
  Bounds3 bounds;std::size_t count=0,bytes=0;
 };
 struct PlantGpu {GLuint vao=0,vbo=0,ebo=0,instances=0;GLsizei count=0,instanceCount=0;};
@@ -93,6 +94,7 @@ struct RendererState {
  GLint debugMaterialLocation=-1;
  bool debugMaterialOutput=false;
  HorizonCache horizon;
+ HorizonCoverageState horizonCoverage;
  bool asyncHorizonEnabled=false;
  std::unique_ptr<HorizonWorker> horizonWorker;
  double horizonWorkerBuildMilliseconds=0;

@@ -762,7 +762,8 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     for(const auto& mesh:renderer.meshes)if(!renderer.volumeColumns.contains({mesh.chunk.x,mesh.chunk.z}))submitMesh(mesh);
     for(const auto& [key,meshes]:renderer.volumeColumns){(void)key;for(const auto& mesh:meshes)submitMesh(mesh);}
     if(renderer.horizonEnabled){
-        counters.viewDistanceChunks=renderer.horizon.radius;counters.horizonCoverageChunks=renderer.horizon.coverage;
+        counters.viewDistanceChunks=renderer.horizonCoverage.requested;counters.horizonCoverageChunks=renderer.horizonCoverage.presented;
+        counters.horizonPreparedChunks=renderer.horizonCoverage.prepared;counters.horizonFallbackChunks=renderer.horizonCoverage.fallback;
         counters.horizonResident=renderer.horizonMeshes.size();counters.horizonPending=renderer.horizon.queue.size()-renderer.horizon.cursor;
         drawHorizon(renderer,frustum,counters);
     }
