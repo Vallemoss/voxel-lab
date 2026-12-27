@@ -36,6 +36,7 @@ bool column(const TerrainSettings& settings,int x,int z,std::array<BlockType,513
 }
 HorizonMesh buildCaveHorizonMesh(const TerrainSettings& settings,int cx,int cz,const TerrainRegionSet* source){
  HorizonMesh mesh;mesh.chunkX=cx;mesh.chunkZ=cz;mesh.step=4;mesh.volumetric=true;
+ if(source&&(source->settings.seed!=settings.seed||source->settings.profile!=settings.profile||source->settings.minimumSurfaceY!=settings.minimumSurfaceY||source->settings.maximumSurfaceY!=settings.maximumSurfaceY))return mesh;
  auto bx=std::int64_t(cx)*16,bz=std::int64_t(cz)*16;
  if(!hasSignedTerrain(settings.profile)||!validTerrainSettings(settings)||bx-4<INT32_MIN||bz-4<INT32_MIN||bx+20>INT32_MAX||bz+20>INT32_MAX)return mesh;
  constexpr int levels=129,pitch=6;
@@ -47,7 +48,7 @@ HorizonMesh buildCaveHorizonMesh(const TerrainSettings& settings,int cx,int cz,c
   ++mesh.columnsSampled;
   for(int y=0;y<levels;++y){
    BlockType type=BlockType::Air;
-   for(int j=0;j<4&&y*4+j<=512;++j)if(native[y*4+j]!=BlockType::Air)type=native[y*4+j];
+   for(int j=0;j<4&&y*4+j<=512;++j)if(isOpaqueFullCube(native[y*4+j])||isFluid(native[y*4+j]))type=native[y*4+j];
    at(x,y,z)=type;
   }
  }

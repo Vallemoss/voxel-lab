@@ -64,7 +64,7 @@ bool sampleHorizonColumn(const TerrainSettings& settings,int x,int z,HorizonColu
   for(const auto* region:stored)if(samePosition(region->position,regionAddress.region)){edited=findRegionChunk(*region,blockAddress.chunk);break;}
   if(edited){for(int i=0;i<16;++i)cells[i]=edited->blocks[blockAddress.local.x+16*(blockAddress.local.z+16*i)];}
   else if(!sampleTerrainColumn(settings,{x,base,z},cells))return false;
-  for(;y>=std::max(base,bottom);--y)if(cells[y-base]!=BlockType::Air){output={y,cells[y-base]};return true;}
+  for(;y>=std::max(base,bottom);--y)if(isOpaqueFullCube(cells[y-base])||isFluid(cells[y-base])){output={y,cells[y-base]};return true;}
  }
  return false;
 }
