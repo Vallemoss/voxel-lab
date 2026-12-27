@@ -258,7 +258,7 @@ int main(int argc,char* argv[]) {
     BlockInventory inventory;
     input.viewDistance=command.viewDistance.value_or(DefaultViewChunks);
     attachInput(window, input);
-    std::cout << "Controls: click to capture; LMB break; RMB place; 1-9 or wheel select; 9 Torch (held light and flame); WASD walk; Space jumps on a fresh press; Escape releases; R requests a safe reset; F3 toggles stats; F4 changes stats size; F10 toggles visual interpolation; F12 increases view distance, Shift-F12 decreases it" << '\n';
+    std::cout << "Controls: click to capture; LMB break; RMB place; 1-9 or wheel select; 9 Torch (held light and flame); WASD walks; Shift sprints; Space jumps; double Space toggles flight (Space up, Shift down); Escape releases; R requests a safe reset; F3 toggles stats; F4 changes stats size; F10 toggles visual interpolation; F12 increases view distance, Shift-F12 decreases it" << '\n';
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
     MeshEditDemoState meshDemo;

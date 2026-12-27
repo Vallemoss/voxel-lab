@@ -142,7 +142,7 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     glfwGetCursorPos(window, &mouseX, &mouseY);
     applyMouseLook(input, camera, mouseX, mouseY);
 
-    // Ground-plane movement ignores pitch; only a fresh captured Space press requests a jump
+    // Captured movement, jump edges and double-tap flight controls
     input.jumpRequested = captureWasActive && input.mouseCaptured && !resetPressed && jumpPressed && !input.flightChanged && !input.flightEnabled;
     const bool shiftDown=glfwGetKey(window,GLFW_KEY_LEFT_SHIFT)==GLFW_PRESS||glfwGetKey(window,GLFW_KEY_RIGHT_SHIFT)==GLFW_PRESS;
     const int forward=(glfwGetKey(window,GLFW_KEY_W)==GLFW_PRESS)-(glfwGetKey(window,GLFW_KEY_S)==GLFW_PRESS);

@@ -27,7 +27,7 @@ struct InputState {
     BlockType placementType = BlockType::Grass;
     bool craftRequested=false,craftWasDown=false;
     int vegetationMode=2;bool vegetationWasDown=false;
-    CollisionVector requestedVelocity{}; // Horizontal units/s; physics applies the fixed tick
+    CollisionVector requestedVelocity{}; // Units/s; ground Y is zero, flight also permits vertical input
     double frameSeconds = 0.0; // Raw active time; the physics clock owns overload clamping
     bool jumpRequested = false;
     bool jumpKeyWasDown = false;
