@@ -11,7 +11,7 @@ from pathlib import Path
 import statistics
 
 FIELDS = ("frame_ms", "loading_ms", "volume_ms", "horizon_ms", "plants_ms", "water_ms", "draw_ms", "swap_ms", "gpu_ms")
-CONFIG = ("renderer", "build", "width", "height", "radius", "plants", "frames", "moving", "route_speed", "paced", "render_target", "events", "lighting", "seed", "fov", "async_horizon", "scope", "lighting_mode")
+CONFIG = ("renderer", "build", "width", "height", "radius", "plants", "frames", "moving", "route_speed", "paced", "render_target", "events", "lighting", "seed", "fov", "async_horizon", "scope", "lighting_mode", "warm_lighting")
 
 def summarize(values):
     values = sorted(values)
@@ -25,7 +25,7 @@ def load_capture(directory, require_clean=False):
     directory = Path(directory)
     metadata = dict(line.split("=", 1) for line in (directory / "metadata.txt").read_text(encoding="utf-8").splitlines())
     metadata.setdefault("paced", "0")
-    for key, value in (("events", "0"), ("lighting", "excluded"), ("seed", "1337"), ("fov", "45"), ("async_horizon", "legacy_unspecified"), ("scope", "legacy_partial_camera_survey"), ("lighting_mode", "synchronous")):
+    for key, value in (("events", "0"), ("lighting", "excluded"), ("seed", "1337"), ("fov", "45"), ("async_horizon", "legacy_unspecified"), ("scope", "legacy_partial_camera_survey"), ("lighting_mode", "synchronous"), ("warm_lighting", "0")):
         metadata.setdefault(key, value)
     metadata.setdefault("render_target", "default_window")
     for field in ("revision", "state", *CONFIG):
@@ -78,6 +78,16 @@ def load_capture(directory, require_clean=False):
             if "roof_ready" in rows[0]:
                 lighting["unknown_roof_frames"] = sum(r["roof_ready"] == "0" for r in rows)
                 lighting["ready_roof_anchor_lag"] = summarize([float(r["roof_anchor_lag"]) for r in rows if r["roof_ready"] == "1"])
+        if "snapshot_ms" in rows[0]:
+            lighting["async_roof"] = {"snapshot_ms": summarize([float(r["snapshot_ms"]) for r in rows]),
+                "worker_job_ms": summarize([float(r["roof_worker_ms"]) for r in rows if int(r["roof_jobs"]) > 0]),
+                "jobs": sum(int(r["roof_jobs"]) for r in rows), "cancelled": sum(int(r["roof_cancelled"]) for r in rows),
+                "stale": sum(int(r["roof_stale"]) for r in rows), "reads": sum(int(r["worker_roof_reads"]) for r in rows),
+                "max_cache_columns": max(int(r["roof_cache_columns"]) for r in rows),
+                "max_snapshot_payload_bytes": max(int(r["snapshot_payload_bytes"]) for r in rows),
+                "max_snapshot_regions_per_frame": max(int(r["snapshot_regions"]) for r in rows),
+                "max_pending_jobs": max(int(r["light_pending_jobs"]) for r in rows),
+                "retained_roof_frames": sum(r["roof_retained"] == "1" for r in rows)}
         lighting["minimum_coverage"] = min(int(r["coverage"]) for r in rows)
     worker = None
     if "worker_build_ms" in rows[0]:

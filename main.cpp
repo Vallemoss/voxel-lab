@@ -275,6 +275,11 @@ int main(int argc,char* argv[]) {
     TorchRenderer torches;
     bool torchSceneDirty=true;
     LocalLighting localLighting;
+    // Complete initial sky coverage during loading, before the first interactive frame.
+    const auto initialView=samplePlayerView(world,player,physics,false);
+    if(!localLighting.update(renderer,world,terrain?&stream.regions:nullptr,initialView.eye,input.hotbar.item()==PaletteItem::Torch,true)){
+        localLighting.release();hotbarOverlay.release();torches.release();shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;
+    }
     if(!torches.initialize()||!torches.rebuild(world)){hotbarOverlay.release();detachInput(window,input);shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
     bool refreshOverlay = true;
     double previousTime = glfwGetTime();
@@ -480,7 +485,7 @@ int main(int argc,char* argv[]) {
         if(terrain&&!updateWaterEffects(renderer,world,view.eye)){applicationFailed=true;break;}
         if(!terrain&&meshUpdates.rebuiltChunks)localLighting.invalidateAll();
         const bool lightDirty=torchSceneDirty;
-        if(!localLighting.updateBounded(renderer,world,terrain?&stream.regions:nullptr,view.eye,input.hotbar.item()==PaletteItem::Torch,lightDirty,input.frameSeconds)){applicationFailed=true;break;}
+        if(!localLighting.updateAsync(renderer,world,terrain?&stream.regions:nullptr,view.eye,input.hotbar.item()==PaletteItem::Torch,lightDirty,input.frameSeconds)){applicationFailed=true;break;}
         if(torchSceneDirty){if(!torches.rebuild(world)){applicationFailed=true;break;}torchSceneDirty=false;}
         RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         if (printSelection && !selectionPrintWasDownForFrame) {

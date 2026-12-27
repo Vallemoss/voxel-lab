@@ -16,7 +16,51 @@
 #include <numeric>
 #include <algorithm>
 #include <iostream>
+#include <thread>
 namespace {
+void testAsyncRoof(){
+ TerrainRegionSet fixture;auto& w=fixture.active;
+ for(auto p:{GridPosition{0,0,0},GridPosition{1,0,0},GridPosition{0,0,1},GridPosition{1,0,1}})assert(ensureRegion(w,p));
+ assert(setBlock(w,8,10,8,BlockType::Stone));assert(setBlock(w,8,5,8,BlockType::Torch));
+ LocalLighting asynchronous,reference;RendererState a,r;const TerrainRegionSet* currentSource=&fixture;
+ const auto roof=[](GLuint texture){std::vector<float> out(RoofSide*RoofSide);glBindTexture(GL_TEXTURE_2D,texture);glGetTexImage(GL_TEXTURE_2D,0,GL_RED,GL_FLOAT,out.data());return out;};
+ const auto field=[](GLuint texture){std::vector<LightPixel> out(LightCellCount);glBindTexture(GL_TEXTURE_3D,texture);glGetTexImage(GL_TEXTURE_3D,0,GL_RGBA,GL_UNSIGNED_BYTE,out.data());return out;};
+ const auto settle=[&](std::array<double,3> eye,bool held){
+  for(int i=0;i<2000;++i){assert(asynchronous.updateAsync(a,w,currentSource,eye,held,false,.15,1,0));assert(asynchronous.asyncPending<=1);if(!asynchronous.asyncPending&&asynchronous.roofReady)break;std::this_thread::sleep_for(std::chrono::milliseconds(1));}
+  assert(!asynchronous.asyncPending&&asynchronous.roofReady);reference.invalidateAll();assert(reference.update(r,w,currentSource,eye,held,true));
+  assert(roof(a.skyRoofTexture)==roof(r.skyRoofTexture));assert(field(a.localLightTexture)==field(r.localLightTexture));
+ };
+ assert(asynchronous.update(a,w,&fixture,{8,5,8},true,true));const auto warmRoof=roof(a.skyRoofTexture);const auto warmField=field(a.localLightTexture);
+ assert(asynchronous.updateAsync(a,w,&fixture,{8,5,8},true,false,.15));assert(asynchronous.roofReady&&!asynchronous.asyncPending&&roof(a.skyRoofTexture)==warmRoof&&field(a.localLightTexture)==warmField);
+ // The first asynchronous publication reuses the synchronous seed and is byte-identical.
+ settle({12,5,8},true);assert(asynchronous.workerJobs>0&&asynchronous.workerReads<RoofSide*RoofSide);
+ // Every procedural setting participates in worker cache identity.
+ auto settings=fixture.settings;
+ for(int change=0;change<4;++change){
+  if(change==0)++settings.seed;else if(change==1)++settings.minimumSurfaceY;else if(change==2)settings.maximumSurfaceY+=2;else settings=terrainPreset(TerrainProfile::Meadow,1337);
+  TerrainRegionSet changedSettings(settings);currentSource=&changedSettings;settle({12,5,8},true);
+ }
+ currentSource=&fixture;
+ asynchronous.invalidateAll();
+ assert(asynchronous.updateAsync(a,w,&fixture,{8,5,8},true,true,.15,1,0));assert(asynchronous.asyncPending==1); // One of four regions copied: no deep snapshot on the frame.
+ assert(setBlock(w,8,12,8,BlockType::Stone));asynchronous.invalidate({8,12,8}); // Edit during snapshot preparation.
+ settle({8,5,8},true);const auto old=roof(a.skyRoofTexture);
+ assert(asynchronous.updateAsync(a,w,&fixture,{12,5,8},true,false,.15,64,0)); // Submit a warm shift.
+ assert(setBlock(w,8,12,8,BlockType::Air));asynchronous.invalidate({8,12,8}); // Edit while worker is running/completed.
+ assert(setBlock(w,8,5,8,BlockType::Air));asynchronous.invalidate({8,5,8});
+ assert(asynchronous.updateAsync(a,w,&fixture,{12,5,8},false,true,.15,1,0));
+ reference.invalidateAll();assert(reference.update(r,w,&fixture,{12,5,8},false,true));
+ assert(field(a.localLightTexture)==field(r.localLightTexture)); // Removed/held-off RGB is current immediately, independent of roof work.
+ assert(!asynchronous.roofReady&&asynchronous.roofCoverageRetained);auto masked=roof(a.skyRoofTexture);std::size_t changed=0;for(std::size_t i=0;i<old.size();++i)changed+=old[i]!=masked[i];assert(changed<=1);
+ settle({12,5,8},false);assert(asynchronous.cancelledJobs+asynchronous.staleJobs>=1);
+ const auto cancellations=asynchronous.cancelledJobs;
+ for(int frame=0;frame<100;++frame){assert(asynchronous.updateAsync(a,w,&fixture,{12+frame/60.*10,5,8},true,false,1./60));assert(asynchronous.asyncPending<=1);std::this_thread::sleep_for(std::chrono::milliseconds(1));}
+ settle({12+99/60.*10,5,8},true);assert(asynchronous.cancelledJobs==cancellations); // Camera targets do not cancel ordinary work.
+ assert(asynchronous.updateAsync(a,w,&fixture,{-64,5,32},false,true,0));assert(a.skyTransition==1&&!a.previousLightTexture);settle({-64,5,32},false);
+ asynchronous.invalidateAll();assert(asynchronous.updateAsync(a,w,&fixture,{-64,5,32},false,true,0));asynchronous.release(); // Shutdown an outstanding immutable job.
+ reference.release();std::cout<<"Async roof GPU equivalence passed: snapshot/edit revisions, cancelled cache repair, signed teleport, immediate current RGB and bounded shutdown\n";
+}
+
 void testBoundedRoof(){
  TerrainRegionSet fixture;auto& w=fixture.active;assert(ensureRegion(w,{0,0,0}));
  for(int z=0;z<16;++z)for(int x=0;x<16;++x)assert(setBlock(w,x,10,z,BlockType::Stone));
@@ -230,7 +274,7 @@ int main(int argc,char** argv){
  assert(renderer.skyTransition==1); // No stale sky survives any geometry edit.
  assert(light.update(renderer,world,&fixture,{80,5,9},false,false,0));
  assert(renderer.skyTransition==1); // Large teleports reset bounded presentation history.
- testLightingContinuity(renderer);testBoundedRoof();
+ testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();
  hud.release();torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);testHeldTorchFrames(argc==2?argv[1]:nullptr);testTorchOrbit();testCaveReadability(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();
  std::cout<<"Torch/cave/held-source GPU regression passed\n";
 }

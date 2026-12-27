@@ -335,7 +335,7 @@ foreach(target voxel exploration_benchmark terrain_gpu_tests wide_world_benchmar
  endif()
 endforeach()
 
-target_sources(voxel_features PRIVATE src/render/WaterEffects.cpp)
+target_sources(voxel_features PRIVATE src/render/WaterEffects.cpp src/render/RoofWorker.cpp)
 foreach(target voxel exploration_benchmark terrain_gpu_tests wide_world_benchmark underground_benchmark)
  if(TARGET ${target})
   target_sources(${target} PRIVATE src/render/WaterEffectRenderer.cpp)
