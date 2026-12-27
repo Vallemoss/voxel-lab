@@ -80,7 +80,7 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  lastFieldMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-fieldStart).count()-lastRoofMilliseconds;
  auto uploadStart=std::chrono::steady_clock::now();
  if(moved&&ready&&!cancelHistory&&transitionSeconds>=.15){
-  std::swap(volumeTexture,previousTexture);
+  std::swap(volumeTexture,previousTexture);std::swap(volumeAllocated,previousAllocated);
   r.previousLightTexture=previousTexture;r.previousLightMinimum=r.localLightMinimum;
   transitionSeconds=0;r.skyTransition=0;
  }
@@ -90,7 +90,7 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_WRAP_R,GL_CLAMP_TO_EDGE);
  // Reserve bit 4 of sky for occupancy; the four 0..15 light channels stay intact.
  for(std::size_t i=0;i<field.cells.size();++i)if(field.blocked[i])field.cells[i][0]|=16;
- glTexImage3D(GL_TEXTURE_3D,0,GL_RGBA8,LightSide,LightSide,LightSide,0,GL_RGBA,GL_UNSIGNED_BYTE,field.cells.data());
+ if(!volumeAllocated){glTexImage3D(GL_TEXTURE_3D,0,GL_RGBA8,LightSide,LightSide,LightSide,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);volumeAllocated=true;}glTexSubImage3D(GL_TEXTURE_3D,0,0,0,0,LightSide,LightSide,LightSide,GL_RGBA,GL_UNSIGNED_BYTE,field.cells.data());
  lastUploadMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-uploadStart).count();
  const auto roofAnchor=workAnchor.value_or(anchor);
  GridPosition roofMinimum{roofAnchor.x-RoofSide/2,0,roofAnchor.z-RoofSide/2};
@@ -102,7 +102,7 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
   }
   uploadStart=std::chrono::steady_clock::now();
   glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,roofTexture);parameters(GL_TEXTURE_2D);
-  glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,RoofSide,RoofSide,0,GL_RED,GL_FLOAT,data.data());lastRoofMinimum=roofMinimum;roofPublicationNeeded=false;roofReady=true;roofCoverageRetained=true;
+  if(!roofAllocated){glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,RoofSide,RoofSide,0,GL_RED,GL_FLOAT,nullptr);roofAllocated=true;}glTexSubImage2D(GL_TEXTURE_2D,0,0,0,RoofSide,RoofSide,GL_RED,GL_FLOAT,data.data());lastRoofMinimum=roofMinimum;roofPublicationNeeded=false;roofReady=true;roofCoverageRetained=true;
   lastUploadMilliseconds+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-uploadStart).count();
  }
  // Evict only columns outside the current visibility footprint.
@@ -121,9 +121,9 @@ bool LocalLighting::conservative(RendererState& r,GridPosition anchor,bool full)
  if(!roofTexture)glGenTextures(1,&roofTexture);
  std::vector<LightPixel> dark(LightCellCount);
  glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_3D,volumeTexture);parameters(GL_TEXTURE_3D);glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_WRAP_R,GL_CLAMP_TO_EDGE);
- glTexImage3D(GL_TEXTURE_3D,0,GL_RGBA8,LightSide,LightSide,LightSide,0,GL_RGBA,GL_UNSIGNED_BYTE,dark.data());
+ if(!volumeAllocated){glTexImage3D(GL_TEXTURE_3D,0,GL_RGBA8,LightSide,LightSide,LightSide,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);volumeAllocated=true;}glTexSubImage3D(GL_TEXTURE_3D,0,0,0,0,LightSide,LightSide,LightSide,GL_RGBA,GL_UNSIGNED_BYTE,dark.data());
  glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,roofTexture);parameters(GL_TEXTURE_2D);
- if(full){roofReady=false;roofCoverageRetained=false;std::vector<float> roof(RoofSide*RoofSide,float(INT_MAX));glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,RoofSide,RoofSide,0,GL_RED,GL_FLOAT,roof.data());}
+ if(full){roofReady=false;roofCoverageRetained=false;std::vector<float> roof(RoofSide*RoofSide,float(INT_MAX));if(!roofAllocated){glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,RoofSide,RoofSide,0,GL_RED,GL_FLOAT,nullptr);roofAllocated=true;}glTexSubImage2D(GL_TEXTURE_2D,0,0,0,RoofSide,RoofSide,GL_RED,GL_FLOAT,roof.data());}
  else for(auto p:editedRoofs){const auto x=static_cast<long long>(p[0])-lastRoofMinimum.x,z=static_cast<long long>(p[1])-lastRoofMinimum.z;const float unknown=float(INT_MAX);if(x>=0&&x<RoofSide&&z>=0&&z<RoofSide){roofReady=false;glTexSubImage2D(GL_TEXTURE_2D,0,int(x),int(z),1,1,GL_RED,GL_FLOAT,&unknown);}}
  const auto m=worldToRenderPoint({double(anchor.x-16),double(anchor.y-16),double(anchor.z-16)});
  const auto rm=worldToRenderPoint({double(anchor.x-RoofSide/2),0,double(anchor.z-RoofSide/2)});
@@ -203,7 +203,7 @@ bool LocalLighting::updateAsync(RendererState& r,const World& world,const Terrai
   else{
    std::vector<float> data(result->heights.size());for(std::size_t i=0;i<data.size();++i)data[i]=float(worldToRenderPoint({0.,double(result->heights[i]),0.})[1]);
    const auto upload=std::chrono::steady_clock::now();glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,roofTexture);parameters(GL_TEXTURE_2D);
-   glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,RoofSide,RoofSide,0,GL_RED,GL_FLOAT,data.data());lastUploadMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-upload).count();
+   if(!roofAllocated){glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,RoofSide,RoofSide,0,GL_RED,GL_FLOAT,nullptr);roofAllocated=true;}glTexSubImage2D(GL_TEXTURE_2D,0,0,0,RoofSide,RoofSide,GL_RED,GL_FLOAT,data.data());lastUploadMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-upload).count();
    lastRoofMinimum={result->anchor.x-RoofSide/2,0,result->anchor.z-RoofSide/2};const auto min=worldToRenderPoint({double(lastRoofMinimum.x),0.,double(lastRoofMinimum.z)});
    r.skyRoofMinimum={float(min[0]),float(min[2])};publishedRoofs=std::move(result->heights);roofReady=true;roofCoverageRetained=true;roofPublicationNeeded=false;
    completionSeconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-asyncStarted).count();glActiveTexture(GL_TEXTURE0);
@@ -250,4 +250,4 @@ bool LocalLighting::updateAsync(RendererState& r,const World& world,const Terrai
  lastBuildMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();
  return ok&&glGetError()==GL_NO_ERROR;
 }
-void LocalLighting::release(){invalidateWorker(true);roofWorker.reset();workerSeeded=false;workerSettings.reset();workerProcedural.reset();workerEdits.clear();publishedRoofs.clear();glDeleteTextures(1,&volumeTexture);glDeleteTextures(1,&previousTexture);glDeleteTextures(1,&roofTexture);volumeTexture=previousTexture=roofTexture=0;transitionSeconds=.15;roofs.clear();cellChunks.clear();ready=false;workAnchor.reset();localAnchor.reset();requestedAnchor.reset();roofQueue.clear();roofReady=false;roofCoverageRetained=false;pendingColumns=0;asyncPending=0;conservativeNeeded=true;roofPublicationNeeded=true;editedRoofs.clear();}
+void LocalLighting::release(){invalidateWorker(true);roofWorker.reset();workerSeeded=false;workerSettings.reset();workerProcedural.reset();workerEdits.clear();publishedRoofs.clear();glDeleteTextures(1,&volumeTexture);glDeleteTextures(1,&previousTexture);glDeleteTextures(1,&roofTexture);volumeTexture=previousTexture=roofTexture=0;volumeAllocated=previousAllocated=roofAllocated=false;transitionSeconds=.15;roofs.clear();cellChunks.clear();ready=false;workAnchor.reset();localAnchor.reset();requestedAnchor.reset();roofQueue.clear();roofReady=false;roofCoverageRetained=false;pendingColumns=0;asyncPending=0;conservativeNeeded=true;roofPublicationNeeded=true;editedRoofs.clear();}

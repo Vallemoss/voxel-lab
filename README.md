@@ -38,7 +38,8 @@ Runtime regression series are automated with `python tools/run_runtime_series.py
 
 
 
-Current performance/terrain milestone: **3.164**. Vegetation and waterfall effects retain geometric instance-buffer capacity and skip identical instance lists. Existing GL objects and CPU list capacity are reused; shrinking or empty lists update draw counts without reallocating storage. Upload counts and bytes remain available per feature buffer. [Implementation and validation](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution).
+
+Current performance/terrain milestone: **3.165**. Sky propagation seeds only cells that can improve a neighbor; emission sources remain active. Existing 3D light and roof textures retain storage across updates and history swaps. The field still rebuilds synchronously when required; incremental multi-edit propagation remains future work. [Implementation and validation](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution).
 
 ## Build and run on Windows
 

@@ -16,6 +16,7 @@ inline constexpr int RoofSide=RoofWorkerSide;
 // Main-thread owner. Caches column visibility independently from dynamic emission.
 class LocalLighting {
  GLuint volumeTexture=0,previousTexture=0,roofTexture=0;
+ bool volumeAllocated=false,previousAllocated=false,roofAllocated=false;
  double transitionSeconds=.15;
  std::map<std::array<int,2>,int> roofs;
  std::map<ChunkKey,Chunk> cellChunks;

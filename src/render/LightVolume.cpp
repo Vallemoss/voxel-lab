@@ -31,10 +31,20 @@ LightVolume buildLightVolume(GridPosition minimum,const LightRead& read,const Sk
    if(isTorch(cell.type))v={v[0],TorchEmission[0],TorchEmission[1],TorchEmission[2]};
    if(cell.type==BlockType::Lava)v={v[0],15,7,1};
    if(held&&samePosition(p,*held)&&!solid[i]){v[1]=TorchEmission[0];v[2]=TorchEmission[1];v[3]=TorchEmission[2];}
-   if(v[0]||v[1])queue.push_back(i);
+
   }
  }
  constexpr int d[6][3]{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+ // Direct sky cells already hold their maximum. Only a lit frontier can
+ // improve a neighbor; emission sources always seed all four channels.
+ for(int z=0;z<LightSide;++z)for(int y=0;y<LightSide;++y)for(int x=0;x<LightSide;++x){
+  const int i=index(x,y,z);const auto& value=result.cells[i];bool seed=value[1]||value[2]||value[3];
+  if(value[0]&&!seed)for(const auto& delta:d){
+   const int xx=x+delta[0],yy=y+delta[1],zz=z+delta[2];if(!in(xx,yy,zz))continue;
+   const int j=index(xx,yy,zz);if(!solid[j]&&result.cells[j][0]+1<value[0]){seed=true;break;}
+  }
+  if(seed)queue.push_back(i);
+ }
  while(!queue.empty()){
   const int i=queue.front();queue.pop_front();++result.propagationSteps;
   const int x=i%LightSide,y=(i/LightSide)%LightSide,z=i/(LightSide*LightSide);
