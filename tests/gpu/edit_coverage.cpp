@@ -52,6 +52,9 @@ void testNativeEditCoverage(){
  auto pixels=[&]{drawFrame(r,c,{},960,540);std::vector<unsigned char> p(960*540*4);glReadPixels(0,0,960,540,GL_RGBA,GL_UNSIGNED_BYTE,p.data());return p;};
  r.horizonFogEnd=50;const auto before=pixels();const auto coverage=r.horizonCoverage.fallback;
  const GridPosition edit{-4,121,39};assert(setBlock(w,edit.x,edit.y,edit.z,BlockType::Air));assert(refreshVolumeEdit(r,source,edit));invalidateHorizon(r.horizon,edit);
+ r.asyncHorizonEnabled=true;
+ assert(updateHorizonRenderer(r,source.settings,center,eye,12,1,0));
+ assert(r.horizonCoverage.fallback>=coverage&&r.horizonFogEnd==50&&!r.horizon.dirty.empty());
  auto lookup=[&](HorizonKey k)->std::optional<HorizonUploadStamp>{auto it=r.horizonMeshes.find(k);if(it==r.horizonMeshes.end())return {};auto& t=it->second;return HorizonUploadStamp{t.serial,t.step,!t.exteriorHeightfield,bool(t.vao&&t.vbo&&t.ebo)};};
  const auto legacy=inspectHorizonCoverage(r.horizon,lookup);const auto current=inspectHorizonCoverage(r.horizon,lookup,[&](HorizonKey k){return currentVolumeColumn(r,k,source.settings,&source);});
  assert(legacy.fallback==-1&&current.fallback>=coverage&&!r.horizon.dirty.empty());

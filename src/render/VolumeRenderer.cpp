@@ -37,6 +37,8 @@ bool replace(std::vector<GpuChunkMesh>& meshes,const TerrainRegionSet& source,Ch
 }
 bool currentVolumeColumn(const RendererState& r,HorizonKey key,const TerrainSettings& settings,const TerrainRegionSet* source){
  if(!source||r.volumeSource!=source||!r.volumeSettings||!hasSignedTerrain(settings.profile))return false;
+ const auto& actual=source->settings;
+ if(actual.seed!=settings.seed||actual.profile!=settings.profile||actual.minimumSurfaceY!=settings.minimumSurfaceY||actual.maximumSurfaceY!=settings.maximumSurfaceY)return false;
  const auto& s=*r.volumeSettings;
  if(s.seed!=settings.seed||s.profile!=settings.profile||s.minimumSurfaceY!=settings.minimumSurfaceY||s.maximumSurfaceY!=settings.maximumSurfaceY)return false;
  auto current=r.volumeColumnRevisions.find(key),committed=r.volumeCommittedRevisions.find(key);
