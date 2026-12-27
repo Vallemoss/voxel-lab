@@ -95,7 +95,7 @@ int main(int argc,char* argv[]) {
     if (command.help) {
         std::cout
             << "Usage: voxel.exe [options]\n"
-            << "  --world natural|plains-v2|highlands-v2|wilds|plains|highlands|\n"
+            << "  --world geology|natural|plains-v2|highlands-v2|wilds|plains|highlands|\n"
             << "          classic|uplands|strata|hollows|frontier|frontier-legacy|reaches\n"
             << "  --seed N                         Unsigned 32-bit seed\n"
             << "  --texture-quality low|medium|high (alias: --textures; default: low)\n"

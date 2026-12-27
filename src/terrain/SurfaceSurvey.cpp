@@ -4,6 +4,7 @@
 
 #include "SurfaceSurvey.hpp"
 #include "LandscapeFields.hpp"
+#include "GeologyFields.hpp"
 #include <array>
 #include <limits>
 #include <algorithm>
@@ -14,7 +15,9 @@ SurfaceSurvey inspectSurface(const TerrainSettings& settings,int x,int z) {
  const auto mode=settings.profile==TerrainProfile::Plains?BiomeMode::Plains:
      settings.profile==TerrainProfile::Highlands?BiomeMode::Highlands:BiomeMode::Natural;
  result.fields=sampleBiomeFields(settings.seed,x,z,mode);
- if(isLandscapeTerrain(settings.profile)){
+ if(isGeologicalTerrain(settings.profile)){
+  const auto f=sampleGeologyFields(settings.seed,x,z);result.fields.height=f.height;result.fields.highlandWeight=f.highlandWeight;result.fields.moisture=f.moisture;result.fields.temperature=f.temperature;result.fields.biome=f.highlandWeight>=128?SurfaceBiome::Highlands:SurfaceBiome::Plains;result.fields.outcropHeight=0;result.fields.drySwale=f.drainageCandidate;
+ }else if(isLandscapeTerrain(settings.profile)){
   const auto mode2=settings.profile==TerrainProfile::Meadow?BiomeMode::Plains:settings.profile==TerrainProfile::Crags?BiomeMode::Highlands:BiomeMode::Natural;
   const auto f=sampleLandscapeFields(settings.seed,x,z,mode2);
   result.fields.height=f.height;result.fields.highlandWeight=f.highlandWeight;result.fields.moisture=f.moisture;result.fields.temperature=f.temperature;

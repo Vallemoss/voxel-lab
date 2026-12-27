@@ -1,0 +1,64 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#include "GeologyFields.hpp"
+#include "NoiseFields.hpp"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdlib>
+namespace {
+std::int64_t divide(std::int64_t p,int scale){auto q=p/scale;if(p%scale<0)--q;return q;}
+std::uint32_t mix(std::uint32_t n){n^=n>>16;n*=0x7feb352du;n^=n>>15;n*=0x846ca68bu;return n^(n>>16);}
+std::uint32_t hash(std::uint32_t seed,std::int64_t x,std::int64_t z){return mix(seed^mix(std::uint32_t(x))^mix(std::uint32_t(z)+0xb71ad23u));}
+int smooth(int t){t=std::clamp(t,0,256);return t*t*(768-2*t)/(256*256);}
+}
+WatershedNode watershedNode(std::uint32_t seed,std::int64_t cx,std::int64_t cz){
+ const auto bx=divide(cx,8),bz=divide(cz,8);auto basin=hash(seed^0x91627u,bx,bz);
+ const auto ox=bx*8+2+int(basin%4),oz=bz*8+2+int((basin>>4)%4);
+ auto h=hash(seed^0x7a913u,cx,cz);WatershedNode n;
+ n.cellX=cx;n.cellZ=cz;n.x=cx*256+80+int(h%97);n.z=cz*256+80+int((h>>8)%97);
+ n.rank=int(std::abs(cx-ox)+std::abs(cz-oz));n.waterY=4+int((basin>>12)%5)+n.rank*2;
+ n.terminal=n.rank==0;n.parentX=cx;n.parentZ=cz;
+ if(!n.terminal){if(cx!=ox&&(cz==oz||(h&1)))n.parentX+=cx>ox?-1:1;else n.parentZ+=cz>oz?-1:1;}
+ return n;
+}
+GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z){
+ GeologyFields f;
+ const int region=gradientNoise2D(seed^0x56193u,x,z,2048);
+ f.highlandWeight=smooth((region-22000)*256/22000);
+ f.province=f.highlandWeight<80?0:f.highlandWeight<192?1:2;
+ f.lithology=gradientNoise2D(seed^0x831c1u,x,z,768)*3/NoiseOne;
+ f.moisture=std::clamp(gradientNoise2D(seed^0x8a615u,x,z,512)*255/NoiseOne,0,255);
+ const int ridge=NoiseOne-std::abs(2*fractalNoise2D(seed^0x72a91u,x,z,512,3)-NoiseOne);
+ const int hills=(fractalNoise2D(seed^0x49311u,x,z,192,3)-32768)/2600;
+ const int broad=(gradientNoise2D(seed^0x18173u,x,z,1024)-32768)/3200;
+ // Continuous province blends: low rolling foothills and long folded crests, no height bands.
+ const int relief=18+int(std::int64_t(ridge)*ridge*88/NoiseOne/NoiseOne);
+ f.height=56+broad+hills+relief*f.highlandWeight/256;
+ auto cx=divide(x,256),cz=divide(z,256);
+ int best=INT32_MAX;std::int64_t bestKey=INT64_MAX;
+ for(auto d:std::array<std::array<int,2>,5>{{{0,0},{1,0},{-1,0},{0,1},{0,-1}}}){
+  auto node=watershedNode(seed,cx+d[0],cz+d[1]);
+  // Nodes in neighboring catchments never import a river across the dry divide.
+  if(divide(node.cellX,8)!=divide(cx,8)||divide(node.cellZ,8)!=divide(cz,8))continue;
+  if(node.terminal){auto dx=std::int64_t(x)-node.x,dz=std::int64_t(z)-node.z;f.basinDistance=int(std::sqrt(double(dx*dx+dz*dz)));}
+  auto parent=watershedNode(seed,node.parentX,node.parentZ);
+  const auto vx=parent.x-node.x,vz=parent.z-node.z,len=vx*vx+vz*vz;
+  const auto t=len?std::clamp<std::int64_t>(((std::int64_t(x)-node.x)*vx+(std::int64_t(z)-node.z)*vz)*65536/len,0,65536):0;
+  const auto dx=(std::int64_t(x)-node.x)*65536-vx*t,dz=(std::int64_t(z)-node.z)*65536-vz*t;
+  const int distance=int(std::sqrt(double(dx*dx+dz*dz))/65536.0);
+  const auto key=node.cellZ*16777216+node.cellX;
+  if(distance<best||(distance==best&&key<bestKey)){best=distance;bestKey=key;f.waterY=node.waterY+int(std::int64_t(parent.waterY-node.waterY)*t/65536);}
+ }
+ f.riverDistance=best;
+ // A broad continuous valley embeds the drainage into the same height function.
+ // Outer catchment edges remain untouched because nodes and links are inset >=80 blocks.
+ const int valley=smooth((72-best)*256/64);
+ const int bed=f.waterY-3+std::max(0,best-5)/3;
+ f.height-=std::max(0,f.height-bed)*valley/256;
+ f.height=std::clamp(f.height,-200,200);f.drainageCandidate=best<=8;
+ f.temperature=std::clamp(100+gradientNoise2D(seed^0x51c17u,x,z,1024)*100/NoiseOne-f.height/2,0,255);
+ return f;
+}

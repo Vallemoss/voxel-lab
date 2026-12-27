@@ -1,0 +1,20 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+// See LICENSE for local-use permissions and redistribution restrictions.
+
+#pragma once
+#include <cstdint>
+// Controlled endorheic prototype: 8x8 feature cells per independent catchment.
+inline constexpr int WatershedCellSize=256,WatershedCatchmentCells=8;
+struct WatershedNode {
+ std::int64_t cellX=0,cellZ=0,x=0,z=0,parentX=0,parentZ=0;
+ int rank=0,waterY=0;
+ bool terminal=false;
+};
+WatershedNode watershedNode(std::uint32_t seed,std::int64_t cellX,std::int64_t cellZ);
+struct GeologyFields {
+ int height=0,highlandWeight=0,moisture=0,temperature=0,lithology=0,province=0;
+ int riverDistance=10000,waterY=0,basinDistance=10000;
+ bool drainageCandidate=false;
+};
+GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z);

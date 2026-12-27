@@ -5,6 +5,7 @@
 #include "TerrainChunk.hpp"
 #include "Climate.hpp"
 #include "LandscapeFields.hpp"
+#include "GeologyFields.hpp"
 #include "NoiseFields.hpp"
 #include "BiomeFields.hpp"
 #include "ViewDistance.hpp"
@@ -123,6 +124,7 @@ const char* terrainName(TerrainProfile profile) {
         case TerrainProfile::Natural:return "natural";
         case TerrainProfile::Meadow:return "plains-v2";
         case TerrainProfile::Crags:return "highlands-v2";
+        case TerrainProfile::Geology:return "geology";
     }
     return "invalid";
 }
@@ -146,6 +148,7 @@ bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height
     if (settings.minimumSurfaceY==settings.maximumSurfaceY) {
         height=settings.minimumSurfaceY;return true;
     }
+    if(isGeologicalTerrain(settings.profile)) {height=std::clamp(sampleGeologyFields(settings.seed,x,z).height,settings.minimumSurfaceY,settings.maximumSurfaceY);return true;}
     if(isLandscapeTerrain(settings.profile)) {
         height=std::clamp(sampleLandscapeFields(settings.seed,x,z,biomeMode(settings.profile)).height,settings.minimumSurfaceY,settings.maximumSurfaceY);return true;
     }
@@ -188,6 +191,7 @@ bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height
 
 namespace {
 BlockType groundSurface(const TerrainSettings& s,int x,int z,int height) {
+    if(isGeologicalTerrain(s.profile))return height<=1?BlockType::Sand:BlockType::Grass;
     if(isLandscapeTerrain(s.profile)) {
         if(height<=1)return BlockType::Sand;
         const auto fields=sampleLandscapeFields(s.seed,x,z,biomeMode(s.profile));

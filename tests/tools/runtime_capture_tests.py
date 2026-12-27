@@ -48,6 +48,8 @@ class CaptureContracts(unittest.TestCase):
             self.assertEqual(summary.load_capture(directory)["lighting"]["minimum_coverage"], -1)
             second = summary.load_capture(directory); second["metadata"]["coverage_contract"] = "gpu_presented_v2"
             with self.assertRaises(ValueError): summary.compare_configuration([capture, second])
+            second = summary.load_capture(directory); second["metadata"]["world"] = "geology"; second["metadata"]["profile"] = "14"
+            with self.assertRaises(ValueError): summary.compare_configuration([capture, second])
             second = summary.load_capture(directory); second["metadata"]["lighting"] = "local_33_roof_209"
             with self.assertRaises(ValueError): summary.compare_configuration([capture, second])
             path.write_text(path.read_text().replace(",startup,", ",unknown,"))

@@ -436,3 +436,5 @@ endif()
 target_sources(voxel_terrain PRIVATE src/terrain/LandformSurvey.cpp)
 add_executable(landform_survey tools/landform_survey.cpp)
 target_link_libraries(landform_survey PRIVATE voxel_terrain)
+
+target_sources(voxel_terrain PRIVATE src/terrain/GeologyFields.cpp)
