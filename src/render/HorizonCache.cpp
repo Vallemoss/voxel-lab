@@ -21,6 +21,13 @@ bool completeRing(const HorizonCache& c,int r){
 }
 void updateCoverage(HorizonCache& c){while(c.coverage<c.radius&&completeRing(c,c.coverage+1))++c.coverage;}
 }
+int surfaceHorizonStep(int ring,int retainedStep){
+ if(ring<=8)return 1;
+ if(retainedStep==1&&ring<=10)return 1;
+ if(ring<=16)return 2;
+ if(retainedStep==2&&ring<=18)return 2;
+ return 4;
+}
 bool requestHorizon(HorizonCache& c,const TerrainSettings& settings,int x,int z,int radius) {
  constexpr int bound=std::numeric_limits<int>::max()/16-40;
  if(!validViewDistance(radius)||!validTerrainSettings(settings)||x < -bound||x>bound||z < -bound||z>bound)return false;
@@ -30,8 +37,9 @@ bool requestHorizon(HorizonCache& c,const TerrainSettings& settings,int x,int z,
   std::vector<HorizonRequest> queue;queue.reserve((2*radius+1)*(2*radius+1));
   for(int dz=-radius;dz<=radius;++dz)for(int dx=-radius;dx<=radius;++dx){
    const int ring=std::max(std::abs(dx),std::abs(dz));
-   const int step=c.wantVolume?4:ring<=8?1:ring<=16?2:4;
    HorizonKey key{x+dx,z+dz};auto old=c.tiles.find(key);
+   const int retained=!changed&&old!=c.tiles.end()?old->second.mesh.step:0;
+   const int step=c.wantVolume?4:surfaceHorizonStep(ring,retained);
    if(changed||old==c.tiles.end()||old->second.mesh.step!=step||c.dirty.contains(key))queue.push_back({key,step});
   }
   std::sort(queue.begin(),queue.end(),[&](auto a,auto b){
@@ -83,7 +91,7 @@ bool commitHorizonMesh(HorizonCache& c,HorizonRequest request,std::uint64_t revi
 
 int desiredHorizonStep(const HorizonCache& c,HorizonKey key){
  const auto ring=std::max(std::abs(std::int64_t(key[0])-c.centerX),std::abs(std::int64_t(key[1])-c.centerZ));
- return c.volumeMode?4:ring<=8?1:ring<=16?2:4;
+ auto old=c.tiles.find(key);return c.volumeMode?4:surfaceHorizonStep(int(ring),old!=c.tiles.end()?old->second.mesh.step:0);
 }
 bool horizonTileReady(const HorizonCache& c,HorizonKey key,bool desiredLod){
  if(!c.initialized||c.dirty.contains(key))return false;

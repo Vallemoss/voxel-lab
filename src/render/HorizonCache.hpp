@@ -35,3 +35,6 @@ bool commitHorizonMesh(HorizonCache&,HorizonRequest,std::uint64_t revision,Horiz
 // Ready means the requested LOD, representation and source revision, not presence.
 int desiredHorizonStep(const HorizonCache&,HorizonKey);
 bool horizonTileReady(const HorizonCache&,HorizonKey,bool desiredLod=true);
+
+// Retain finer surface detail for two extra rings; never retain coarser detail near the camera.
+int surfaceHorizonStep(int ring,int retainedStep=0);

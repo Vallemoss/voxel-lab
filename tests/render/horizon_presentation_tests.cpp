@@ -22,10 +22,13 @@ int run(){
  assert(cache.tiles.at({0,0}).serial==compatibleSerial&&cache.tiles.at({0,0}).preparedRevision==cache.revision);
  assert(advanceHorizon(cache,3,0)==HorizonProgress::Pending);assert(inspect().presented==12);
  assert(requestHorizon(cache,settings,0,0,12));assert(cache.coverage==12&&inspect().presented==12);
- // Moving changes ring8->9 LOD: old meshes remain fallback but cannot certify target coverage.
+ // Ring8->9 retains finer detail. Newly exposed outer columns still require uploads.
  assert(requestHorizon(cache,settings,1,0,12));state=inspect();assert(state.prepared<12&&state.presented<12&&state.fallback>=state.presented);
  const auto oldSerial=cache.tiles.at({-8,0}).serial;finish();state=inspect();assert(state.prepared==12&&state.presented<12);
- assert(cache.tiles.at({-8,0}).serial!=oldSerial);uploadAll();assert(inspect().presented==12);
+ assert(cache.tiles.at({-8,0}).serial==oldSerial);uploadAll();assert(inspect().presented==12);
+ // Beyond the retention band, a new coarse upload must receive a new stamp.
+ assert(requestHorizon(cache,settings,3,0,12));finish();assert(cache.tiles.at({-8,0}).serial!=oldSerial);uploadAll();assert(inspect().presented==12);
+ assert(requestHorizon(cache,settings,1,0,12));finish();uploadAll();assert(inspect().presented==12);
  auto key=HorizonKey{1,0};uploaded[key].step=4;assert(inspect().presented==-1);uploadAll();uploaded[key].resident=false;assert(inspect().presented==-1);uploadAll();
  // Dirty edits withdraw both target and fallback coverage immediately, before replanning.
  invalidateHorizon(cache,{16,0,0});assert(inspect().presented==-1&&inspect().prepared==-1&&inspect().fallback==-1);

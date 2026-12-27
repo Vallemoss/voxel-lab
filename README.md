@@ -40,7 +40,8 @@ Runtime regression series are automated with `python tools/run_runtime_series.py
 
 
 
-Current performance/terrain milestone: **3.166**. Live admission reduces native slice uploads and horizon job polling/submission when foreground work is active or preceding host work reaches 4 ms. Each stage retains a positive progress allowance; lighting and physical correctness are never deferred. Native mesh jobs acquire their own halo to avoid a separate frame round trip per auxiliary column. Existing horizon/roof workers remain separate bounded owners. [Implementation and validation](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution).
+
+Current performance/terrain milestone: **3.167**. Surface LOD retains existing finer meshes for two extra chunk rings, reducing boundary rebuilds and visible oscillation. It never retains coarser detail inside the nominal high-detail range. Complete native ownership, revision-certified resident coverage, water/material seam rules and visibility fog remain authoritative. [Implementation and validation](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution).
 
 ## Build and run on Windows
 
