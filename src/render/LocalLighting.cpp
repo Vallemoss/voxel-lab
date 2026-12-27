@@ -28,7 +28,7 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  for(double v:eye)if(!std::isfinite(v)||v<INT_MIN+128.0||v>INT_MAX-128.0)return false;
  GridPosition center{int(std::floor(eye[0]+.5)),int(std::floor(eye[1]+.5)),int(std::floor(eye[2]+.5))};
  GridPosition anchor{int(std::floor(eye[0]/4))*4,int(std::floor(eye[1]/4))*4,int(std::floor(eye[2]/4))*4};
- GridPosition minimum{anchor.x-16,anchor.y-16,anchor.z-16};
+ GridPosition minimum=held?GridPosition{center.x-16,center.y-16,center.z-16}:GridPosition{anchor.x-16,anchor.y-16,anchor.z-16};
  const std::optional<GridPosition> hand=held?std::optional<GridPosition>{center}:std::nullopt;
  if(!std::isfinite(activeSeconds)||activeSeconds<0)return false;
  transitionSeconds=std::min(.15,transitionSeconds+activeSeconds);
@@ -37,7 +37,7 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  if(cancelHistory){transitionSeconds=.15;r.previousLightTexture=0;}
  // Queue rapid ordinary anchor changes until the previous sky presentation settles.
  // RGB can still rebuild at every held-source cell inside this retained anchor.
- if(ready&&!cancelHistory&&transitionSeconds<.15)minimum=lastMinimum;
+ if(!held&&ready&&!cancelHistory&&transitionSeconds<.15)minimum=lastMinimum;
  r.skyTransition=float(transitionSeconds/.15);
  const bool moved=!ready||!samePosition(lastMinimum,minimum);
  const bool changedHand=hand.has_value()!=lastHeld.has_value()||(hand&&lastHeld&&!samePosition(*hand,*lastHeld));
@@ -79,7 +79,7 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  auto field=buildLightVolume(minimum,read,sky,hand);propagationSteps=field.propagationSteps;
  lastFieldMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-fieldStart).count()-lastRoofMilliseconds;
  auto uploadStart=std::chrono::steady_clock::now();
- if(moved&&ready&&!cancelHistory){
+ if(moved&&ready&&!cancelHistory&&transitionSeconds>=.15){
   std::swap(volumeTexture,previousTexture);
   r.previousLightTexture=previousTexture;r.previousLightMinimum=r.localLightMinimum;
   transitionSeconds=0;r.skyTransition=0;

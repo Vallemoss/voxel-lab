@@ -728,7 +728,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_3D,renderer.staticLightIndex);
     setFluidAnimations(renderer);
     glUniform1i(renderer.exteriorLocation,GL_FALSE);glUniform1i(renderer.distantLocation,GL_FALSE);
-    const auto sun=sampleSun(renderer.environment.clock.phase);
+    const auto sun=sampleCelestialLighting(renderer.environment.clock.phase);
     const auto fog=horizonFogBands(renderer.environment,renderer.horizonEnabled,
         renderer.horizonEnabled&&renderer.horizon.volumeMode,renderer.horizonCoverage.requested,renderer.horizonFogEnd);
     glUniform1i(renderer.fogLocation,fog.enabled);

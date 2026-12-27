@@ -25,7 +25,7 @@ void testSignedLightCache(){
    std::array<double,3> eye{-65.-step*4,160.-step*40,3.-step*4};const auto before=light.sourceChunkReads;
    assert(light.update(renderer,source.active,&source,eye,true,false));assert(light.sourceChunkReads-before<=27&&light.cachedCellChunks()<=27);
    if(step!=0&&step!=6&&step!=10)continue;
-   GridPosition minimum{int(std::floor(eye[0]/4))*4-16,int(std::floor(eye[1]/4))*4-16,int(std::floor(eye[2]/4))*4-16};
+   GridPosition minimum{int(std::floor(eye[0]+.5))-16,int(std::floor(eye[1]+.5))-16,int(std::floor(eye[2]+.5))-16};
    std::map<ChunkKey,Chunk> oracleChunks;
    auto expected=buildLightVolume(minimum,[&](GridPosition p){const auto a=splitBlockPosition(p);const ChunkKey k{a.chunk.x,a.chunk.y,a.chunk.z};auto it=oracleChunks.find(k);if(it==oracleChunks.end()){Chunk c;assert(readTerrainVisualChunk(source,a.chunk,c));it=oracleChunks.emplace(k,std::move(c)).first;}return BlockQuery{BlockQueryStatus::Available,getChunkBlock(it->second,a.local.x,a.local.y,a.local.z)};},[&](int x,int z){return sampleSkyRoofColumn(source.active,&source,x,z);},GridPosition{int(std::floor(eye[0]+.5)),int(std::floor(eye[1]+.5)),int(std::floor(eye[2]+.5))});
    for(std::size_t i=0;i<expected.cells.size();++i)if(expected.blocked[i])expected.cells[i][0]|=16;
@@ -253,7 +253,7 @@ int main(int argc,char** argv){
   int xx=int(rp[0]-renderer.localLightMinimum[0]),yy=int(rp[1]-renderer.localLightMinimum[1]),zz=int(rp[2]-renderer.localLightMinimum[2]);
   return pixels[xx+LightSide*(yy+LightSide*zz)][1];
  };
- assert(level(0,4,8)==14);assert(setBlock(world,-1,4,8,BlockType::Air));light.invalidate({-1,4,8});
+ assert(level(0,4,8)==TorchEmission[0]-1);assert(setBlock(world,-1,4,8,BlockType::Air));light.invalidate({-1,4,8});
  assert(light.update(renderer,world,&fixture,{8,5,9},false,true));assert(level(0,4,8)==0);
  camera.position={eye[0],eye[1],eye[2]};camera.yawDegrees=-100;camera.pitchDegrees=-8;
  // Blocking queries measure scoped GPU work, not gameplay FPS.
@@ -284,16 +284,30 @@ int main(int argc,char** argv){
  assert(renderer.skyTransition==0&&renderer.previousLightTexture);
  const auto fadingMinimum=renderer.localLightMinimum;
  assert(light.update(renderer,world,&fixture,{20,5,9},true,false,.075));
- assert(std::abs(renderer.skyTransition-.5f)<.0001f&&renderer.localLightMinimum==fadingMinimum);
+ assert(std::abs(renderer.skyTransition-.5f)<.0001f&&renderer.localLightMinimum!=fadingMinimum);
  assert(light.update(renderer,world,&fixture,{20,5,9},true,false,0));
  assert(std::abs(renderer.skyTransition-.5f)<.0001f); // Inactive time contributes nothing.
  assert(light.update(renderer,world,&fixture,{20,5,9},true,false,.075));
- assert(renderer.skyTransition==0&&renderer.previousLightMinimum==fadingMinimum);
+ assert(renderer.skyTransition==1);
  light.invalidate({7,10,7});
  assert(light.update(renderer,world,&fixture,{20,5,9},false,true,0));
  assert(renderer.skyTransition==1); // No stale sky survives any geometry edit.
  assert(light.update(renderer,world,&fixture,{80,5,9},false,false,0));
  assert(renderer.skyTransition==1); // Large teleports reset bounded presentation history.
+ {
+  World air;for(int z:{-1,0})for(int y:{-1,0})for(int x:{-1,0})assert(ensureRegion(air,{x,y,z}));
+  LocalLighting centered;RendererState cr;
+  for(double coordinate:{-4.1,-.1,3.9,7.9}){
+   const std::array<double,3> eye{coordinate,coordinate,coordinate};
+   assert(centered.update(cr,air,nullptr,eye,true,true));
+   std::vector<LightPixel> values(LightCellCount);glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_3D,cr.localLightTexture);glGetTexImage(GL_TEXTURE_3D,0,GL_RGBA,GL_UNSIGNED_BYTE,values.data());
+   for(int axis=0;axis<3;++axis)for(int sign:{-1,1})for(int distance=0;distance<=14;++distance){
+    int p[3]={16,16,16};p[axis]+=sign*distance;assert(values[p[0]+33*(p[1]+33*p[2])][1]==std::max(0,14-distance));
+   }
+  }
+  centered.release();glActiveTexture(GL_TEXTURE0);
+  std::cout<<"Held light GPU levels14..1 and zero at14 retained at signed fractional anchors"<<'\n';
+ }
  testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();testSignedLightCache();testScopedLightEdits();testNativeEditCoverage();testStaticLighting(argc==2?argv[1]:nullptr);
  hud.release();torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);testHeldTorchFrames(argc==2?argv[1]:nullptr);testTorchOrbit();testCaveReadability(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();
  std::cout<<"Torch/cave/held-source GPU regression passed\n";

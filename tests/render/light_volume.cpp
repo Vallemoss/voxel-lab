@@ -5,6 +5,7 @@
 #include "TestHarness.hpp"
 #include "render/LightVolume.hpp"
 #include <cassert>
+#include <algorithm>
 #include <limits>
 namespace {int lightTest(){
  bool source=true;
@@ -15,10 +16,10 @@ namespace {int lightTest(){
  };
  const SkyRead sealed=[](int,int){return 200;};
  auto a=buildLightVolume({-16,-16,-16},read,sealed);
- assert(a.sample({-2,0,0})[1]==15&&a.sample({-3,0,0})[1]==14);
+ assert(a.sample({-2,0,0})[1]==14&&a.sample({-3,0,0})[1]==13);
  assert(a.sample({1,0,0})[1]==0&&a.sample({-2,0,0})[0]==0);
  source=false;auto b=buildLightVolume({-16,-16,-16},read,sealed);assert(b.sample({-2,0,0})[1]==0);
- auto c=buildLightVolume({-16,-16,-16},read,sealed,GridPosition{-2,0,0});assert(c.sample({-3,0,0})[1]==14);
+ auto c=buildLightVolume({-16,-16,-16},read,sealed,GridPosition{-2,0,0});assert(c.sample({-3,0,0})[1]==13);
  auto d=buildLightVolume({-16,-16,-16},read,[](int,int){return -100;});assert(d.sample({-2,0,0})[0]==15);
  auto unknown=buildLightVolume({-16,-16,-16},[](GridPosition){return BlockQuery{};},sealed,GridPosition{0,0,0});
  assert(unknown.sample({0,0,0})[1]==0&&a.sample({100,0,0})==LightPixel{});
@@ -57,4 +58,8 @@ namespace {int torchEmissionTest(){
  const auto held=buildLightVolume({-16,-16,-16},air,sky,GridPosition{0,0,0});
  const auto placed=buildLightVolume({-16,-16,-16},[](GridPosition p){return BlockQuery{BlockQueryStatus::Available,samePosition(p,{0,0,0})?BlockType::Torch:BlockType::Air};},sky);
  assert(held.cells==placed.cells);
+ for(int axis=0;axis<3;++axis)for(int sign:{-1,1})for(int distance=0;distance<=15;++distance){
+  GridPosition p;int* v[3]={&p.x,&p.y,&p.z};*v[axis]=distance*sign;
+  assert(held.sample(p)[1]==std::max(0,14-distance));
+ }
  return 0;}const bool emissionReg=test_harness::add("held_and_placed_torch_emission_identical",torchEmissionTest);}

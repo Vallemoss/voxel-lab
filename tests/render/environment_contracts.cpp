@@ -30,6 +30,9 @@ const bool registered=test_harness::add("day_clock",run);
 namespace voxel_tests::solar_lighting {
 int run(){
 auto noon=sampleSun(.5);assert(noon.direction[1]>.99);
+auto moon=sampleCelestialLighting(0);assert(moon.direction[1]>.99&&moon.color[2]>moon.color[0]&&moon.ambient[0]<.1);
+auto solar=sampleCelestialLighting(.5);assert(solar.direction==noon.direction&&solar.color==noon.color);
+assert(moon.color[0]>0&&moon.color[0]<solar.color[0]);
 auto dawn=sampleSun(.25);assert(dawn.direction[1]<.001);
 Environment e;assert(!e.effectsEnabled && e.lightingEnabled);
 return 0;

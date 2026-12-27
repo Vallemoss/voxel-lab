@@ -121,7 +121,7 @@ void TorchRenderer::draw(const CameraState& c,int width,int height,bool held,dou
  const auto projection=glm::perspectiveRH_NO(glm::radians(scene?scene->verticalFovDegrees:45.f),float(width)/height,scene?scene->nearPlane:.1f,scene?scene->farPlane:100.f);
  const auto view=glm::lookAtRH(c.position,c.position+cameraForward(c),c.worldUp);
  glUseProgram(program);
- const auto sun=sampleSun(scene?scene->environment.clock.phase:.5);
+ const auto sun=sampleCelestialLighting(scene?scene->environment.clock.phase:.5);
  glUniform1i(glGetUniformLocation(program,"voxelLight"),2);glUniform1i(glGetUniformLocation(program,"skyRoofs"),3);glUniform1i(glGetUniformLocation(program,"previousVoxelLight"),4);
  glUniform1i(glGetUniformLocation(program,"staticLightPages"),5);glUniform1i(glGetUniformLocation(program,"staticLightIndex"),6);glUniform1i(glGetUniformLocation(program,"staticLightReady"),scene&&scene->staticLightReady);
  if(scene){glUniform3fv(glGetUniformLocation(program,"staticLightMinimum"),1,scene->staticLightMinimum.data());glActiveTexture(GL_TEXTURE5);glBindTexture(GL_TEXTURE_2D_ARRAY,scene->staticLightPages);glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_3D,scene->staticLightIndex);glActiveTexture(GL_TEXTURE0);}
