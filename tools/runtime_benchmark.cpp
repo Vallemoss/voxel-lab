@@ -9,6 +9,7 @@
 #include "render/HorizonFog.hpp"
 #include "render/TorchRenderer.hpp"
 #include "render/VolumeRenderer.hpp"
+#include "render/LiveWorkBudget.hpp"
 #include "render/HorizonRenderer.hpp"
 #include "render/FeatureRenderer.hpp"
 #include "render/WaterEffectRenderer.hpp"
@@ -98,8 +99,8 @@ int main(int argc,char** argv){
   glfwPollEvents();collect(false);auto a=Clock::now();
   double x=moving?double(f)/60*speed:0;auto eye=vertical?std::array<double,3>{-65,160.-400.*std::clamp(double(f-60)/std::max(1,frames-180),0.,1.),-65}:eyeAt(x);if(shaft){CollisionVector sampled;assert(playerEyePosition(body,sampled));eye=sampled;}else body.feet={eye[0],eye[1]-body.eyeHeight,eye[2]};
   auto status=advanceTerrainLoading(loading,stream,r,body,nullptr,{0,shaft?physics.verticalVelocity:0,0});if(status!=StreamStatus::Stable&&status!=StreamStatus::Preparing&&status!=StreamStatus::Ready&&status!=StreamStatus::Updated)std::cerr<<"ROUTE_STATUS "<<int(status)<<" frame "<<f<<" x "<<x<<" y "<<eye[1]<<"\n";assert(status==StreamStatus::Stable||status==StreamStatus::Preparing||status==StreamStatus::Ready||status==StreamStatus::Updated);
-  auto b=Clock::now();const auto physicsBegin=Clock::now();PlayerPhysicsResult simulation;if(shaft){simulation=advancePlayerPhysics(stream.regions.active,body,physics,{},false,f>=60?1./60:0);assert(simulation.status==PlayerPhysicsStatus::Completed);CollisionVector sampled;assert(playerEyePosition(body,sampled));eye=sampled;}const double physicsMs=ms(physicsBegin,Clock::now());const auto nativeBegin=Clock::now();assert(updateVolumeRenderer(r,stream.regions,stream.center,eye,NativeLiveSliceBudget,NativeLiveBudgetMilliseconds));auto c=Clock::now();const auto workerStart=r.horizonWorkerBuildMilliseconds;const auto jobsStart=r.horizonCompletedJobs;const auto staleStart=r.horizonStaleJobs;
-  assert(updateHorizonRenderer(r,stream.regions.settings,stream.center,eye,radius,horizonWorkBudget(r.horizon,loading.job.has_value()),1./60));auto d=Clock::now();
+  auto b=Clock::now();const auto physicsBegin=Clock::now();PlayerPhysicsResult simulation;if(shaft){simulation=advancePlayerPhysics(stream.regions.active,body,physics,{},false,f>=60?1./60:0);assert(simulation.status==PlayerPhysicsStatus::Completed);CollisionVector sampled;assert(playerEyePosition(body,sampled));eye=sampled;}const double physicsMs=ms(physicsBegin,Clock::now());const auto nativeBegin=Clock::now();const auto liveBudget=liveWorkBudget(ms(a,nativeBegin),loading.job.has_value());assert(updateVolumeRenderer(r,stream.regions,stream.center,eye,liveBudget.nativeSlices,NativeLiveBudgetMilliseconds));auto c=Clock::now();const auto workerStart=r.horizonWorkerBuildMilliseconds;const auto jobsStart=r.horizonCompletedJobs;const auto staleStart=r.horizonStaleJobs;
+  assert(updateHorizonRenderer(r,stream.regions.settings,stream.center,eye,radius,liveBudget.horizonJobs,1./60));auto d=Clock::now();
   assert(updateSurfaceFeatures(r,stream.regions,eye));auto e=Clock::now();assert(updateWaterEffects(r,stream.regions.active,eye));auto g=Clock::now();
   bool dirty=f==0||status==StreamStatus::Updated;const char* event=f==0?"cold":"none";bool held=!events||(f/120)%2==0;
   if(events&&shaft&&(f==30||f==600)){

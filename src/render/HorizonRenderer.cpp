@@ -54,16 +54,18 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
   try{
    if(!r.horizonWorker)r.horizonWorker=std::make_unique<HorizonWorker>();
    if(r.horizonDispatchRevision!=c.revision){r.horizonDispatchRevision=c.revision;r.horizonDispatchCursor=c.cursor;}
-   while(auto result=r.horizonWorker->poll()){
+   for(std::size_t polled=0;polled<budget;++polled){
+    auto result=r.horizonWorker->poll();if(!result)break;
     r.horizonWorkerBuildMilliseconds+=result->buildMilliseconds;++r.horizonCompletedJobs;
     if(result->revision!=c.revision){++r.horizonStaleJobs;continue;}
     if(!commitHorizonMesh(c,{result->key,result->step},result->revision,std::move(result->mesh)))return false;
    }
-   while(r.horizonDispatchCursor<c.queue.size()&&r.horizonWorker->outstanding()<2){
+   std::size_t submitted=0;
+   while(submitted<budget&&r.horizonDispatchCursor<c.queue.size()&&r.horizonWorker->outstanding()<2){
     auto request=c.queue[r.horizonDispatchCursor];
     auto snapshot=c.source?snapshotHorizonSource(*c.source,request.key):nullptr;
     if(!r.horizonWorker->submit({request.key,request.step,c.volumeMode,c.revision,c.settings,std::move(snapshot)}))break;
-    ++r.horizonDispatchCursor;
+    ++r.horizonDispatchCursor;++submitted;
    }
   }catch(...){return false;}
  }else if(advanceHorizon(c,budget)==HorizonProgress::Failed)return false;
