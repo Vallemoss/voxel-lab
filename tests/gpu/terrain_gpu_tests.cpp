@@ -382,6 +382,17 @@ int main(int argc, char** argv) {
         assert(image(renderer,camera)!=after);auto grid=drawFrame(renderer,camera,{},320,180);assert(grid.lineVerticesSubmitted==208);
         renderer.showChunkBorders=false;assert(image(renderer,camera)==after);
         for(const auto& [key,tile]:renderer.horizonMeshes){(void)key;assert(tile.vao&&tile.vbo&&tile.ebo&&tile.bytes>0);}
+        // Moving one chunk invalidates desired LOD ring8, while resident compatible
+        // ring11 remains complete. Safety fog must not collapse to the desired ring7.
+        renderer.horizonFogEnd=160; // Previously settled presentation over the complete resident scene.
+        auto shiftedEye=player.feet;shiftedEye[0]+=16;
+        assert(updateHorizonRenderer(renderer,stream.regions.settings,stream.center,shiftedEye,12,1,1));
+        assert(renderer.horizonCoverage.presented==7&&renderer.horizonCoverage.fallback==11&&renderer.horizonFogEnd==160);
+        renderer.environment.effectsEnabled=true;renderer.environment.fogEnabled=true;image(renderer,camera);
+        float residentRange[2]{};glGetUniformfv(renderer.shaderProgram,renderer.readinessFogRangeLocation,residentRange);assert(residentRange[1]==160);
+        invalidateHorizon(renderer.horizon,{int(shiftedEye[0]),0,int(shiftedEye[2])});
+        assert(updateHorizonRenderer(renderer,stream.regions.settings,stream.center,shiftedEye,12,1,1));
+        assert(renderer.horizonCoverage.fallback<11&&renderer.horizonFogEnd<160);
         assert(glGetError()==GL_NO_ERROR);
         std::ofstream output(argv[2],std::ios::binary);output.write(reinterpret_cast<const char*>(after.data()),after.size());output.close();assert(output);
         shutdownRenderer(renderer);assert(renderer.horizonMeshes.empty());assert(glGetError()==GL_NO_ERROR);

@@ -82,7 +82,7 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  const auto high=worldToRenderPoint({((double(detailedCenter.x)+1.0)*32)-0.5,y1,((double(detailedCenter.z)+1.0)*32)-0.5});
  for(int i=0;i<3;++i){r.detailedMin[i]=float(low[i]);r.detailedMax[i]=float(high[i]);}
  const double nearDistance=std::min({eye[0]-(double(detailedCenter.x)-1.0)*32+0.5,(double(detailedCenter.x)+1.0)*32-0.5-eye[0],eye[2]-(double(detailedCenter.z)-1.0)*32+0.5,(double(detailedCenter.z)+1.0)*32-0.5-eye[2]});
- const float limit=horizonFogLimit(radius,r.horizonCoverage.presented,eye[0]-chunk.x*16.0,eye[2]-chunk.z*16.0,nearDistance);
+ const float limit=horizonFogLimit(radius,verifiedResidentHorizonCoverage(r.horizonCoverage),eye[0]-chunk.x*16.0,eye[2]-chunk.z*16.0,nearDistance);
  r.horizonFogEnd=approachHorizonFog(r.horizonFogEnd,limit,elapsedSeconds);
  r.horizonEnabled=true;r.farPlane=float((radius+3)*16);return true;
 }

@@ -11,7 +11,7 @@ from pathlib import Path
 import statistics
 
 FIELDS = ("frame_ms", "loading_ms", "volume_ms", "horizon_ms", "plants_ms", "water_ms", "draw_ms", "swap_ms", "gpu_ms")
-CONFIG = ("renderer", "build", "width", "height", "radius", "plants", "frames", "moving", "route_speed", "paced", "render_target", "events", "lighting", "seed", "fov", "async_horizon", "scope", "lighting_mode", "warm_lighting", "coverage_contract", "world", "profile")
+CONFIG = ("renderer", "build", "width", "height", "radius", "plants", "frames", "moving", "route_speed", "paced", "render_target", "events", "lighting", "seed", "fov", "async_horizon", "scope", "lighting_mode", "warm_lighting", "coverage_contract", "world", "profile", "fog_policy")
 
 def summarize(values):
     values = sorted(values)
@@ -25,7 +25,7 @@ def load_capture(directory, require_clean=False):
     directory = Path(directory)
     metadata = dict(line.split("=", 1) for line in (directory / "metadata.txt").read_text(encoding="utf-8").splitlines())
     metadata.setdefault("paced", "0")
-    for key, value in (("events", "0"), ("lighting", "excluded"), ("seed", "1337"), ("fov", "45"), ("async_horizon", "legacy_unspecified"), ("scope", "legacy_partial_camera_survey"), ("lighting_mode", "synchronous"), ("warm_lighting", "0"), ("coverage_contract", "cpu_prepared_v1"), ("world", "natural"), ("profile", "11")):
+    for key, value in (("events", "0"), ("lighting", "excluded"), ("seed", "1337"), ("fov", "45"), ("async_horizon", "legacy_unspecified"), ("scope", "legacy_partial_camera_survey"), ("lighting_mode", "synchronous"), ("warm_lighting", "0"), ("coverage_contract", "cpu_prepared_v1"), ("world", "natural"), ("profile", "11"), ("fog_policy", "legacy_unspecified")):
         metadata.setdefault(key, value)
     metadata.setdefault("render_target", "default_window")
     for field in ("revision", "state", *CONFIG):

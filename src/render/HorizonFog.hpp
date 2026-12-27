@@ -5,10 +5,14 @@
 #pragma once
 #include "terrain/ViewDistance.hpp"
 #include "Environment.hpp"
+#include "HorizonCoverage.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
-// This readiness bound describes presented geometry, independently of atmosphere.
+// Compatible resident fallback has the same current source/representation and
+// verified GPU upload, even while its requested LOD replacement is pending.
+inline int verifiedResidentHorizonCoverage(const HorizonCoverageState& coverage){return std::max(coverage.presented,coverage.fallback);}
+// This readiness bound describes verified resident geometry, independently of atmosphere.
 // Shrinking coverage withdraws it immediately; expansion approaches the safe limit.
 inline float horizonFogLimit(int radius,int coverage,double localX,double localZ,double detailedDistance) {
  if(!validViewDistance(radius)||!std::isfinite(localX)||!std::isfinite(localZ)||!std::isfinite(detailedDistance))return 0.25f;
