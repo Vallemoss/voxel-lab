@@ -13,6 +13,7 @@ void collectMotion(PlayerMoveResult& total, const PlayerMoveResult& part) {
     for (int axis = 0; axis < 3; ++axis) {
         total.applied[axis] += part.applied[axis];
         total.blocked[axis] = total.blocked[axis] || part.blocked[axis];
+        total.unknown[axis] = total.unknown[axis] || part.unknown[axis];
     }
     if (part.lastCollision.status != CollisionStatus::Clear) total.lastCollision = part.lastCollision;
     total.status = part.status;
@@ -56,6 +57,15 @@ void pausePlayerPhysics(PlayerPhysicsState& state) {
     invalidatePlayerHistory(state);
 }
 
+void setPlayerFlying(PlayerPhysicsState& state, bool enabled) {
+    if (state.flying == enabled) return;
+    state.flying = enabled;
+    state.verticalVelocity = 0;
+    state.grounded = false;
+    state.support = GroundSupport::None;
+    pausePlayerPhysics(state);
+}
+
 PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player, PlayerPhysicsState& state,
     const CollisionVector& horizontalVelocity, bool jumpPressed, double frameSeconds, std::size_t maxCells) {
     PlayerPhysicsResult result;
@@ -64,7 +74,9 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
         || state.verticalVelocity > PlayerJumpSpeed || !std::isfinite(state.accumulator)
         || state.accumulator < 0.0 || state.accumulator >= PlayerPhysicsTick) return result;
     for (double value : horizontalVelocity) if (!std::isfinite(value)) return result;
-    if (horizontalVelocity[1] != 0.0
+    if (state.flying) {
+        if (std::hypot(horizontalVelocity[0],horizontalVelocity[1],horizontalVelocity[2]) > PlayerFlightSpeed + 1e-6) return result;
+    } else if (horizontalVelocity[1] != 0.0
         || std::hypot(horizontalVelocity[0], horizontalVelocity[2]) > PlayerSprintSpeed + 1e-6) return result;
 
     PlayerBody candidate = player;
@@ -84,12 +96,12 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
         static_cast<std::size_t>(std::floor((next.accumulator + 1e-12) / PlayerPhysicsTick)));
     for (std::size_t tick = 0; tick < ticks; ++tick) {
         const PlayerBody previous = candidate;
-        if (!updateSupport(world, candidate, next, result.motion, maxCells)) {
+        if (!next.flying && !updateSupport(world, candidate, next, result.motion, maxCells)) {
             result.status = PlayerPhysicsStatus::SupportFailed;
             result.motion.applied = {};
             return result;
         }
-        if (next.jumpPending) {
+        if (next.jumpPending && !next.flying) {
             if (next.grounded) {
                 next.verticalVelocity = PlayerJumpSpeed;
                 next.grounded = false;
@@ -98,10 +110,12 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
             }
             next.jumpPending = false; // No air jump, landing buffer or automatic repeat
         }
-        next.verticalVelocity = std::max(-PlayerFallSpeedLimit,
+        if (next.flying) { next.verticalVelocity = 0; next.grounded = false; next.support = GroundSupport::None; next.jumpPending = false; }
+        else next.verticalVelocity = std::max(-PlayerFallSpeedLimit,
             next.verticalVelocity - PlayerGravity * PlayerPhysicsTick);
         const auto movement = movePlayer(world, candidate,
-            {horizontalVelocity[0] * PlayerPhysicsTick, next.verticalVelocity * PlayerPhysicsTick,
+            {horizontalVelocity[0] * PlayerPhysicsTick,
+             (next.flying ? horizontalVelocity[1] : next.verticalVelocity) * PlayerPhysicsTick,
              horizontalVelocity[2] * PlayerPhysicsTick}, maxCells);
         collectMotion(result.motion, movement);
         if (movement.status != PlayerMoveStatus::Completed) {
@@ -109,8 +123,9 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
             result.motion.applied = {};
             return result;
         }
-        if (movement.blocked[1]) next.verticalVelocity = 0.0;
-        if (!updateSupport(world, candidate, next, result.motion, maxCells)) {
+        // Unknown streaming space blocks displacement without erasing fall momentum.
+        if (movement.blocked[1] && !movement.unknown[1]) next.verticalVelocity = 0.0;
+        if (!next.flying && !updateSupport(world, candidate, next, result.motion, maxCells)) {
             result.status = PlayerPhysicsStatus::SupportFailed;
             result.motion.applied = {};
             return result;

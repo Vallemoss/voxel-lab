@@ -24,6 +24,6 @@ struct TerrainLoading {
 bool rebaseTerrainEdit(TerrainLoading&,const GridPosition&,BlockType before,BlockType after);
 
 StreamStatus advanceTerrainLoading(TerrainLoading& loading, TerrainStream& stream, RendererState& renderer,
-                                   const PlayerBody& player, LoadingTimings* timings=nullptr);
+                                   const PlayerBody& player, LoadingTimings* timings=nullptr, const CollisionVector& velocity={});
 
 #endif

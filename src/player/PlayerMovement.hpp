@@ -17,6 +17,7 @@ struct PlayerMoveResult {
     PlayerMoveStatus status = PlayerMoveStatus::InvalidInput;
     CollisionVector applied{};
     std::array<bool, 3> blocked{};
+    std::array<bool, 3> unknown{}; // Per-axis missing-region contacts, distinct from solids.
     CollisionResult lastCollision{CollisionStatus::Clear, {}, BlockType::Air, 0};
     std::size_t queriedCells = 0;
 };

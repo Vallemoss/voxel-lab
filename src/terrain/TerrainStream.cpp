@@ -7,6 +7,7 @@
 
 #include <limits>
 #include <algorithm>
+#include <cmath>
 #include <new>
 
 namespace {
@@ -171,6 +172,18 @@ StreamStatus resetTerrainStream(TerrainStream& stream, PlayerBody& player) {
     }
     stream.blockedTarget.reset();
     return StreamStatus::Updated;
+}
+
+PlayerBody terrainLookaheadPlayer(const TerrainStream& stream,const PlayerBody& player,const CollisionVector& velocity) {
+    PlayerBody predicted=player;
+    if(!hasSignedTerrain(stream.regions.settings.profile))return predicted;
+    for(double v:velocity)if(!std::isfinite(v))return predicted;
+    const double low[3]={(stream.center.x-1.0)*32-.5,stream.center.y*32.0-.5,(stream.center.z-1.0)*32-.5};
+    for(int a=0;a<3;++a){const double inset=a==1?0:player.width*.5;
+        predicted.feet[a]=std::clamp(player.feet[a]+velocity[a],low[a]+inset+.01,
+            low[a]+64-(a==1?player.height:inset)-.01);
+    }
+    return predicted;
 }
 
 StreamStatus terrainDestination(TerrainStream& stream, const PlayerBody& player, GridPosition& target) {

@@ -14,11 +14,13 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven 3D terrain streaming, safe spawn, back-face culling and frustum culling.
 - A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
-- 129 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
+- 130 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
 Checkpoints 3.145-3.154 add measured roof-worker updates, GPU-verified LOD/resident coverage, separate fog bands and an opt-in geological generator with contextual soil, static watersheds and sparse habitats. Initial roof loading and the local light field still have synchronous costs; temporary conservative coverage and distant-water presentation differences remain documented. [Evidence and limits](https://github.com/Vallemoss/voxel-lab/wiki/Lighting-Coverage-and-Geology) record the scoped results; [hotbar and torches](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) retain the authored artwork contracts.
 
 Checkpoints 3.155-3.157 bound signed local-light source reads, retain verified native coverage during edits and cache placed lighting in world-anchored fields across active/inactive regions. Held lighting remains local; source/page caps and pending work are explicit. Normal gameplay writes rotating schema-v2 diagnostics under `benchmark-results/sessions/`, preserving raw stalls, 14 stage timings and 23 static metrics. Controlled physical falls with Geology, seed 1337, view distance 32 and Low textures reach approximately Y=-240; incomplete far/roof coverage and measurement scope remain documented in the [evidence and limits](https://github.com/Vallemoss/voxel-lab/wiki/Lighting-Coverage-and-Geology#3157---persistent-placed-lights-and-controlled-fall-validation).
+
+Terrain shifts are staged across frames and use velocity lookahead; ready candidates publish only when the real player fits. Unknown contacts preserve fall momentum. [Movement and lighting regressions](https://github.com/Vallemoss/voxel-lab/wiki/Movement-and-Lighting-Regressions) document flight controls and validation.
 
 Terrain shifts are staged across frames. Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
@@ -58,7 +60,8 @@ Click once to capture the cursor. That click does not edit the world. Gravity co
 | Input | Action |
 | --- | --- |
 | WASD, mouse, Space | Walk at 6 blocks/s, look around and jump from the ground. |
-| Shift + movement | Sprint at 10 blocks/s; either Shift key works. |
+| Shift + movement | Sprint at 10 blocks/s on the ground; either Shift key works. |
+| Double-tap Space | Toggle collision-safe flight. Space ascends, Shift descends; combined speed is 10 blocks/s. |
 | Left / right click | Break or place one block per press while captured. |
 | 1–9 / mouse wheel | Select the nine-slot creative hotbar; slot 9 holds the torch. Names appear briefly after selection. |
 | Escape | Release the cursor. |

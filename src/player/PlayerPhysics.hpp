@@ -9,6 +9,7 @@
 
 constexpr double PlayerWalkSpeed = 6.0;
 constexpr double PlayerSprintSpeed = 10.0;
+constexpr double PlayerFlightSpeed = 10.0;
 constexpr double PlayerGravity = 20.0; // Downward acceleration, world units/s^2
 constexpr double PlayerJumpSpeed = 7.0; // Initial upward velocity, world units/s
 constexpr double PlayerFallSpeedLimit = 30.0;
@@ -30,6 +31,7 @@ struct PlayerPhysicsState {
     double verticalVelocity = 0.0;
     double accumulator = 0.0;
     bool grounded = false;
+    bool flying = false;
     bool jumpPending = false; // A press can wait for the next tick, not for landing
     GroundSupport support = GroundSupport::None;
     PlayerTickHistory history; // Two adjacent confirmed ticks, not two rendered frames
@@ -50,6 +52,8 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
     std::size_t maxCells = CollisionDefaultCellLimit);
 // Pause/resume drops partial time and queued presses, preserving vertical momentum
 void pausePlayerPhysics(PlayerPhysicsState& state);
+// Flight retains collision and clears momentum when toggled.
+void setPlayerFlying(PlayerPhysicsState& state, bool enabled);
 // A reset, resume, mode switch or external world change must not reuse an old visual path
 void invalidatePlayerHistory(PlayerPhysicsState& state);
 

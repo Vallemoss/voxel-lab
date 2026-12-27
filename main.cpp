@@ -371,6 +371,8 @@ int main(int argc,char* argv[]) {
             else std::cerr << "Reset rejected: spawn volume is blocked or unavailable" << '\n';
             pausePlayerPhysics(physics);
         }
+        if(input.flightChanged&&!input.resetRequested){setPlayerFlying(physics,input.flightEnabled);std::cout<<"Flight: "<<(physics.flying?"on":"off")<<'\n';}
+        if(input.resetRequested){input.flightEnabled=false;input.flightTap={};input.requestedVelocity={};}
         if (!input.mouseCaptured) physics.jumpPending = false;
         PlayerPhysicsResult simulation = advancePlayerPhysics(world, player, physics, input.requestedVelocity,
             input.jumpRequested && !input.resetRequested, input.resetRequested ? 0.0 : input.frameSeconds);
@@ -391,7 +393,8 @@ int main(int argc,char* argv[]) {
         stage(1);
         // Shift from the confirmed body before sampling the visual eye or accepting edits.
         if (terrain) {
-            const auto status = advanceTerrainLoading(loading, stream, renderer, player);
+            const auto status = advanceTerrainLoading(loading, stream, renderer, player,nullptr,
+                {input.requestedVelocity[0],physics.flying?input.requestedVelocity[1]:physics.verticalVelocity,input.requestedVelocity[2]});
             if (status == StreamStatus::Updated) {invalidatePlayerHistory(physics);torchSceneDirty=true;}
             if (status != streamStatus && status != StreamStatus::Stable && status != StreamStatus::Updated
                 && status != StreamStatus::Preparing && status != StreamStatus::Ready)
@@ -458,7 +461,7 @@ int main(int argc,char* argv[]) {
                 << " | blocked XYZ: " << motion.blocked[0] << motion.blocked[1] << motion.blocked[2]
                 << " | obstacle: " << obstacleLabel(motion.lastCollision.status)
                 << " | cell queries: " << motion.queriedCells
-                << " | grounded: " << physics.grounded << " | vy: " << physics.verticalVelocity
+                << " | flying: " << physics.flying << " | grounded: " << physics.grounded << " | vy: " << physics.verticalVelocity
                 << " | support: " << (physics.support == GroundSupport::Solid ? "solid" : physics.support == GroundSupport::Unknown ? "unknown" : "none")
                 << " | physics ticks: " << simulation.ticks << " | discarded seconds: " << simulation.discardedSeconds << '\n';
             std::cout << "View feet: " << view.body.feet[0] << ',' << view.body.feet[1] << ',' << view.body.feet[2]

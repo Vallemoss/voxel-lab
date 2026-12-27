@@ -32,9 +32,14 @@ bool rebaseTerrainEdit(TerrainLoading& loading,const GridPosition& position,Bloc
 }
 
 StreamStatus advanceTerrainLoading(TerrainLoading& loading, TerrainStream& stream, RendererState& renderer,
-                                   const PlayerBody& player, LoadingTimings* timings) {
+                                   const PlayerBody& player, LoadingTimings* timings, const CollisionVector& velocity) {
     GridPosition target;
-    const auto request = terrainDestination(stream, player, target);
+    auto request = terrainDestination(stream, player, target);
+    if(request==StreamStatus::Stable){
+        const auto predicted=terrainLookaheadPlayer(stream,player,velocity);
+        GridPosition future;
+        if(terrainDestination(stream,predicted,future)==StreamStatus::Preparing){target=future;request=StreamStatus::Preparing;}
+    }
     if (request != StreamStatus::Preparing || !stream.regions.active.changes.chunks.empty()) {
         if (loading.job) {
             loading.cancel();
@@ -70,10 +75,8 @@ StreamStatus advanceTerrainLoading(TerrainLoading& loading, TerrainStream& strea
         loading.cancel();
         return StreamStatus::MeshFailed;
     }
-    if (!terrainBodyFits(job.next.active, player)) {
-        loading.cancel();
-        return StreamStatus::UnsafePlayer;
-    }
+    // A prepared prediction may wait for the real body to enter the overlap.
+    if (!terrainBodyFits(job.next.active, player)) return StreamStatus::Ready;
 
     // No draw, simulation tick or allocating operation between these two commits.
     ScopedHostTime timer(timings?&timings->publication:nullptr);

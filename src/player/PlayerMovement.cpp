@@ -53,7 +53,7 @@ PlayerMoveResult movePlayer(const World& world, PlayerBody& player, const Collis
                 result.lastCollision = sweep.collision;result.status = PlayerMoveStatus::QueryFailed;return result;
             }
             if (sweep.collision.status != CollisionStatus::Clear) {
-                result.blocked[axis] = true;result.lastCollision = sweep.collision;
+                result.blocked[axis] = true;result.unknown[axis] = result.unknown[axis] || sweep.collision.status == CollisionStatus::RegionMissing;result.lastCollision = sweep.collision;
             }
             PlayerBody advanced = candidate;
             advanced.feet[axis] += sweep.distance;
@@ -75,7 +75,7 @@ PlayerMoveResult movePlayer(const World& world, PlayerBody& player, const Collis
                 result.queriedCells += check.queriedCells;
                 if (check.status == CollisionStatus::Clear) { accepted = true;break; }
                 if (check.status != CollisionStatus::Solid && check.status != CollisionStatus::RegionMissing) break;
-                result.blocked[axis] = true;result.lastCollision = check;
+                result.blocked[axis] = true;result.unknown[axis] = result.unknown[axis] || check.status == CollisionStatus::RegionMissing;result.lastCollision = check;
                 // Retract by a representable value; never expand a global collision tolerance
                 advanced.feet[axis] = std::nextafter(advanced.feet[axis], candidate.feet[axis]);
             }

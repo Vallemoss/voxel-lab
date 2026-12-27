@@ -71,7 +71,7 @@ class CaptureContracts(unittest.TestCase):
             directory = Path(temp); self.fixture(directory)
             first = summary.load_capture(directory)
             second = summary.load_capture(directory)
-            for key, value in (("route", "surface_camera"), ("route", "vertical_camera_y160_to_minus240_negative_xz"), ("route", "controlled_2x2_shaft_gravity_fall_y160_to_minus240"), ("physics", "fixed_tick_gravity_collision_terrain_stream"), ("texture_quality", "low")):
+            for key, value in (("native_start", "cold"), ("clock_phase", "0"), ("route", "surface_camera"), ("route", "vertical_camera_y160_to_minus240_negative_xz"), ("route", "controlled_2x2_shaft_gravity_fall_y160_to_minus240"), ("physics", "fixed_tick_gravity_collision_terrain_stream"), ("texture_quality", "low")):
                 second = summary.load_capture(directory); second["metadata"][key] = value
                 with self.assertRaises(ValueError): summary.compare_configuration([first, second])
             second = summary.load_capture(directory)

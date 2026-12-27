@@ -130,7 +130,11 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     }
     input.resetKeyWasDown = resetDown;
     if (!input.mouseCaptured) {
+        input.flightTap={};
         return;
+    }
+    if(flightDoubleTap(input.flightTap,jumpPressed,input.frameSeconds,captureWasActive&&!resetPressed)) {
+        input.flightEnabled=!input.flightEnabled;input.flightChanged=true;
     }
 
     double mouseX = 0.0;
@@ -139,11 +143,13 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     applyMouseLook(input, camera, mouseX, mouseY);
 
     // Ground-plane movement ignores pitch; only a fresh captured Space press requests a jump
-    input.jumpRequested = captureWasActive && input.mouseCaptured && !resetPressed && jumpPressed;
+    input.jumpRequested = captureWasActive && input.mouseCaptured && !resetPressed && jumpPressed && !input.flightChanged && !input.flightEnabled;
     const bool shiftDown=glfwGetKey(window,GLFW_KEY_LEFT_SHIFT)==GLFW_PRESS||glfwGetKey(window,GLFW_KEY_RIGHT_SHIFT)==GLFW_PRESS;
     const int forward=(glfwGetKey(window,GLFW_KEY_W)==GLFW_PRESS)-(glfwGetKey(window,GLFW_KEY_S)==GLFW_PRESS);
     const int strafe=(glfwGetKey(window,GLFW_KEY_D)==GLFW_PRESS)-(glfwGetKey(window,GLFW_KEY_A)==GLFW_PRESS);
-    input.requestedVelocity=horizontalMovement(glm::radians(double(camera.yawDegrees)),forward,strafe,shiftDown&&!viewDown);
+    input.requestedVelocity=input.flightEnabled
+        ? flightMovement(glm::radians(double(camera.yawDegrees)),forward,strafe,int(jumpDown)-int(shiftDown&&!viewDown))
+        : horizontalMovement(glm::radians(double(camera.yawDegrees)),forward,strafe,shiftDown&&!viewDown);
 
 }
 
@@ -168,6 +174,7 @@ void detachInput(GLFWwindow* window, InputState& input) {
     input.requestedVelocity = {};
     input.frameSeconds = 0.0;
     input.jumpRequested = false;
+    input.flightChanged=false;
     input.resetRequested = false;
     glfwSetScrollCallback(window,nullptr);
     glfwSetWindowFocusCallback(window, nullptr);
@@ -180,11 +187,13 @@ bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, dou
     input.requestedVelocity = {};
     input.frameSeconds = 0.0;
     input.jumpRequested = false;
+    input.flightChanged=false;
     input.resetRequested = false;
     if (input.focusLost) {
         setMouseCapture(window, input, false);
         input.focusLost = false;
         input.wasActive = false;
+        input.flightTap={};
     }
     const bool hasFocus = glfwGetWindowAttrib(window, GLFW_FOCUSED) == GLFW_TRUE;
     const bool minimized = glfwGetWindowAttrib(window, GLFW_ICONIFIED) == GLFW_TRUE;
@@ -192,6 +201,7 @@ bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, dou
         setMouseCapture(window, input, false);
         input.firstMouseSample = true;
         input.wasActive = false;
+        input.flightTap={};
         return false;
     }
     // Restart sampling and absorb activation input on resume

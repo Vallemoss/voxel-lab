@@ -49,6 +49,8 @@ struct TerrainTransition {
 };
 
 // Each step stages the snapshot, activates one region or checks one eviction candidate.
+// Predict within the current known window; publication still validates the actual body.
+PlayerBody terrainLookaheadPlayer(const TerrainStream&,const PlayerBody&,const CollisionVector& velocity);
 StreamStatus terrainDestination(TerrainStream& stream, const PlayerBody& player, GridPosition& target);
 StreamStatus prepareTerrainStep(const TerrainStream& stream, TerrainTransition& transition, double* generation=nullptr);
 bool terrainBodyFits(const World& world, const PlayerBody& player);

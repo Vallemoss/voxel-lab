@@ -7,7 +7,7 @@
 
 #include "player/BlockEditing.hpp"
 #include "player/Hotbar.hpp"
-#include "player/PlayerPhysics.hpp"
+#include "player/PlayerControls.hpp"
 #include "render/Environment.hpp"
 #include "terrain/ViewDistance.hpp"
 
@@ -31,6 +31,8 @@ struct InputState {
     double frameSeconds = 0.0; // Raw active time; the physics clock owns overload clamping
     bool jumpRequested = false;
     bool jumpKeyWasDown = false;
+    FlightTapState flightTap;
+    bool flightEnabled=false,flightChanged=false;
     bool effectsEnabled=true,dayCycleEnabled=true,lightingEnabled=true,fogEnabled=true,skyEnabled=true;
     std::array<bool,5> visualKeys{};
     int viewDistance=DefaultViewChunks;
