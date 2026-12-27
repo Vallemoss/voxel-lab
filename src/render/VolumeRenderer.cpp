@@ -90,7 +90,7 @@ bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPo
   // Prime one vertical column per live update, before a mesh can request its
   // five-column halo in one uninterruptible call. GPU ownership stays unchanged
   // until the complete 33-slice replacement is committed.
-  if(r.volumeCachingEnabled&&cpuBudgetMilliseconds>0) {
+  if(r.volumeCachingEnabled&&cpuBudgetMilliseconds>0&&hasSignedTerrain(source.settings.profile)) {
    const auto k=*r.volumePendingKey;
    for(auto d:{HorizonKey{0,0},HorizonKey{1,0},HorizonKey{-1,0},HorizonKey{0,1},HorizonKey{0,-1}}){
     bool complete=true;for(int y=-16;y<=16;++y)complete=complete&&r.volumeCpuCache.chunks.contains({k[0]+d[0],y,k[1]+d[1]});

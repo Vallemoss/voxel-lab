@@ -318,6 +318,13 @@ int main(int argc,char** argv){
    if(volumeWindowReady(budgeted,{0,4,0})){ready=true;break;}
   }
   assert(ready);releaseVolumeRenderer(budgeted);
+  TerrainRegionSet legacy(TerrainSettings{1337,0,0,TerrainProfile::Classic});RendererState classic;classic.exactRadiusChunks=1;
+  ready=false;for(int i=0;i<2048;++i){
+   assert(updateVolumeRenderer(classic,legacy,{0,0,0},{0,4,0},8,1));
+   if(volumeWindowReady(classic,{0,0,0})){ready=true;break;}
+  }
+  assert(ready);releaseVolumeRenderer(classic);
+  std::cout<<"Classic bounded native updates complete without signed-column priming"<<'\n';
   std::cout<<"Live native preparation primes at most one vertical column per update"<<'\n';
  }
  testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();testSignedLightCache();testScopedLightEdits();testNativeEditCoverage();testStaticLighting(argc==2?argv[1]:nullptr);
