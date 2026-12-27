@@ -6,11 +6,11 @@
 #include "Terrain.hpp"
 #include "BiomeFields.hpp"
 
-enum class SurfaceFeature {Grassland,Hillside,DrySwale,RockOutcrop,RockySlope,CaveEntrance};
+enum class SurfaceFeature {Grassland,Hillside,DrySwale,RockOutcrop,RockySlope,CaveEntrance,RiverChannel,TerminalBasin};
 struct SurfaceSurvey {
  bool supported=false;
  BiomeFields fields{};
- int height=0,slope=0;
+ int height=0,slope=0,waterHeight=0;
  BlockType surface=BlockType::Air;
  SurfaceFeature feature=SurfaceFeature::Grassland;
 };

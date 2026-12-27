@@ -5,6 +5,7 @@
 #include "LandformSurvey.hpp"
 #include "LandscapeFields.hpp"
 #include "GeologyFields.hpp"
+#include "GeologySoil.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -23,6 +24,7 @@ LandformSurvey surveyLandform(const TerrainSettings& s,int x,int z){
   f.slope=std::max(f.slope,std::abs(h-f.height));f.curvature+=h-f.height;
  }
  f.surface=terrainLayer(s,{x,f.height,z},f.height);
+ if(isGeologicalTerrain(s.profile)){f.soilDepth=sampleGeologySoil(s,x,z,f.height).depth;f.supported=true;return f;}
  if(f.surface==BlockType::Grass||f.surface==BlockType::Dirt||f.surface==BlockType::Sand){
   f.soilDepth=1;
   for(int depth=1;depth<8;++depth){auto t=terrainLayer(s,{x,f.height-depth,z},f.height);if(t!=BlockType::Dirt&&t!=BlockType::Sand)break;++f.soilDepth;}

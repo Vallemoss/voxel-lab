@@ -6,6 +6,7 @@
 #include "BlockMaterials.hpp"
 #include "terrain/TerrainChunk.hpp"
 #include "terrain/GeologySoil.hpp"
+#include "terrain/GeologyFields.hpp"
 #include "terrain/ViewDistance.hpp"
 #include "terrain/TerrainRegions.hpp"
 #include <algorithm>
@@ -54,7 +55,8 @@ bool sampleHorizonColumn(const TerrainSettings& settings,int x,int z,HorizonColu
    }
   if(hasSignedTerrain(settings.profile))top=std::min(top,WorldMaximumY);
  }
- if(isLandscapeTerrain(settings.profile))top=std::max(top,SeaLevelY);
+ if(isGeologicalTerrain(settings.profile))top=std::max(top,geologyWaterHeight(sampleGeologyFields(settings.seed,x,z),top));
+ else if(isLandscapeTerrain(settings.profile))top=std::max(top,SeaLevelY);
  int y=top;
  while(y>=bottom){
   const int base=splitBlockPosition({x,y,z}).chunk.y*ChunkSize;

@@ -15,6 +15,10 @@ WatershedNode watershedNode(std::uint32_t seed,std::int64_t cellX,std::int64_t c
 struct GeologyFields {
  int height=0,highlandWeight=0,moisture=0,temperature=0,lithology=0,province=0;
  int riverDistance=10000,waterY=0,basinDistance=10000;
+ unsigned segmentsEvaluated=0;
  bool drainageCandidate=false;
 };
 GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z);
+
+// Dry columns return their terrain height; standing water exists only in graph valleys/basins.
+int geologyWaterHeight(const GeologyFields&,int terrainHeight);

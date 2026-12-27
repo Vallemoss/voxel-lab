@@ -117,6 +117,7 @@ const bool registered=test_harness::add("horizon_budget",run);
 #include "terrain/GeologySoil.hpp"
 namespace voxel_tests::edited_geological_wall {
 int run(){
+ HorizonColumn legacy;assert(sampleHorizonColumn(TerrainSettings{1337,0,0},0,0,legacy)&&legacy.soilDepth==4);
  TerrainSettings settings{1337,0,0,TerrainProfile::Geology};TerrainRegionSet regions(settings);
  assert(activateTerrainRegion(regions,{0,6,0})==TerrainRegionStatus::Generated);
  for(auto type:{BlockType::Grass,BlockType::Dirt}){

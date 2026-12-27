@@ -38,19 +38,26 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z){
  const int relief=18+int(std::int64_t(ridge)*ridge*88/NoiseOne/NoiseOne);
  f.height=56+broad+hills+relief*f.highlandWeight/256;
  auto cx=divide(x,256),cz=divide(z,256);
- int best=INT32_MAX;std::int64_t bestKey=INT64_MAX;
+ int best=INT32_MAX,basinWaterY=0;std::int64_t bestKey=INT64_MAX,bestSquared=INT64_MAX;
  for(auto d:std::array<std::array<int,2>,5>{{{0,0},{1,0},{-1,0},{0,1},{0,-1}}}){
   auto node=watershedNode(seed,cx+d[0],cz+d[1]);
   // Nodes in neighboring catchments never import a river across the dry divide.
   if(divide(node.cellX,8)!=divide(cx,8)||divide(node.cellZ,8)!=divide(cz,8))continue;
-  if(node.terminal){auto dx=std::int64_t(x)-node.x,dz=std::int64_t(z)-node.z;f.basinDistance=int(std::sqrt(double(dx*dx+dz*dz)));}
+  if(node.terminal){auto dx=std::int64_t(x)-node.x,dz=std::int64_t(z)-node.z;f.basinDistance=int(std::sqrt(double(dx*dx+dz*dz)));basinWaterY=node.waterY;}
+  ++f.segmentsEvaluated;
   auto parent=watershedNode(seed,node.parentX,node.parentZ);
   const auto vx=parent.x-node.x,vz=parent.z-node.z,len=vx*vx+vz*vz;
   const auto t=len?std::clamp<std::int64_t>(((std::int64_t(x)-node.x)*vx+(std::int64_t(z)-node.z)*vz)*65536/len,0,65536):0;
   const auto dx=(std::int64_t(x)-node.x)*65536-vx*t,dz=(std::int64_t(z)-node.z)*65536-vz*t;
-  const int distance=int(std::sqrt(double(dx*dx+dz*dz))/65536.0);
+  const auto squared=dx*dx+dz*dz;
+  const int distance=int(std::sqrt(double(squared))/65536.0);
   const auto key=node.cellZ*16777216+node.cellX;
-  if(distance<best||(distance==best&&key<bestKey)){best=distance;bestKey=key;f.waterY=node.waterY+int(std::int64_t(parent.waterY-node.waterY)*t/65536);}
+  if(squared<bestSquared||(squared==bestSquared&&key<bestKey)){
+   best=distance;bestSquared=squared;bestKey=key;
+   // Rounded endpoints agree at confluences; whole-block distance ties would pick
+   // incoming segments up to a block above the outgoing river near a junction.
+   f.waterY=parent.waterY+int((std::int64_t(node.waterY-parent.waterY)*(65536-t)+32768)/65536);
+  }
  }
  f.riverDistance=best;
  // A broad continuous valley embeds the drainage into the same height function.
@@ -58,7 +65,18 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z){
  const int valley=smooth((72-best)*256/64);
  const int bed=f.waterY-3+std::max(0,best-5)/3;
  f.height-=std::max(0,f.height-bed)*valley/256;
- f.height=std::clamp(f.height,-200,200);f.drainageCandidate=best<=8;
+ // The terminal basin shares its graph datum with every tributary endpoint.
+ if(f.basinDistance<56){
+  const int bowl=smooth((56-f.basinDistance)*256/28);
+  const int basinBed=basinWaterY-4+std::max(0,f.basinDistance-20)/3;
+  f.height-=std::max(0,f.height-basinBed)*bowl/256;
+ }
+ if(f.basinDistance<=28)f.waterY=basinWaterY;
+ f.height=std::clamp(f.height,-200,200);f.drainageCandidate=best<=14||f.basinDistance<=28;
  f.temperature=std::clamp(100+gradientNoise2D(seed^0x51c17u,x,z,1024)*100/NoiseOne-f.height/2,0,255);
  return f;
+}
+
+int geologyWaterHeight(const GeologyFields& fields,int height){
+ return fields.drainageCandidate?std::max(height,fields.waterY):height;
 }

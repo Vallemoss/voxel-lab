@@ -10,7 +10,7 @@
 #include <cstdint>
 int main(){
  std::cout<<"profile,method,round,milliseconds,checksum\n";
- for(auto profile:{TerrainProfile::Reaches,TerrainProfile::Natural}){
+ for(auto profile:{TerrainProfile::Reaches,TerrainProfile::Natural,TerrainProfile::Geology}){
   auto settings=terrainPreset(profile,1337);std::uint64_t expected=0;
   for(int round=-2;round<9;++round)for(int order=0;order<2;++order){
    bool prepared=bool((round+2+order)%2);auto start=std::chrono::steady_clock::now();std::uint64_t checksum=1469598103934665603ull;

@@ -17,11 +17,13 @@ GeologySoil sampleGeologySoil(const TerrainSettings& s,int x,int z,int height){
  // surfaces lose it. No absolute elevation threshold or independent per-voxel speckle.
  soil.deposition=std::clamp(soil.curvature/3, -2,3);
  soil.depth=std::clamp(7+soil.deposition+f.moisture/100-soil.slope-soil.lithology,0,7);
+ soil.waterHeight=geologyWaterHeight(f,height);
  soil.surface=soil.depth==0?BlockType::Stone:BlockType::Grass;
+ if(soil.waterHeight>height){soil.depth=std::max(2,soil.depth);soil.surface=f.lithology==0?BlockType::Sand:BlockType::Gravel;}
  return soil;
 }
 BlockType geologySoilLayer(const GeologySoil& soil,int y,int height){
  if(y>height)return BlockType::Air;
  if(y==height)return soil.surface;
- return height-y<soil.depth?BlockType::Dirt:BlockType::Stone;
+ return height-y<soil.depth?(soil.surface==BlockType::Sand?BlockType::Sand:soil.surface==BlockType::Gravel?BlockType::Gravel:BlockType::Dirt):BlockType::Stone;
 }

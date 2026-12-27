@@ -442,3 +442,16 @@ target_sources(voxel_terrain PRIVATE src/terrain/GeologyFields.cpp)
 target_sources(voxel_terrain PRIVATE src/terrain/GeologySoil.cpp)
 add_executable(geology_survey tools/geology_survey.cpp)
 target_link_libraries(geology_survey PRIVATE voxel_terrain)
+
+target_sources(voxel_terrain PRIVATE src/terrain/GeologyHabitat.cpp)
+
+if(VOXEL_BUILD_GAME)
+ add_executable(geology_scene_probe EXCLUDE_FROM_ALL tools/geology_scene_probe.cpp src/app/Camera.cpp
+  src/render/Renderer.cpp src/render/HorizonRenderer.cpp src/render/VolumeRenderer.cpp
+  src/render/FeatureRenderer.cpp src/render/FluidRenderer.cpp src/render/WaterEffectRenderer.cpp src/render/LocalLighting.cpp)
+ target_include_directories(geology_scene_probe PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+ target_compile_definitions(geology_scene_probe PRIVATE GLFW_INCLUDE_NONE)
+ target_compile_options(geology_scene_probe PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+ target_link_libraries(geology_scene_probe PRIVATE voxel_features voxel_terrain_visual voxel_horizon voxel_atlas
+  voxel_terrain_stream voxel_visibility voxel_diagnostics voxel_glad glfw glm::glm)
+endif()
