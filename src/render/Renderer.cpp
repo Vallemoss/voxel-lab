@@ -10,6 +10,7 @@
 #include "WaterEffectRenderer.hpp"
 #include "Atlas.hpp"
 #include "HorizonRenderer.hpp"
+#include "HorizonFog.hpp"
 #include "diagnostics/DebugView.hpp"
 #include "TextureQuality.hpp"
 #include "PackedVertex.hpp"
@@ -409,7 +410,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     uniform vec3 detailedMin,detailedMax;
     uniform bool debugMaterialOutput,debugLightOutput,exteriorHeightfield;
     uniform vec3 fogColor,cameraEye;
-    uniform vec2 fogRange;
+    uniform vec2 fogRange,readinessFogRange;
     uniform vec3 sunDirection,ambientLight,sunColor;
     uniform float caveVisibility;
     flat in uint material;
@@ -461,9 +462,9 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             base.rgb=mix(linear*12.92,1.055*pow(max(linear,vec3(0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),linear));
         }
         if(fogEnabled) {
-            float distanceToEye=horizonFog?length(worldPosition.xz-cameraEye.xz):length(worldPosition-cameraEye);
-            float fog=smoothstep(fogRange.x,fogRange.y,distanceToEye);
-            base.rgb=mix(base.rgb,fogColor,fog);
+            float atmosphere=smoothstep(fogRange.x,fogRange.y,length(worldPosition-cameraEye));
+            float readiness=horizonFog?smoothstep(readinessFogRange.x,readinessFogRange.y,length(worldPosition.xz-cameraEye.xz)):0.0;
+            base.rgb=mix(base.rgb,fogColor,max(atmosphere,readiness));
         }
         FragColor = base;
     }
@@ -500,6 +501,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         renderer.fogLocation=glGetUniformLocation(renderer.shaderProgram,"fogEnabled");
         renderer.fogColorLocation=glGetUniformLocation(renderer.shaderProgram,"fogColor");
         renderer.fogRangeLocation=glGetUniformLocation(renderer.shaderProgram,"fogRange");
+        renderer.readinessFogRangeLocation=glGetUniformLocation(renderer.shaderProgram,"readinessFogRange");
         renderer.eyeLocation=glGetUniformLocation(renderer.shaderProgram,"cameraEye");
         renderer.lightingLocation=glGetUniformLocation(renderer.shaderProgram,"lightingEnabled");
         renderer.sunLocation=glGetUniformLocation(renderer.shaderProgram,"sunDirection");
@@ -719,13 +721,15 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
         glActiveTexture(GL_TEXTURE4);glBindTexture(GL_TEXTURE_3D,renderer.previousLightTexture);
     }
     setFluidAnimations(renderer);
-    glUniform1i(renderer.horizonFogLocation,renderer.horizonEnabled);
     glUniform1i(renderer.exteriorLocation,GL_FALSE);glUniform1i(renderer.distantLocation,GL_FALSE);
     const auto sun=sampleSun(renderer.environment.clock.phase);
-    glUniform1i(renderer.fogLocation,renderer.environment.effectsEnabled && renderer.environment.fogEnabled);
-    const auto fog=renderer.environment.skyEnabled?skyHorizon(sun.daylight):std::array<float,3>{0.10f,0.20f,0.35f};
-    glUniform3fv(renderer.fogColorLocation,1,fog.data());
-    glUniform2f(renderer.fogRangeLocation,renderer.environment.fogStart,std::max(renderer.environment.fogEnd,renderer.environment.fogStart+0.01f));
+    const auto fog=horizonFogBands(renderer.environment,renderer.horizonEnabled,
+        renderer.horizonEnabled&&renderer.horizon.volumeMode,renderer.horizonCoverage.requested,renderer.horizonFogEnd);
+    glUniform1i(renderer.fogLocation,fog.enabled);
+    glUniform1i(renderer.horizonFogLocation,fog.readinessEnabled);
+    glUniform3fv(renderer.fogColorLocation,1,fog.color.data());
+    glUniform2fv(renderer.fogRangeLocation,1,fog.atmosphere.data());
+    glUniform2fv(renderer.readinessFogRangeLocation,1,fog.readiness.data());
     glUniform3fv(renderer.eyeLocation,1,glm::value_ptr(camera.position));
     glUniform1i(renderer.lightingLocation,renderer.environment.effectsEnabled && renderer.environment.lightingEnabled);
     glUniform3fv(renderer.sunLocation,1,sun.direction.data());

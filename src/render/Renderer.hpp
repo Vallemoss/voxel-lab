@@ -112,7 +112,7 @@ struct RendererState {
     GLint skyInverse=-1,skyEye=-1,skySun=-1,skyTop=-1,skyHorizon=-1;
     TextureQuality textureQuality=TextureQuality::Low;
     Environment environment;
-    GLint fogLocation=-1,fogColorLocation=-1,fogRangeLocation=-1,eyeLocation=-1;
+    GLint fogLocation=-1,fogColorLocation=-1,fogRangeLocation=-1,readinessFogRangeLocation=-1,eyeLocation=-1;
     GLint lightingLocation=-1,sunLocation=-1,ambientLocation=-1,sunColorLocation=-1;
     bool occlusionReady=false;
     GLuint localLightTexture=0,previousLightTexture=0,skyRoofTexture=0;

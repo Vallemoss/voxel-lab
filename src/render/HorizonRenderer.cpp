@@ -84,7 +84,6 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  const double nearDistance=std::min({eye[0]-(double(detailedCenter.x)-1.0)*32+0.5,(double(detailedCenter.x)+1.0)*32-0.5-eye[0],eye[2]-(double(detailedCenter.z)-1.0)*32+0.5,(double(detailedCenter.z)+1.0)*32-0.5-eye[2]});
  const float limit=horizonFogLimit(radius,r.horizonCoverage.presented,eye[0]-chunk.x*16.0,eye[2]-chunk.z*16.0,nearDistance);
  r.horizonFogEnd=approachHorizonFog(r.horizonFogEnd,limit,elapsedSeconds);
- r.environment.fogStart=r.horizonFogEnd*0.65f;r.environment.fogEnd=r.horizonFogEnd;
  r.horizonEnabled=true;r.farPlane=float((radius+3)*16);return true;
 }
 void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& counters) {

@@ -364,8 +364,16 @@ int main(int argc, char** argv) {
         for(int i=0;i<5000 && renderer.horizon.coverage<12;++i)assert(updateHorizonRenderer(renderer,stream.regions.settings,stream.center,player.feet,12,64));
         assert(renderer.horizon.coverage==12 && renderer.horizonMeshes.size()==625);
         const auto after=image(renderer,camera);assert(before!=after);
+        const auto revision=renderer.horizon.revision,serial=renderer.horizon.serial;const auto presented=renderer.horizonCoverage.presented;
         renderer.environment.effectsEnabled=true;renderer.environment.fogEnabled=false;auto clear=image(renderer,camera);
-        renderer.environment.fogEnabled=true;assert(image(renderer,camera)!=clear);
+        renderer.environment.fogEnabled=true;const auto fogged=image(renderer,camera);assert(fogged!=clear);
+        const auto phase=renderer.environment.clock.phase;renderer.environment.clock.phase=0;assert(image(renderer,camera)!=fogged);renderer.environment.clock.phase=phase;
+        const auto readinessEnd=renderer.horizonFogEnd;renderer.horizonFogEnd=8;assert(image(renderer,camera)!=fogged);
+        float atmosphere[2]{},readiness[2]{};glGetUniformfv(renderer.shaderProgram,renderer.fogRangeLocation,atmosphere);glGetUniformfv(renderer.shaderProgram,renderer.readinessFogRangeLocation,readiness);
+        assert(atmosphere[0]==104&&atmosphere[1]==160&&std::abs(readiness[0]-5.2f)<.001f&&readiness[1]==8);
+        renderer.environment.fogEnabled=false;assert(image(renderer,camera)==clear);renderer.horizonFogEnd=readinessEnd;
+        assert(renderer.horizon.revision==revision&&renderer.horizon.serial==serial&&renderer.horizonCoverage.presented==presented);
+        assert(renderer.environment.fogStart==32&&renderer.environment.fogEnd==100);
         renderer.environment.effectsEnabled=false;
         auto counters=drawFrame(renderer,camera,{},320,180);assert(counters.drawCalls>20);
         assert(updateChunkBorders(renderer,stream.center));renderer.showChunkBorders=true;
