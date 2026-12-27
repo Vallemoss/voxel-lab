@@ -115,3 +115,5 @@ Reproduce runtime camera surveys with `build/release/runtime_benchmark.exe bench
 Run `build/release/landform_survey.exe benchmark-results/new-landform-survey` for deterministic elevation/slope/moisture overlays and CSV soil, curvature and drainage-candidate fields across saved landscape profiles and seeds. A legacy drainage candidate is a contour diagnostic, not a connected river.
 
 The experimental `--world geology --seed 1337` selects saved generator profile 14; Natural 11 remains the default and earlier saved profile IDs retain their sampling rules. Geological provinces and a bounded endorheic drainage graph are controlled generation models. Runtime captures also accept `--world natural|geology --seed N` and record world/profile identity so the new terrain cannot be mistaken for a baseline performance result.
+
+Geological profile 14 derives soil depth and existing rock/soil materials from slope, curvature, lithology, moisture and deposition context. `geology_survey` exports depth/material histograms by province blend; detailed cells and distant wall bands share the same depth model, including edited zero-depth grass/dirt boundaries.

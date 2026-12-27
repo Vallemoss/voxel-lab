@@ -438,3 +438,7 @@ add_executable(landform_survey tools/landform_survey.cpp)
 target_link_libraries(landform_survey PRIVATE voxel_terrain)
 
 target_sources(voxel_terrain PRIVATE src/terrain/GeologyFields.cpp)
+
+target_sources(voxel_terrain PRIVATE src/terrain/GeologySoil.cpp)
+add_executable(geology_survey tools/geology_survey.cpp)
+target_link_libraries(geology_survey PRIVATE voxel_terrain)

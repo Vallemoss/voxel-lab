@@ -5,6 +5,7 @@
 #include "HorizonMesh.hpp"
 #include "BlockMaterials.hpp"
 #include "terrain/TerrainChunk.hpp"
+#include "terrain/GeologySoil.hpp"
 #include "terrain/ViewDistance.hpp"
 #include "terrain/TerrainRegions.hpp"
 #include <algorithm>
@@ -34,7 +35,7 @@ void wall(HorizonMesh& m,int dir,const HorizonColumn& c,int neighbor,float x0,fl
  if(c.type!=BlockType::Grass&&c.type!=BlockType::Dirt){face(m,dir,blockFaceLayer(c.type,unsigned(dir)),x0,x1,bottom,top,z0,z1);return;}
  const float soil=std::max(bottom,top-1);
  face(m,dir,c.type==BlockType::Grass?0u:2u,x0,x1,soil,top,z0,z1);
- const float rock=std::max(bottom,top-4);
+ const float rock=std::max(bottom,top-std::max(1,c.soilDepth));
  if(soil>rock)face(m,dir,2,x0,x1,rock,soil,z0,z1);
  if(rock>bottom)face(m,dir,3,x0,x1,bottom,rock,z0,z1);
 }
@@ -64,7 +65,7 @@ bool sampleHorizonColumn(const TerrainSettings& settings,int x,int z,HorizonColu
   for(const auto* region:stored)if(samePosition(region->position,regionAddress.region)){edited=findRegionChunk(*region,blockAddress.chunk);break;}
   if(edited){for(int i=0;i<16;++i)cells[i]=edited->blocks[blockAddress.local.x+16*(blockAddress.local.z+16*i)];}
   else if(!sampleTerrainColumn(settings,{x,base,z},cells))return false;
-  for(;y>=std::max(base,bottom);--y)if(isOpaqueFullCube(cells[y-base])||isFluid(cells[y-base])){output={y,cells[y-base]};return true;}
+  for(;y>=std::max(base,bottom);--y)if(isOpaqueFullCube(cells[y-base])||isFluid(cells[y-base])){output={y,cells[y-base]};if(isGeologicalTerrain(settings.profile))output.soilDepth=sampleGeologySoil(settings,x,z,y).depth;return true;}
  }
  return false;
 }

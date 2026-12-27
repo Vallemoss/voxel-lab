@@ -113,3 +113,28 @@ return 0;
 }
 const bool registered=test_harness::add("horizon_budget",run);
 }
+
+#include "terrain/GeologySoil.hpp"
+namespace voxel_tests::edited_geological_wall {
+int run(){
+ TerrainSettings settings{1337,0,0,TerrainProfile::Geology};TerrainRegionSet regions(settings);
+ assert(activateTerrainRegion(regions,{0,6,0})==TerrainRegionStatus::Generated);
+ for(auto type:{BlockType::Grass,BlockType::Dirt}){
+  assert(setBlock(regions.active,2,200,2,type));
+  HorizonColumn column;assert(sampleHorizonColumn(settings,2,2,column,&regions));
+  assert(column.height==200&&column.type==type&&column.soilDepth==0);
+  auto mesh=buildHorizonMesh(settings,0,0,1,&regions);assert(mesh.ready);
+  unsigned stone=0,loose=0;
+  for(std::size_t i=0;i<mesh.vertices.size();i+=4){
+   const auto& v=mesh.vertices[i];if((v.flags&7)==2)continue;
+   float low=v.y,high=v.y;for(unsigned j=1;j<4;++j){low=std::min(low,mesh.vertices[i+j].y);high=std::max(high,mesh.vertices[i+j].y);}
+   if(high<100)continue;
+   if((v.flags>>3)==3){assert(high==199.5f);++stone;}
+   else {assert(low==199.5f&&high==200.5f);++loose;}
+  }
+  assert(stone==4&&loose==4);
+ }
+ return 0;
+}
+const bool registered=test_harness::add("edited_geological_wall",run);
+}

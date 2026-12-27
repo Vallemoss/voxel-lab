@@ -8,7 +8,7 @@
 #include <vector>
 #include <cstdint>
 struct TerrainRegionSet;
-struct HorizonColumn {int height=0;BlockType type=BlockType::Air;};
+struct HorizonColumn {int height=0;BlockType type=BlockType::Air;int soilDepth=4;};
 struct HorizonVertex {float x,y,z,u,v;std::uint32_t flags;};
 static_assert(sizeof(HorizonVertex)==24);
 struct HorizonMesh {

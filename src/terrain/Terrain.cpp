@@ -6,6 +6,7 @@
 #include "Climate.hpp"
 #include "LandscapeFields.hpp"
 #include "GeologyFields.hpp"
+#include "GeologySoil.hpp"
 #include "NoiseFields.hpp"
 #include "BiomeFields.hpp"
 #include "ViewDistance.hpp"
@@ -191,7 +192,7 @@ bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height
 
 namespace {
 BlockType groundSurface(const TerrainSettings& s,int x,int z,int height) {
-    if(isGeologicalTerrain(s.profile))return height<=1?BlockType::Sand:BlockType::Grass;
+    if(isGeologicalTerrain(s.profile))return sampleGeologySoil(s,x,z,height).surface;
     if(isLandscapeTerrain(s.profile)) {
         if(height<=1)return BlockType::Sand;
         const auto fields=sampleLandscapeFields(s.seed,x,z,biomeMode(s.profile));
@@ -257,9 +258,10 @@ bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, Ter
         const int first=std::max(base.y,WorldMinimumY);
         if(first>lastWide)return true;
         const int last=int(lastWide);
-        const auto top=isBiomeTerrain(settings.profile)?groundSurface(settings,base.x,base.z,height):
+        const auto soil=isGeologicalTerrain(settings.profile)?sampleGeologySoil(settings,base.x,base.z,height):GeologySoil{};
+        const auto top=isGeologicalTerrain(settings.profile)?soil.surface:isBiomeTerrain(settings.profile)?groundSurface(settings,base.x,base.z,height):
             sampleClimate(settings.seed,base.x,base.z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
-        for(int y=first;y<=last;++y)column[y-base.y]=y>height?BlockType::Water:y==height?top:y<=height-4||(natural&&top==BlockType::Stone)?BlockType::Stone:natural&&top==BlockType::Sand?BlockType::Sand:BlockType::Dirt;
+        for(int y=first;y<=last;++y)column[y-base.y]=isGeologicalTerrain(settings.profile)&&y<=height?geologySoilLayer(soil,y,height):y>height?BlockType::Water:y==height?top:y<=height-4||(natural&&top==BlockType::Stone)?BlockType::Stone:natural&&top==BlockType::Sand?BlockType::Sand:BlockType::Dirt;
         int y=std::max(first,WorldMinimumY+3);
         const bool surfaceEntry=!natural && isBiomeTerrain(settings.profile) &&
             sampleBiomeFields(settings.seed,base.x,base.z,biomeMode(settings.profile)).entranceCandidate;
@@ -316,6 +318,7 @@ BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& posi
             if(caveOpening(cavePlane(settings.seed,position.x,position.z,int(axis.cell)),
                            cavePlane(settings.seed,position.x,position.z,int(axis.cell)+1),int(axis.local)))return natural&&position.y<=-232&&gradientNoise2D(settings.seed^0x7137u,position.x,position.z,32)>38000?BlockType::Lava:BlockType::Air;
         }
+        if(isGeologicalTerrain(settings.profile))return geologySoilLayer(sampleGeologySoil(settings,position.x,position.z,height),position.y,height);
         if(position.y==height)return isBiomeTerrain(settings.profile)?groundSurface(settings,position.x,position.z,height):
             sampleClimate(settings.seed,position.x,position.z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
         const auto top=natural?groundSurface(settings,position.x,position.z,height):BlockType::Grass;
@@ -352,10 +355,11 @@ bool sampleTerrainRange(const TerrainSettings& settings,int x,int z,int firstY,s
  int first=std::max(firstY,WorldMinimumY),last=std::min(int(lastWide),WorldMaximumY);
  if(first>last)return true;
  bool natural=isLandscapeTerrain(settings.profile);
- auto top=isBiomeTerrain(settings.profile)?groundSurface(settings,x,z,height):sampleClimate(settings.seed,x,z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
+ const auto soil=isGeologicalTerrain(settings.profile)?sampleGeologySoil(settings,x,z,height):GeologySoil{};
+ auto top=isGeologicalTerrain(settings.profile)?soil.surface:isBiomeTerrain(settings.profile)?groundSurface(settings,x,z,height):sampleClimate(settings.seed,x,z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
  for(int y=first;y<=last;++y){
   if(y>height){if(natural&&y<=SeaLevelY)output[y-firstY]=BlockType::Water;continue;}
-  output[y-firstY]=y==height?top:y<=height-4||(natural&&top==BlockType::Stone)?BlockType::Stone:natural&&top==BlockType::Sand?BlockType::Sand:BlockType::Dirt;
+  output[y-firstY]=isGeologicalTerrain(settings.profile)?geologySoilLayer(soil,y,height):y==height?top:y<=height-4||(natural&&top==BlockType::Stone)?BlockType::Stone:natural&&top==BlockType::Sand?BlockType::Sand:BlockType::Dirt;
  }
  const bool entry=!natural&&isBiomeTerrain(settings.profile)&&sampleBiomeFields(settings.seed,x,z,biomeMode(settings.profile)).entranceCandidate;
  int end=std::min(last,isBiomeTerrain(settings.profile)&&!entry?height-6:height);
