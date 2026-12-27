@@ -107,7 +107,11 @@ def load_capture(directory, require_clean=False):
                 raise ValueError("Invalid worker counters")
         worker = {"build_elapsed_ms": sum(durations), "jobs": sum(int(r["worker_jobs"]) for r in rows),
                   "stale_jobs": sum(int(r["stale_jobs"]) for r in rows)}
-    return {"lighting": lighting, "worker": worker, "path": str(directory), "metadata": metadata, "summary": {k: summarize(v) for k, v in values.items()},
+    readiness = None
+    if "native_pending" in rows[0]:
+        readiness = {"first_complete_native_frame": next((int(r["frame"]) for r in rows if int(r["columns"]) == 81 and int(r["native_pending"]) == 0), None),
+                     "end_native_pending": int(rows[-1]["native_pending"]), "end_far_pending": int(rows[-1]["far_pending"])}
+    return {"readiness": readiness, "lighting": lighting, "worker": worker, "path": str(directory), "metadata": metadata, "summary": {k: summarize(v) for k, v in values.items()},
             "geometry": {k: {"min": min(int(r[k]) for r in rows), "max": max(int(r[k]) for r in rows)}
                          for k in ("draws", "triangles", "columns", "far_pending")}}
 

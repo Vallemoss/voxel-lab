@@ -30,6 +30,20 @@ class CaptureContracts(unittest.TestCase):
             self.assertEqual(capture["summary"]["gpu_ms"]["median"], 0)
             self.assertEqual(capture["summary"]["frame_ms"]["median"], 5)
             self.assertEqual(capture["summary"]["frame_ms"]["p99"], 9)
+    def test_native_completion_retains_unfinished_work(self):
+        import csv
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp); self.fixture(directory)
+            path = directory / "frames.csv"
+            with path.open(newline="") as f: rows = list(csv.DictReader(f))
+            for i, row in enumerate(rows): row["native_pending"] = str(1-i)
+            with path.open("w", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+            result = summary.load_capture(directory)["readiness"]
+            self.assertEqual(result["first_complete_native_frame"], 1)
+            self.assertEqual(result["end_native_pending"], 0)
+            self.assertEqual(result["end_far_pending"], 0)
+
     def test_missing_required_stage_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp); self.fixture(directory)
