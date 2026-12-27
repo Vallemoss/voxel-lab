@@ -8,6 +8,7 @@
 #include "FeatureLod.hpp"
 #include <glm/gtc/type_ptr.hpp>
 #include <new>
+#include <limits>
 namespace {
 void release(PlantGpu& g){glDeleteVertexArrays(1,&g.vao);glDeleteBuffers(1,&g.vbo);glDeleteBuffers(1,&g.ebo);glDeleteBuffers(1,&g.instances);g={};}
 bool upload(PlantGpu& g,const PlantGeometry& mesh){
@@ -21,6 +22,19 @@ bool upload(PlantGpu& g,const PlantGeometry& mesh){
  glBindBuffer(GL_ARRAY_BUFFER,g.instances);glVertexAttribPointer(4,3,GL_FLOAT,GL_FALSE,sizeof(PlantInstance),nullptr);glEnableVertexAttribArray(4);glVertexAttribDivisor(4,1);
  glBindVertexArray(0);g.count=GLsizei(mesh.indices.size());return glGetError()==GL_NO_ERROR;
 }
+}
+bool uploadFeatureInstances(PlantGpu& g,const std::vector<PlantInstance>& data){
+ if(data==g.previousInstances)return true;
+ if(!g.instances||data.size()>std::size_t(std::numeric_limits<GLsizei>::max()))return false;
+ const auto bytes=data.size()*sizeof(PlantInstance);
+ GLint binding=0;glGetIntegerv(GL_ARRAY_BUFFER_BINDING,&binding);glBindBuffer(GL_ARRAY_BUFFER,g.instances);
+ if(bytes>g.instanceCapacity){
+  std::size_t capacity=256;while(capacity<bytes)capacity*=2;
+  glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(capacity),nullptr,GL_DYNAMIC_DRAW);g.instanceCapacity=capacity;
+ }
+ if(bytes)glBufferSubData(GL_ARRAY_BUFFER,0,GLsizeiptr(bytes),data.data());
+ glBindBuffer(GL_ARRAY_BUFFER,GLuint(binding));if(glGetError()!=GL_NO_ERROR)return false;
+ g.previousInstances=data;g.instanceCount=GLsizei(data.size());++g.instanceUploads;g.instanceUploadBytes+=bytes;return true;
 }
 bool uploadFeaturePrototype(PlantGpu& gpu,const PlantGeometry& mesh){return upload(gpu,mesh);}
 void releaseFeaturePrototype(PlantGpu& gpu){release(gpu);}
@@ -43,7 +57,7 @@ bool updateSurfaceFeatures(RendererState& r,const TerrainRegionSet& source,const
    const auto renderEye=worldToRenderPoint(eye);
    if(mode==1)for(auto instance:instances[kind])if(std::hypot(instance.x-renderEye[0],instance.z-renderEye[2])<=FeatureModelEnd+8)near.push_back(instance);
    const auto& data=mode==1?near:instances[kind];
-   glBindBuffer(GL_ARRAY_BUFFER,g.instances);glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(data.size()*sizeof(PlantInstance)),data.data(),GL_DYNAMIC_DRAW);g.instanceCount=GLsizei(data.size());
+   if(!uploadFeatureInstances(g,data))return false;
   }
   r.featureAnchor=anchor;r.featureEyeY=eye[1];r.featuresDirty=false;return glGetError()==GL_NO_ERROR;
  }catch(const std::bad_alloc&){return false;}

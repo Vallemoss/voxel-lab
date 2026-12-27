@@ -6,6 +6,7 @@
 #include "render/TorchRenderer.hpp"
 #include "render/LocalLighting.hpp"
 #include "render/VolumeRenderer.hpp"
+#include "render/FeatureRenderer.hpp"
 #include "render/HotbarOverlay.hpp"
 #include "render/SceneSpace.hpp"
 #include "app/Camera.hpp"
@@ -342,6 +343,19 @@ int main(int argc,char** argv){
   std::cout<<"Asynchronous native generation rejects edited snapshots and completes coverage"<<'\n';
   std::cout<<"Classic bounded native updates complete without signed-column priming"<<'\n';
   std::cout<<"Live native preparation primes at most one vertical column per update"<<'\n';
+ }
+ {
+  PlantGeometry prototype;prototype.vertices={{0,0,0,0,0,2},{1,0,0,1,0,2},{0,1,0,0,1,2}};prototype.indices={0,1,2};PlantGpu gpu;
+  assert(uploadFeaturePrototype(gpu,prototype));
+  std::vector<PlantInstance> instances{{1,2,3},{-4,5,-6}};
+  GLint binding=0;glGetIntegerv(GL_ARRAY_BUFFER_BINDING,&binding);
+  assert(uploadFeatureInstances(gpu,instances));auto capacity=gpu.instanceCapacity;auto uploads=gpu.instanceUploads;
+  assert(uploadFeatureInstances(gpu,instances)&&gpu.instanceUploads==uploads);
+  instances.resize(1);assert(uploadFeatureInstances(gpu,instances)&&gpu.instanceCapacity==capacity);
+  std::vector<PlantInstance> readback(1);glBindBuffer(GL_ARRAY_BUFFER,gpu.instances);glGetBufferSubData(GL_ARRAY_BUFFER,0,sizeof(PlantInstance),readback.data());assert(readback==instances);
+  glBindBuffer(GL_ARRAY_BUFFER,GLuint(binding));instances.clear();assert(uploadFeatureInstances(gpu,instances)&&gpu.instanceCount==0&&gpu.instanceCapacity==capacity);
+  GLint after=0;glGetIntegerv(GL_ARRAY_BUFFER_BINDING,&after);assert(after==binding);releaseFeaturePrototype(gpu);
+  std::cout<<"Instance buffers retain capacity, skip identical uploads and preserve GL binding"<<'\n';
  }
  testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();testSignedLightCache();testScopedLightEdits();testNativeEditCoverage();testStaticLighting(argc==2?argv[1]:nullptr);
  hud.release();torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);testHeldTorchFrames(argc==2?argv[1]:nullptr);testTorchOrbit();testCaveReadability(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();

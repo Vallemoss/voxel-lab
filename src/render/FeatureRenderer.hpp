@@ -9,3 +9,6 @@ void drawSurfaceFeatures(const RendererState&,RenderCounters&);
 bool uploadFeaturePrototype(PlantGpu&,const PlantGeometry&);
 void releaseFeaturePrototype(PlantGpu&);
 void releaseSurfaceFeatures(RendererState&);
+
+// Retains buffer capacity and skips byte-identical instance lists.
+bool uploadFeatureInstances(PlantGpu&,const std::vector<PlantInstance>&);

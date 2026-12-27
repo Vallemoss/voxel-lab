@@ -68,7 +68,11 @@ struct GpuHorizonTile {
  bool exteriorHeightfield=false;int step=1;
  Bounds3 bounds;std::size_t count=0,bytes=0;
 };
-struct PlantGpu {GLuint vao=0,vbo=0,ebo=0,instances=0;GLsizei count=0,instanceCount=0;};
+struct PlantGpu {
+ GLuint vao=0,vbo=0,ebo=0,instances=0;GLsizei count=0,instanceCount=0;
+ std::size_t instanceCapacity=0,instanceUploads=0,instanceUploadBytes=0;
+ std::vector<PlantInstance> previousInstances;
+};
 struct RendererState {
  VegetationQuality vegetationMode=VegetationQuality::Off;
  std::array<std::array<PlantGpu,5>,2> plants{};
