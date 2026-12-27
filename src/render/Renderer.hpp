@@ -99,6 +99,7 @@ struct RendererState {
  bool volumeCachingEnabled=true;
  bool asyncNativeEnabled=false;
  std::unique_ptr<NativeWorker> nativeWorker;
+ std::vector<NativeSlice> nativePreparedSlices;
  std::uint64_t nativeEpoch=0;
  std::size_t nativeCompletedJobs=0,nativeStaleJobs=0;
  double nativeWorkerMilliseconds=0,nativeSnapshotMilliseconds=0;

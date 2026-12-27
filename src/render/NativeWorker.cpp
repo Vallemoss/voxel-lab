@@ -18,8 +18,16 @@ struct NativeWorker::State {
   auto job=std::move(*request);request.reset();lock.unlock();
   NativeBuildResult next;next.column=job.column;next.revision=job.revision;
   const auto start=std::chrono::steady_clock::now();
-  try{next.cache.verticalBatching=true;Chunk chunk;
+  try{next.cache=std::move(job.cache);next.cache.verticalBatching=true;Chunk chunk;
    next.ready=readTerrainVisualChunk(*job.source,{job.column[0],0,job.column[1]},chunk,&next.cache);
+   if(next.ready&&job.meshes){
+    next.slices.resize(33);
+    for(int i=0;i<33;++i){auto& slice=next.slices[i];const GridPosition key{job.column[0],i-16,job.column[1]};
+     slice.opaque=buildTerrainVisualMesh(*job.source,key,&next.cache);
+     slice.fluid=buildFluidSurface(*job.source,key,&next.cache);
+     if(slice.opaque.status!=SurfaceStatus::Ready||slice.opaque.missingNeighborFaces||!slice.fluid.ready){next.ready=false;break;}
+    }
+   }
   }catch(...){next.ready=false;}
   next.milliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
   lock.lock();result.emplace(std::move(next));
