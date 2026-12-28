@@ -12,6 +12,7 @@
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <cmath>
+#include <algorithm>
 #include <limits>
 #include <cstddef>
 namespace {
@@ -31,6 +32,10 @@ bool upload(GpuHorizonTile& target,const HorizonTile& tile) {
  if(glGetError()!=GL_NO_ERROR){release(next);return false;}
  next.exteriorHeightfield=!mesh.volumetric;next.step=mesh.step;next.serial=tile.serial;next.bounds=mesh.bounds;next.count=mesh.indices.size();
  next.bytes=mesh.vertices.size()*sizeof(HorizonVertex)+mesh.indices.size()*sizeof(std::uint16_t);
+ const auto translation=worldToRenderPoint({double(mesh.chunkX)*16,0,double(mesh.chunkZ)*16});
+ translateBounds(mesh.bounds,translation,next.renderBounds);
+ const auto model=glm::translate(glm::mat4(1),glm::vec3(translation[0],translation[1],translation[2]));
+ std::copy_n(glm::value_ptr(model),16,next.model.begin());next.placementReady=true;
  release(target);target=next;return true;
 }
 }
@@ -113,10 +118,17 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
  for(const auto& [key,tile]:r.horizonMeshes) {
   counters.horizonGpuBytes+=tile.bytes;
   if(r.volumeColumns.contains(key))continue;
-  Bounds3 bounds;const auto translated=worldToRenderPoint({double(key[0])*16,0,double(key[1])*16});
-  if(r.frustumCullingEnabled&&translateBounds(tile.bounds,translated,bounds)&&!mayIntersectFrustum(frustum,bounds))continue;
-  const auto model=glm::translate(glm::mat4(1),glm::vec3(translated[0],translated[1],translated[2]));
-  glUniformMatrix4fv(r.modelLocation,1,GL_FALSE,glm::value_ptr(model));
+  Bounds3 bounds=tile.renderBounds;std::array<float,16> fallback;
+  const float* model=tile.model.data();
+  if(!tile.placementReady){
+   // Development fixtures may supply handles without the production uploader.
+   const auto translated=worldToRenderPoint({double(key[0])*16,0,double(key[1])*16});
+   translateBounds(tile.bounds,translated,bounds);
+   const auto transform=glm::translate(glm::mat4(1),glm::vec3(translated[0],translated[1],translated[2]));
+   std::copy_n(glm::value_ptr(transform),16,fallback.begin());model=fallback.data();
+  }
+  if(r.frustumCullingEnabled&&bounds.present&&!mayIntersectFrustum(frustum,bounds))continue;
+  glUniformMatrix4fv(r.modelLocation,1,GL_FALSE,model);
   glUniform1i(r.exteriorLocation,tile.exteriorHeightfield);
   ++counters.horizonTilesSubmitted;counters.horizonTriangles+=tile.count/3;
   glBindVertexArray(tile.vao);glDrawElements(GL_TRIANGLES,GLsizei(tile.count),GL_UNSIGNED_SHORT,nullptr);recordIndexedDraw(counters,tile.count);

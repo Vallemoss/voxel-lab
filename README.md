@@ -37,7 +37,7 @@ Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel
 Runtime regression series are automated with `python tools/run_runtime_series.py benchmark-results/new-series --cases cold-day cold-night --runs 3`. The runner requires clean matching source/build metadata, retains each run separately and records coverage completion alongside timing. [Performance and terrain evolution](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution) records checkpoints 3.161 onward.
 
 
-Current performance/terrain milestone: **3.176**. A worker-local LRU retains up to 512 immutable generated columns. Fresh stored edits overlay each lookup. Adjacent cave tiles reuse shared halo columns without changing geometry or terrain generation. [Tests and measured scope](https://github.com/Vallemoss/voxel-lab/wiki/Horizon-Throughput-and-Diagnostics).
+Current performance/terrain milestone: **3.177**. GPU horizon owners retain fixed render-space transforms and translated bounds from upload. Drawing reuses these values; fixture-only handles retain the previous fallback calculation. [Tests and measured scope](https://github.com/Vallemoss/voxel-lab/wiki/Horizon-Throughput-and-Diagnostics).
 
 ## Build and run on Windows
 

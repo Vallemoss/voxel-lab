@@ -361,7 +361,14 @@ int main(int argc,char** argv){
  {
   TerrainRegionSet flat(TerrainSettings{1337,0,0,TerrainProfile::Classic});RendererState memo;memo.horizon.source=&flat;
   for(int i=0;i<1000;++i){assert(updateHorizonRenderer(memo,flat.settings,{}, {0,4,0},12,64));if(memo.horizonCoverage.presented==12)break;}
-  assert(memo.horizonCoverage.presented==12);const auto inspections=memo.horizonCoverageInspections;
+  assert(memo.horizonCoverage.presented==12);
+  for(const auto& [key,tile]:memo.horizonMeshes){
+   const auto translation=worldToRenderPoint({double(key[0])*16,0,double(key[1])*16});Bounds3 expected;
+   assert(tile.placementReady&&translateBounds(tile.bounds,translation,expected));
+   assert(expected.min==tile.renderBounds.min&&expected.max==tile.renderBounds.max);
+   for(int i=0;i<16;++i)assert(tile.model[i]==(i==12?float(translation[0]):i==13?float(translation[1]):i==14?float(translation[2]):i%5==0?1.f:0.f));
+  }
+  const auto inspections=memo.horizonCoverageInspections;
   for(int i=0;i<30;++i)assert(updateHorizonRenderer(memo,flat.settings,{}, {0,4,0},12,1));
   assert(memo.horizonCoverageInspections==inspections&&memo.horizonCoverage.presented==12);
   invalidateHorizon(memo.horizon,{0,0,0});assert(updateHorizonRenderer(memo,flat.settings,{}, {0,4,0},12,1));
