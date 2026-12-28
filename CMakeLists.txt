@@ -456,3 +456,8 @@ if(VOXEL_BUILD_GAME)
  target_link_libraries(geology_scene_probe PRIVATE voxel_features voxel_terrain_visual voxel_horizon voxel_atlas
   voxel_terrain_stream voxel_visibility voxel_diagnostics voxel_glad glfw glm::glm)
 endif()
+
+# Explicit reproducible CPU throughput probe; excluded from ordinary builds.
+add_executable(exact_columns_benchmark EXCLUDE_FROM_ALL tools/exact_columns_benchmark.cpp)
+target_link_libraries(exact_columns_benchmark PRIVATE voxel_horizon)
+target_compile_options(exact_columns_benchmark PRIVATE -Wall -Wextra -Wpedantic)

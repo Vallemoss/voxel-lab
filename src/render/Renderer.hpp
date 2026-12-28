@@ -110,6 +110,7 @@ struct RendererState {
  double nativeWorkerMilliseconds=0,nativeSnapshotMilliseconds=0;
  GLint debugMaterialLocation=-1;
  bool debugMaterialOutput=false;
+ bool retainHorizonCpuPayload=true;
  HorizonCache horizon;
  HorizonCoverageState horizonCoverage;
  std::optional<std::array<std::uint64_t,8>> horizonInspectionStamp;

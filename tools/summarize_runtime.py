@@ -117,8 +117,10 @@ def load_capture(directory, require_clean=False):
                 current=int(row[key])
                 if current<previous[key]: raise ValueError("Non-monotonic horizon counter: "+key)
                 previous[key]=current
-            if not 0<=int(row["horizon_cached_columns_total"])<=int(row["horizon_sampled_columns_total"]) or not 0<=int(row["horizon_pending_jobs"])<=2:
+            if not 0<=int(row["horizon_cached_columns_total"])<=int(row["horizon_sampled_columns_total"]) or not 0<=int(row["horizon_pending_jobs"])<=int(metadata.get("horizon_job_capacity","2")):
                 raise ValueError("Invalid bounded horizon cache/job counters")
+    if not 1<=int(metadata.get("horizon_job_capacity","2"))<=8:
+        raise ValueError("Invalid horizon job capacity")
     without_presentation = []
     for row in rows:
         remainder = float(row["frame_ms"]) - float(row["swap_ms"])

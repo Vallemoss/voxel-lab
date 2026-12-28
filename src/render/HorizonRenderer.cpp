@@ -4,6 +4,7 @@
 
 #include "Renderer.hpp"
 #include "HorizonRenderer.hpp"
+#include "PackedHorizonVertex.hpp"
 #include "VolumeRenderer.hpp"
 #include "HorizonFog.hpp"
 #include "Frustum.hpp"
@@ -28,18 +29,29 @@ bool upload(GpuHorizonTile& target,const HorizonTile& tile) {
   for(std::size_t i=0;i+2<mesh.indices.size();i+=3){const auto material=(mesh.vertices[mesh.indices[i]].flags>>3)&255u;const auto kind=material==14?2u:material==15?1u:0u;if(kind==bucket)indices.insert(indices.end(),mesh.indices.begin()+i,mesh.indices.begin()+i+3);}
   if(bucket==0)next.solidCount=indices.size()-first;else if(bucket==1)next.lavaCount=indices.size()-first;else next.waterCount=indices.size()-first;
  }next.splitRanges=true;
- glBindBuffer(GL_ARRAY_BUFFER,next.vbo);glBufferData(GL_ARRAY_BUFFER,mesh.vertices.size()*sizeof(HorizonVertex),mesh.vertices.data(),GL_STATIC_DRAW);
+ glBindBuffer(GL_ARRAY_BUFFER,next.vbo);
+ std::vector<PackedHorizonVertex> packed;
+ if(mesh.exactVoxels){packed.reserve(mesh.vertices.size());for(const auto& v:mesh.vertices){auto value=packHorizonVertex(v);if(!value){release(next);return false;}packed.push_back(*value);}}
+ glBufferData(GL_ARRAY_BUFFER,mesh.exactVoxels?packed.size()*sizeof(PackedHorizonVertex):mesh.vertices.size()*sizeof(HorizonVertex),mesh.exactVoxels?static_cast<const void*>(packed.data()):mesh.vertices.data(),GL_STATIC_DRAW);
  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,next.ebo);glBufferData(GL_ELEMENT_ARRAY_BUFFER,indices.size()*sizeof(std::uint32_t),indices.data(),GL_STATIC_DRAW);
- glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(HorizonVertex),nullptr);glEnableVertexAttribArray(1);
- glVertexAttribPointer(2,2,GL_FLOAT,GL_FALSE,sizeof(HorizonVertex),reinterpret_cast<const void*>(offsetof(HorizonVertex,u)));glEnableVertexAttribArray(2);
- glVertexAttribIPointer(3,1,GL_UNSIGNED_INT,sizeof(HorizonVertex),reinterpret_cast<const void*>(offsetof(HorizonVertex,flags)));glEnableVertexAttribArray(3);
+ if(mesh.exactVoxels){
+  glVertexAttribPointer(1,3,GL_SHORT,GL_FALSE,sizeof(PackedHorizonVertex),nullptr);
+  glVertexAttribPointer(2,2,GL_UNSIGNED_SHORT,GL_FALSE,sizeof(PackedHorizonVertex),reinterpret_cast<const void*>(offsetof(PackedHorizonVertex,u)));
+  glVertexAttribIPointer(3,1,GL_UNSIGNED_SHORT,sizeof(PackedHorizonVertex),reinterpret_cast<const void*>(offsetof(PackedHorizonVertex,flags)));
+ }else{
+  glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(HorizonVertex),nullptr);
+  glVertexAttribPointer(2,2,GL_FLOAT,GL_FALSE,sizeof(HorizonVertex),reinterpret_cast<const void*>(offsetof(HorizonVertex,u)));
+  glVertexAttribIPointer(3,1,GL_UNSIGNED_INT,sizeof(HorizonVertex),reinterpret_cast<const void*>(offsetof(HorizonVertex,flags)));
+ }
+ glEnableVertexAttribArray(1);glEnableVertexAttribArray(2);glEnableVertexAttribArray(3);
  glVertexAttribI4ui(0,0,0,0,0);glBindVertexArray(0);
  if(glGetError()!=GL_NO_ERROR){release(next);return false;}
  next.exactVoxels=mesh.exactVoxels;next.exteriorHeightfield=!mesh.volumetric&&!mesh.exactVoxels;next.step=mesh.step;next.serial=tile.serial;next.bounds=mesh.bounds;next.count=mesh.indices.size();
- next.bytes=mesh.vertices.size()*sizeof(HorizonVertex)+mesh.indices.size()*sizeof(std::uint32_t);
+ next.bytes=mesh.vertices.size()*(mesh.exactVoxels?sizeof(PackedHorizonVertex):sizeof(HorizonVertex))+mesh.indices.size()*sizeof(std::uint32_t);
  const auto translation=worldToRenderPoint({double(mesh.chunkX)*16,0,double(mesh.chunkZ)*16});
  translateBounds(mesh.bounds,translation,next.renderBounds);
- const auto model=glm::translate(glm::mat4(1),glm::vec3(translation[0],translation[1],translation[2]));
+ auto model=glm::translate(glm::mat4(1),glm::vec3(translation[0],translation[1],translation[2]));
+ if(mesh.exactVoxels)model=glm::scale(model,glm::vec3(1.f/80));
  std::copy_n(glm::value_ptr(model),16,next.model.begin());next.placementReady=true;
  release(target);target=next;return true;
 }
@@ -63,7 +75,7 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  const auto first=c.cursor;
  if(r.asyncHorizonEnabled){
   try{
-   if(!r.horizonWorker)r.horizonWorker=std::make_unique<HorizonWorker>();
+   if(!r.horizonWorker)r.horizonWorker=std::make_unique<HorizonWorker>(c.exactVoxels?2:1,c.exactVoxels?8:2);
    if(r.horizonDispatchRevision!=c.revision){r.horizonCancelledJobs+=r.horizonWorker->discardIncompatible(c,c.source);r.horizonDispatchRevision=c.revision;r.horizonDispatchCursor=c.cursor;r.horizonInFlight=r.horizonWorker->pendingKeys();}
    for(std::size_t polled=0;polled<budget;++polled){
     auto result=r.horizonWorker->poll();if(!result)break;
@@ -76,7 +88,7 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
     if(result->revision!=c.revision)++r.horizonReusedJobs;
    }
    std::size_t submitted=0;r.horizonDispatchCursor=c.cursor;
-   while(submitted<budget&&r.horizonDispatchCursor<c.queue.size()&&r.horizonWorker->outstanding()<2){
+   while(submitted<budget&&r.horizonDispatchCursor<c.queue.size()&&r.horizonWorker->outstanding()<r.horizonWorker->capacity()){
     auto request=c.queue[r.horizonDispatchCursor];
     if(r.horizonInFlight.contains(request.key)){++r.horizonDispatchCursor;continue;}
     auto snapshot=c.source?snapshotHorizonSource(*c.source,request.key,false):nullptr;
@@ -89,6 +101,7 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
   for(std::size_t i=first;i<c.cursor;++i){
    const auto key=c.queue[i].key;auto [it,inserted]=r.horizonMeshes.try_emplace(key);
    if(!upload(it->second,c.tiles.at(key))){if(inserted)r.horizonMeshes.erase(it);return false;}
+   if(!r.retainHorizonCpuPayload){auto& mesh=c.tiles.at(key).mesh;std::vector<HorizonVertex>{}.swap(mesh.vertices);std::vector<std::uint32_t>{}.swap(mesh.indices);}
   }
  }catch(const std::bad_alloc&){return false;}
  // Presented coverage is a certificate over ownership stamps. A static

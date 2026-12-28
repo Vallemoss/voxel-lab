@@ -17,8 +17,9 @@ void testExactWaterVisibility(){
  for(int z=4;z<12;++z)for(int x=4;x<12;++x)assert(setBlock(source.active,x,1,z,BlockType::Water));
  RendererState r;assert(initializeRenderer(r,source.active));for(auto& mesh:r.meshes)releaseChunkMesh(mesh);r.meshes.clear();
  r.environment.effectsEnabled=true;r.environment.lightingEnabled=false;r.environment.fogEnabled=false;r.frustumCullingEnabled=false;
- r.horizon.source=&source;r.horizon.exactVoxels=true;
+ r.horizon.source=&source;r.horizon.exactVoxels=true;r.retainHorizonCpuPayload=false;
  assert(updateHorizonRenderer(r,source.settings,{}, {8,7,14},12,1));assert(r.horizonMeshes.at({0,0}).waterCount>0&&r.horizonMeshes.at({0,0}).solidCount>0);
+ assert(r.horizon.tiles.at({0,0}).mesh.vertices.empty()&&r.horizon.tiles.at({0,0}).mesh.indices.empty());
  r.detailedMin={10000,10000,10000};r.detailedMax={10001,10001,10001};
  CameraState c;auto p=worldToRenderPoint({8,7,14});c.position={p[0],p[1],p[2]};c.yawDegrees=-90;c.pitchDegrees=-40;
  const auto frame=[&]{glViewport(0,0,960,540);drawFrame(r,c,{},960,540);glFinish();std::vector<unsigned char> out(960*540*3);glReadPixels(0,0,960,540,GL_RGB,GL_UNSIGNED_BYTE,out.data());return out;};
