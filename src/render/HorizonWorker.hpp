@@ -22,4 +22,4 @@ public:
  std::optional<HorizonBuildResult> poll();
  std::size_t outstanding() const;
 };
-std::shared_ptr<const TerrainRegionSet> snapshotHorizonSource(const TerrainRegionSet&,HorizonKey);
+std::shared_ptr<const TerrainRegionSet> snapshotHorizonSource(const TerrainRegionSet&,HorizonKey,bool retainEmpty=true);

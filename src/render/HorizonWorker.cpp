@@ -41,13 +41,18 @@ std::optional<HorizonBuildResult> HorizonWorker::poll(){
  auto result=std::move(state->results[state->resultHead]);state->results[state->resultHead].reset();state->resultHead=(state->resultHead+1)%2;--state->ready;--state->count;return result;
 }
 std::size_t HorizonWorker::outstanding()const{std::lock_guard lock(state->mutex);return state->count;}
-std::shared_ptr<const TerrainRegionSet> snapshotHorizonSource(const TerrainRegionSet& source,HorizonKey key){
- auto snapshot=std::make_shared<TerrainRegionSet>(source.settings);
+std::shared_ptr<const TerrainRegionSet> snapshotHorizonSource(const TerrainRegionSet& source,HorizonKey key,bool retainEmpty){
+ std::shared_ptr<TerrainRegionSet> snapshot;
  const auto minX=std::int64_t(key[0])*16-4,maxX=std::int64_t(key[0])*16+19,minZ=std::int64_t(key[1])*16-4,maxZ=std::int64_t(key[1])*16+19;
- for(const auto* map:{&source.active.regions,&source.inactive})for(const auto& [address,region]:*map){
-  auto x=std::int64_t(address[0])*32,z=std::int64_t(address[2])*32;
-  if(x+31<minX||x>maxX||z+31<minZ||z>maxZ)continue;
-  if(map==&source.active.regions)snapshot->active.regions.emplace(address,region);else snapshot->inactive.emplace(address,region);
+ const auto divide=[](std::int64_t v){auto q=v/32;if(v%32<0)--q;return int(q);};
+ const int firstX=divide(minX),lastX=divide(maxX),firstZ=divide(minZ),lastZ=divide(maxZ);
+ for(const auto* map:{&source.active.regions,&source.inactive}){
+  for(auto it=map->lower_bound({firstX,INT32_MIN,INT32_MIN});it!=map->end()&&it->first[0]<=lastX;++it){
+   const auto& address=it->first;if(address[2]<firstZ||address[2]>lastZ)continue;
+   if(!snapshot)snapshot=std::make_shared<TerrainRegionSet>(source.settings);
+   if(map==&source.active.regions)snapshot->active.regions.emplace(address,it->second);else snapshot->inactive.emplace(address,it->second);
+  }
  }
+ if(!snapshot&&retainEmpty)snapshot=std::make_shared<TerrainRegionSet>(source.settings);
  return snapshot;
 }

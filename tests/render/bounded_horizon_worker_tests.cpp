@@ -12,7 +12,10 @@ int run(){
  TerrainRegionSet live(TerrainSettings{1337,0,0,TerrainProfile::Reaches});
  assert(activateTerrainRegion(live,{0,0,0})==TerrainRegionStatus::Generated);
  assert(setBlock(live.active,1,1,1,BlockType::OakPlanks));
- auto snapshot=snapshotHorizonSource(live,{0,0});
+ assert(!snapshotHorizonSource(live,{1000,-1000},false));
+ auto empty=snapshotHorizonSource(live,{1000,-1000});assert(empty&&empty->settings.seed==live.settings.seed);
+ auto snapshot=snapshotHorizonSource(live,{0,0},false);assert(snapshot);
+
  assert(setBlock(live.active,1,1,1,BlockType::Air));
  assert(queryBlock(snapshot->active,1,1,1).type==BlockType::OakPlanks);
  auto expected=buildHorizonMesh(live.settings,0,0,1,snapshot.get());HorizonWorker worker;

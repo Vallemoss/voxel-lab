@@ -63,7 +63,7 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
    std::size_t submitted=0;
    while(submitted<budget&&r.horizonDispatchCursor<c.queue.size()&&r.horizonWorker->outstanding()<2){
     auto request=c.queue[r.horizonDispatchCursor];
-    auto snapshot=c.source?snapshotHorizonSource(*c.source,request.key):nullptr;
+    auto snapshot=c.source?snapshotHorizonSource(*c.source,request.key,false):nullptr;
     if(!r.horizonWorker->submit({request.key,request.step,c.volumeMode,c.revision,c.settings,std::move(snapshot)}))break;
     ++r.horizonDispatchCursor;++submitted;
    }

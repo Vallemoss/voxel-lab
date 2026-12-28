@@ -37,7 +37,7 @@ Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel
 Runtime regression series are automated with `python tools/run_runtime_series.py benchmark-results/new-series --cases cold-day cold-night --runs 3`. The runner requires clean matching source/build metadata, retains each run separately and records coverage completion alongside timing. [Performance and terrain evolution](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution) records checkpoints 3.161 onward.
 
 
-Current performance/terrain milestone: **3.172**. Coverage verification shares tile and GPU-stamp lookups between desired and fallback rings and reuses located tiles for LOD checks. Geometry, ownership and fog contracts remain unchanged. [Tests and measured scope](https://github.com/Vallemoss/voxel-lab/wiki/Horizon-Throughput-and-Diagnostics).
+Current performance/terrain milestone: **3.173**. Horizon snapshots start at the relevant ordered-map X range and copy only intersecting region columns. Empty distant snapshots are omitted while native callers retain their required settings-bearing snapshot. [Tests and measured scope](https://github.com/Vallemoss/voxel-lab/wiki/Horizon-Throughput-and-Diagnostics).
 
 ## Build and run on Windows
 
