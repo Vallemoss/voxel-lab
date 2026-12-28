@@ -36,7 +36,7 @@ Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel
 
 Runtime regression series are automated with `python tools/run_runtime_series.py benchmark-results/new-series --cases cold-day cold-night --runs 3 --no-present`. The runner requires clean matching source/build metadata, retains each run separately and records coverage completion alongside timing. Offscreen-flush and hidden-window-swap captures have distinct scopes. F3+J displays streaming readiness, bounded jobs and pending horizon work. [Performance and terrain evolution](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution) records checkpoints 3.161 onward.
 
-Current performance/terrain milestone: **3.183**. Submersion follows the actual water surface and body intersection. Water reduces horizontal speed, damps falling and permits held-Space ascent without changing collision-safe flight. The underwater camera uses a dedicated short blue-green visibility range. [Contracts and validation](https://github.com/Vallemoss/voxel-lab/wiki/Water-Visibility-and-Skylight).
+Current performance/terrain milestone: **3.184**. The exact-column builder merges only coplanar faces with identical material, retains caves and edits and uses32-bit indices. Distant water and lava have separate draw ranges and share the near-fluid animation and transparency path. [Contracts and validation](https://github.com/Vallemoss/voxel-lab/wiki/Water-Visibility-and-Skylight).
 
 ## Build and run on Windows
 

@@ -23,15 +23,20 @@ bool upload(GpuHorizonTile& target,const HorizonTile& tile) {
  GpuHorizonTile next;glGenVertexArrays(1,&next.vao);glGenBuffers(1,&next.vbo);glGenBuffers(1,&next.ebo);
  if(!next.vao||!next.vbo||!next.ebo){release(next);return false;}
  const auto& mesh=tile.mesh;glBindVertexArray(next.vao);
+ std::vector<std::uint32_t> indices;indices.reserve(mesh.indices.size());
+ for(unsigned bucket=0;bucket<3;++bucket){const auto first=indices.size();
+  for(std::size_t i=0;i+2<mesh.indices.size();i+=3){const auto material=(mesh.vertices[mesh.indices[i]].flags>>3)&255u;const auto kind=material==14?2u:material==15?1u:0u;if(kind==bucket)indices.insert(indices.end(),mesh.indices.begin()+i,mesh.indices.begin()+i+3);}
+  if(bucket==0)next.solidCount=indices.size()-first;else if(bucket==1)next.lavaCount=indices.size()-first;else next.waterCount=indices.size()-first;
+ }next.splitRanges=true;
  glBindBuffer(GL_ARRAY_BUFFER,next.vbo);glBufferData(GL_ARRAY_BUFFER,mesh.vertices.size()*sizeof(HorizonVertex),mesh.vertices.data(),GL_STATIC_DRAW);
- glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,next.ebo);glBufferData(GL_ELEMENT_ARRAY_BUFFER,mesh.indices.size()*sizeof(std::uint16_t),mesh.indices.data(),GL_STATIC_DRAW);
+ glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,next.ebo);glBufferData(GL_ELEMENT_ARRAY_BUFFER,indices.size()*sizeof(std::uint32_t),indices.data(),GL_STATIC_DRAW);
  glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(HorizonVertex),nullptr);glEnableVertexAttribArray(1);
  glVertexAttribPointer(2,2,GL_FLOAT,GL_FALSE,sizeof(HorizonVertex),reinterpret_cast<const void*>(offsetof(HorizonVertex,u)));glEnableVertexAttribArray(2);
  glVertexAttribIPointer(3,1,GL_UNSIGNED_INT,sizeof(HorizonVertex),reinterpret_cast<const void*>(offsetof(HorizonVertex,flags)));glEnableVertexAttribArray(3);
  glVertexAttribI4ui(0,0,0,0,0);glBindVertexArray(0);
  if(glGetError()!=GL_NO_ERROR){release(next);return false;}
- next.exteriorHeightfield=!mesh.volumetric;next.step=mesh.step;next.serial=tile.serial;next.bounds=mesh.bounds;next.count=mesh.indices.size();
- next.bytes=mesh.vertices.size()*sizeof(HorizonVertex)+mesh.indices.size()*sizeof(std::uint16_t);
+ next.exteriorHeightfield=!mesh.volumetric&&!mesh.exactVoxels;next.step=mesh.step;next.serial=tile.serial;next.bounds=mesh.bounds;next.count=mesh.indices.size();
+ next.bytes=mesh.vertices.size()*sizeof(HorizonVertex)+mesh.indices.size()*sizeof(std::uint32_t);
  const auto translation=worldToRenderPoint({double(mesh.chunkX)*16,0,double(mesh.chunkZ)*16});
  translateBounds(mesh.bounds,translation,next.renderBounds);
  const auto model=glm::translate(glm::mat4(1),glm::vec3(translation[0],translation[1],translation[2]));
@@ -130,8 +135,9 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
   if(r.frustumCullingEnabled&&bounds.present&&!mayIntersectFrustum(frustum,bounds))continue;
   glUniformMatrix4fv(r.modelLocation,1,GL_FALSE,model);
   glUniform1i(r.exteriorLocation,tile.exteriorHeightfield);
-  ++counters.horizonTilesSubmitted;counters.horizonTriangles+=tile.count/3;
-  glBindVertexArray(tile.vao);glDrawElements(GL_TRIANGLES,GLsizei(tile.count),GL_UNSIGNED_SHORT,nullptr);recordIndexedDraw(counters,tile.count);
+  const auto count=tile.splitRanges?tile.solidCount:tile.count;if(!count)continue;
+  ++counters.horizonTilesSubmitted;counters.horizonTriangles+=count/3;
+  glBindVertexArray(tile.vao);glDrawElements(GL_TRIANGLES,GLsizei(count),GL_UNSIGNED_INT,nullptr);recordIndexedDraw(counters,count);
  }
  glUniform1i(r.exteriorLocation,GL_FALSE);glUniform1i(r.distantLocation,GL_FALSE);
  if(culling)glEnable(GL_CULL_FACE);

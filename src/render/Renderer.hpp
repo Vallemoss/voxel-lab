@@ -67,7 +67,7 @@ struct GpuHorizonTile {
  GLuint vao=0,vbo=0,ebo=0;std::uint64_t serial=0;
  bool exteriorHeightfield=false;int step=1;
  Bounds3 bounds,renderBounds;std::array<float,16> model{};bool placementReady=false;
- std::size_t count=0,bytes=0;
+ std::size_t count=0,bytes=0,solidCount=0,lavaCount=0,waterCount=0;bool splitRanges=false;
 };
 struct PlantGpu {
  GLuint vao=0,vbo=0,ebo=0,instances=0;GLsizei count=0,instanceCount=0;

@@ -22,7 +22,7 @@ void add(HorizonMesh& mesh,unsigned n,BlockType type,float a,float b,float c,flo
  }
  auto start=mesh.vertices.size();unsigned layer=blockFaceLayer(type,n);
  for(unsigned i=0;i<4;++i){auto p=points[i];mesh.vertices.push_back({p[0],p[1],p[2],float(i==1||i==2)*4,float(i>=2)*4,n|(layer<<3)});includePoint(mesh.bounds,{p[0],p[1],p[2]});}
- for(unsigned i:{0u,1u,2u,2u,3u,0u})mesh.indices.push_back(std::uint16_t(start+i));
+ for(unsigned i:{0u,1u,2u,2u,3u,0u})mesh.indices.push_back(std::uint32_t(start+i));
 }
 bool column(const TerrainSettings& settings,int x,int z,std::array<BlockType,513>& out,const TerrainRegionSet* source,CaveColumnCache* cache,bool& hit){
  hit=false;

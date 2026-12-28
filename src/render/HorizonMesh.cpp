@@ -27,7 +27,7 @@ void face(HorizonMesh& m,int direction,unsigned material,float x0,float x1,float
  const std::array<std::array<float,2>,4> uv{{{0,0},{width,0},{width,height},{0,height}}};
  const auto first=m.vertices.size();
  for(int i=0;i<4;++i){auto v=p[i];m.vertices.push_back({v[0],v[1],v[2],uv[i][0],uv[i][1],unsigned(direction)|(material<<3)});includePoint(m.bounds,{v[0],v[1],v[2]});}
- for(unsigned index:{0u,1u,2u,2u,3u,0u})m.indices.push_back(static_cast<std::uint16_t>(first+index));
+ for(unsigned index:{0u,1u,2u,2u,3u,0u})m.indices.push_back(static_cast<std::uint32_t>(first+index));
 }
 void wall(HorizonMesh& m,int dir,const HorizonColumn& c,int neighbor,float x0,float x1,float z0,float z1) {
  float top=c.height+0.5f,bottom=neighbor+0.5f;

@@ -76,7 +76,7 @@ void invalidateHorizon(HorizonCache& c,const GridPosition& block){
  c.coverage=-1;if(c.initialized)updateCoverage(c);
 }
 std::size_t horizonPayloadBytes(const HorizonCache& c){
- std::size_t result=0;for(const auto& [key,tile]:c.tiles){(void)key;result+=tile.mesh.vertices.size()*sizeof(HorizonVertex)+tile.mesh.indices.size()*sizeof(std::uint16_t);}return result;
+ std::size_t result=0;for(const auto& [key,tile]:c.tiles){(void)key;result+=tile.mesh.vertices.size()*sizeof(HorizonVertex)+tile.mesh.indices.size()*sizeof(std::uint32_t);}return result;
 }
 
 std::size_t horizonWorkBudget(const HorizonCache& c,bool foregroundBusy) {

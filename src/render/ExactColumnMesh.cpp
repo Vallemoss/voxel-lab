@@ -1,0 +1,87 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+
+#include "HorizonMesh.hpp"
+#include "CaveColumnCache.hpp"
+#include "BlockMaterials.hpp"
+#include "terrain/TerrainRegions.hpp"
+#include "world/Fluid.hpp"
+#include <algorithm>
+#include <array>
+#include <climits>
+namespace {
+using Point=std::array<float,3>;
+void quad(HorizonMesh& mesh,unsigned normal,unsigned layer,float x0,float x1,float y0,float y1,float z0,float z1){
+ std::array<Point,4> points;
+ switch(normal){
+ case 0:points={Point{x1,y0,z1},Point{x1,y0,z0},Point{x1,y1,z0},Point{x1,y1,z1}};break;
+ case 1:points={Point{x0,y0,z0},Point{x0,y0,z1},Point{x0,y1,z1},Point{x0,y1,z0}};break;
+ case 2:points={Point{x0,y1,z1},Point{x1,y1,z1},Point{x1,y1,z0},Point{x0,y1,z0}};break;
+ case 3:points={Point{x0,y0,z0},Point{x1,y0,z0},Point{x1,y0,z1},Point{x0,y0,z1}};break;
+ case 4:points={Point{x0,y0,z1},Point{x1,y0,z1},Point{x1,y1,z1},Point{x0,y1,z1}};break;
+ default:points={Point{x1,y0,z0},Point{x0,y0,z0},Point{x0,y1,z0},Point{x1,y1,z0}};break;
+ }
+ const float width=normal<2?z1-z0:x1-x0,height=normal==2||normal==3?z1-z0:y1-y0;
+ const auto first=std::uint32_t(mesh.vertices.size());
+ for(unsigned i=0;i<4;++i){const auto v=points[i];mesh.vertices.push_back({v[0],v[1],v[2],i==1||i==2?width:0,i>=2?height:0,normal|(layer<<3)});includePoint(mesh.bounds,{v[0],v[1],v[2]});}
+ for(unsigned i:{0u,1u,2u,2u,3u,0u})mesh.indices.push_back(first+i);
+}
+}
+HorizonMesh buildExactColumnMesh(const TerrainSettings& settings,int cx,int cz,const TerrainRegionSet* source,CaveColumnCache* cache){
+ HorizonMesh mesh;mesh.chunkX=cx;mesh.chunkZ=cz;mesh.step=1;mesh.volumetric=true;mesh.exactVoxels=true;
+ const auto bx=std::int64_t(cx)*16,bz=std::int64_t(cz)*16;
+ if(!validTerrainSettings(settings)||bx-1<INT_MIN||bz-1<INT_MIN||bx+16>INT_MAX||bz+16>INT_MAX)return mesh;
+ if(source&&(source->settings.seed!=settings.seed||source->settings.profile!=settings.profile||source->settings.minimumSurfaceY!=settings.minimumSurfaceY||source->settings.maximumSurfaceY!=settings.maximumSurfaceY))return mesh;
+ constexpr int Side=18,Height=515;
+ std::vector<BlockType> cells(Side*Side*Height,BlockType::Air);
+ auto at=[&](int x,int y,int z)->BlockType&{return cells[std::size_t(x+1)+Side*(std::size_t(z+1)+Side*std::size_t(y+257))];};
+ for(int z=-1;z<=16;++z)for(int x=-1;x<=16;++x){
+  std::array<BlockType,513> column;bool hit=false;
+  if(cache){if(!cache->sample(settings,int(bx+x),int(bz+z),column,hit))return mesh;}
+  else if(!sampleTerrainRange(settings,int(bx+x),int(bz+z),-256,column))return mesh;
+  ++mesh.columnsSampled;mesh.generatedColumnCacheHits+=hit;
+  for(int y=-256;y<=256;++y)at(x,y,z)=column[y+256];
+ }
+ if(source)for(const auto* regions:{&source->active.regions,&source->inactive})for(const auto& [key,region]:*regions){
+  const auto rx=std::int64_t(key[0])*32,ry=std::int64_t(key[1])*32,rz=std::int64_t(key[2])*32;
+  if(rx+31<bx-1||rx>bx+16||rz+31<bz-1||rz>bz+16||ry+31<-256||ry>256)continue;
+  for(int z=int(std::max(bz-1,rz)-bz);z<=int(std::min(bz+16,rz+31)-bz);++z)
+  for(int y=int(std::max<std::int64_t>(-256,ry));y<=int(std::min<std::int64_t>(256,ry+31));++y)
+  for(int x=int(std::max(bx-1,rx)-bx);x<=int(std::min(bx+16,rx+31)-bx);++x)at(x,y,z)=getRegionBlock(region,int(bx+x),y,int(bz+z));
+ }
+ constexpr std::array<std::array<int,3>,6> delta{{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}};
+ // Greedy rectangles merge only identical coplanar material faces. No height resampling.
+ std::vector<unsigned> mask(16*513);
+ for(unsigned normal=0;normal<6;++normal){
+  const int planes=normal==2||normal==3?513:16,vSize=normal==2||normal==3?16:513;
+  for(int plane=0;plane<planes;++plane){
+   for(int v=0;v<vSize;++v)for(int u=0;u<16;++u){
+    const int x=normal<2?plane:u,y=normal==2||normal==3?plane-256:v-256,z=normal<2?u:normal==2||normal==3?v:plane;
+    const auto type=at(x,y,z);const auto d=delta[normal];
+    mask[u+16*v]=isOpaqueFullCube(type)&&!isOpaqueFullCube(at(x+d[0],y+d[1],z+d[2]))?blockFaceLayer(type,normal)+1:0;
+   }
+   for(int v=0;v<vSize;++v)for(int u=0;u<16;){
+    const unsigned material=mask[u+16*v];if(!material){++u;continue;}int width=1,height=1;
+    while(u+width<16&&mask[u+width+16*v]==material)++width;
+    for(;v+height<vSize;++height){bool same=true;for(int i=0;i<width;++i)same&=mask[u+i+16*(v+height)]==material;if(!same)break;}
+    const float x0=normal<2?plane-.5f:u-.5f,x1=normal<2?plane+.5f:u+width-.5f;
+    const float y0=normal==2||normal==3?plane-256.5f:v-256.5f,y1=normal==2||normal==3?plane-255.5f:v+height-256.5f;
+    const float z0=normal<2?u-.5f:normal==2||normal==3?v-.5f:plane-.5f,z1=normal<2?u+width-.5f:normal==2||normal==3?v+height-.5f:plane+.5f;
+    quad(mesh,normal,material-1,x0,x1,y0,y1,z0,z1);
+    for(int j=0;j<height;++j)for(int i=0;i<width;++i)mask[u+i+16*(v+j)]=0;
+    u+=width;
+   }
+  }
+ }
+ for(int y=-256;y<=256;++y)for(int z=0;z<16;++z)for(int x=0;x<16;++x){
+  const auto type=at(x,y,z);if(!isFluid(type))continue;
+  const float height=float(fluidHeight(type,at(x,y+1,z)));
+  for(unsigned normal=0;normal<6;++normal){const auto d=delta[normal];const auto neighbor=at(x+d[0],y+d[1],z+d[2]);
+   if(isOpaqueFullCube(neighbor)||isWater(type)&&neighbor==BlockType::Lava)continue;
+   float low=0;const bool same=isWater(type)?isWater(neighbor):neighbor==type;
+   if(same){if(normal==2||normal==3||type==BlockType::Lava)continue;low=float(fluidHeight(neighbor,at(x+d[0],y+1,z+d[2])));if(low>=height)continue;}
+   quad(mesh,normal,blockFaceLayer(type,normal),x-.5f,x+.5f,y-.5f+low,y-.5f+height,z-.5f,z+.5f);
+  }
+ }
+ mesh.ready=true;return mesh;
+}
