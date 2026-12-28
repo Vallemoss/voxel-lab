@@ -7,14 +7,14 @@ A C++ voxel-game study project with an original renderer, developed through test
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
 - A fantasy pixel-art hotbar, faithful floor/wall torches, cached volumetric fire, bounded smoke and animated held-torch light.
-- Occluded skylight and RGB emission in a bounded local field; diffuse-bounce GI remains planned.
+- Occluded skylight, persistent world-anchored sky observations and placed/held RGB emission; diffuse-bounce GI remains planned.
 - Reference-derived 16/32/64 block textures and cached exposed-face meshes with tight spatial bounds.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven 3D terrain streaming, safe spawn, back-face culling and frustum culling.
-- A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
-- 139 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
+- Exact voxel geometry throughout the requested 12–32 chunk visual radius, including caves and translucent water; edge fog follows verified resident coverage.
+- 149 assertion-enabled C++ regression cases across subsystem suites, asset/capture validation and explicit OpenGL integration probes. [Current test matrix](https://github.com/Vallemoss/voxel-lab/wiki/Testing).
 
 The opt-in geological generator uses profile 14 with contextual soil, static watersheds and sparse habitats. [Lighting, coverage and geology](https://github.com/Vallemoss/voxel-lab/wiki/Lighting-Coverage-and-Geology) records its contracts and measured limits.
 
@@ -36,7 +36,7 @@ Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel
 
 Runtime regression series are automated with `python tools/run_runtime_series.py benchmark-results/new-series --cases cold-day cold-night --runs 3 --no-present`. The runner requires clean matching source/build metadata, retains each run separately and records coverage completion alongside timing. Offscreen-flush and hidden-window-swap captures have distinct scopes. F3+J displays streaming readiness, bounded jobs and pending horizon work. [Performance and terrain evolution](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution) records checkpoints 3.161 onward.
 
-Current performance/terrain milestone: **3.189**. Exact distant vertices use a validated 12-byte representation with 1/80-unit coordinates, preserving half-block faces and every water level. Game and runtime captures release CPU vertex/index arrays after successful GPU upload. Two CPU workers own separate generation caches and share eight bounded job slots; uploads retain the established main-thread admission budget. Geometry is unchanged. [Contracts and validation](https://github.com/Vallemoss/voxel-lab/wiki/Water-Visibility-and-Skylight).
+Current performance/terrain milestone: **3.190**. Exact visibility and water now have integrated persistence and graphics regressions. Captures record geometry preparation time and CPU/GPU payload separately. Current README and Wiki contracts distinguish implemented behavior, progressive coverage and remaining limitations. [Contracts and validation](https://github.com/Vallemoss/voxel-lab/wiki/Water-Visibility-and-Skylight).
 
 ## Build and run on Windows
 
@@ -51,9 +51,15 @@ ctest --test-dir build/debug --output-on-failure --no-tests=error
 
 Run each command after the previous one succeeds. Start the executable from the project root so its relative asset paths resolve. [Release, data-only and development-demo commands](https://github.com/Vallemoss/voxel-lab/wiki/Getting-Started) and controlled render capture commands are documented in the wiki. Captures are stored locally under the Git-ignored benchmark-results/ directory.
 
+## Water and visibility
+
+A block spans one world unit and 16 logical model pixels; texture resolution remains independently selectable at 16/32/64 pixels. An exposed source-water block is 0.9 units high (14.4 model pixels). Water has a separate translucent animated pass at every distance. Waterfall crest foam requires a drop longer than three blocks; receiving ripples have separate anchors.
+
+Exact geometry is built progressively. Requested distance and completed resident rings are separate measurements. Greedy merging combines identical coplanar faces without changing the terrain shape. Simulation is limited to loaded physical regions; it does not allocate unknown regions or simulate all visible columns. [Water, visibility and skylight](https://github.com/Vallemoss/voxel-lab/wiki/Water-Visibility-and-Skylight) describes contracts, measurements and limits.
+
 ## World generation
 
-Use .\build\release\voxel.exe --world natural --seed 1337 to repeat the default landscape. Natural blends the current Plains and Highlands terrain. Use --world plains-v2 or --world highlands-v2 for current biome fixtures; --world reaches preserves the previous signed generator. Older profiles remain available for compatible saves. Heights span Y=-256..+256, with sea reference Y=0. Water and lava render from stored material cells; fluid simulation and entities remain planned. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
+Use .\build\release\voxel.exe --world natural --seed 1337 to repeat the default landscape. Natural blends the current Plains and Highlands terrain. Use --world plains-v2 or --world highlands-v2 for current biome fixtures; --world reaches preserves the previous signed generator. Older profiles remain available for compatible saves. Heights span Y=-256..+256, with sea reference Y=0. Water uses scheduled source, flow and falling states, seven-block lateral reach, swimming and underwater fog. Lava remains a rendered material; lava flow and entities remain planned. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
 
 Torches require a full opaque floor or wall support. Breaking the support removes its mounted torches. Native Low32 tool art is shared across environment quality tiers. [Hotbar and lighting contracts](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) document controls, limits and regression captures.
 
@@ -66,6 +72,7 @@ Click once to capture the cursor. That click does not edit the world. Gravity co
 | WASD, mouse, Space | Walk at 6 blocks/s, look around and jump from the ground. |
 | Shift + movement | Sprint at 10 blocks/s on the ground; either Shift key works. |
 | Double-tap Space | Toggle collision-safe flight. Space ascends, Shift descends; combined speed is 10 blocks/s. |
+| Hold Space underwater | Swim upward while the cursor is captured. Double-tap still toggles flight. |
 | Left / right click | Break or place one block per press while captured. |
 | 1–9 / mouse wheel | Select the nine-slot creative hotbar; slot 9 holds the torch. Names appear briefly after selection. |
 | Escape | Release the cursor. |

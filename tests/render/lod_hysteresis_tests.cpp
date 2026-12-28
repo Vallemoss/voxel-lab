@@ -19,7 +19,8 @@ namespace {int run(){
   for(const auto& request:c.queue)assert((request.key!=HorizonKey{8,0}));
   assert(requestHorizon(c,flat,0,0,radius)&&desiredHorizonStep(c,{8,0})==1);
   invalidateHorizon(c,{128,0,0});assert(requestHorizon(c,flat,0,0,radius));bool queued=false;
-  for(const auto& request:c.queue)queued|=request.key==HorizonKey{8,0};assert(queued);
+  for(const auto& request:c.queue){queued|=request.key==HorizonKey{8,0};}
+  assert(queued);
  }
  return 0;
 }const bool registered=test_harness::add("surface_lod_hysteresis_retains_finer_detail",run);}

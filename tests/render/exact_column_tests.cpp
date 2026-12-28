@@ -27,7 +27,8 @@ int run(){
  assert(setBlock(source.active,8,2,8,BlockType::Air));auto mesh=buildExactColumnMesh(source.settings,0,0,&source);assert(mesh.ready&&mesh.exactVoxels&&mesh.volumetric&&mesh.step==1);
  std::set<Face> actual,expected;expand(actual,mesh.vertices);TerrainVisualCache cache;
  for(int y=-16;y<=16;++y){auto reference=buildTerrainVisualMesh(source,{0,y,0},&cache);assert(reference.status==SurfaceStatus::Ready);std::vector<HorizonVertex> vertices;
-  for(const auto& v:reference.vertices)vertices.push_back({v.x,v.y+y*16,v.z,v.u,v.v,unsigned(v.normal)|(unsigned(v.material)<<3)});expand(expected,vertices);
+  for(const auto& v:reference.vertices){vertices.push_back({v.x,v.y+y*16,v.z,v.u,v.v,unsigned(v.normal)|(unsigned(v.material)<<3)});}
+  expand(expected,vertices);
  }
  assert(actual==expected&&mesh.vertices.size()<expected.size()*4);
  for(auto index:mesh.indices)assert(index<mesh.vertices.size());
