@@ -8,6 +8,7 @@
 #include "render/VolumeRenderer.hpp"
 #include "render/HorizonRenderer.hpp"
 #include "render/FeatureRenderer.hpp"
+#include "render/FluidRenderer.hpp"
 #include "render/HotbarOverlay.hpp"
 #include "render/SceneSpace.hpp"
 #include "app/Camera.hpp"
@@ -404,6 +405,11 @@ int main(int argc,char** argv){
   assert(edited.indices==oracle.indices&&edited.vertices.size()==oracle.vertices.size());
   releaseHorizonRenderer(moving);assert(moving.horizonInFlight.empty()&&!moving.horizonWorker);
   std::cout<<"Async horizon camera reuse, bounded slots, exact ownership and in-flight edit rejection passed\n";
+ }
+ {
+  FluidMeshData data;data.ready=true;data.vertices={{0,0,0,0,0,2},{1,0,0,1,0,2},{0,0,1,0,1,2}};data.indices={0,1,2};data.waterIndices=3;
+  GpuFluidMesh gpu;assert(uploadFluidMesh(gpu,data));const GLuint handle=gpu.vao;assert(glIsVertexArray(handle));
+  data.vertices.clear();data.indices.clear();data.waterIndices=0;assert(uploadFluidMesh(gpu,data)&&!gpu.vao&&!glIsVertexArray(handle));
  }
  testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();testSignedLightCache();testScopedLightEdits();testNativeEditCoverage();testStaticLighting(argc==2?argv[1]:nullptr);
  hud.release();torch.release();assert(torch.uniformQueryCount()==0);assert(torch.initialize()&&torch.rebuild(World{}));{RenderCounters counts;torch.draw(camera,960,540,true,0,counts);assert(torch.uniformQueryCount()>0);}torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);testHeldTorchFrames(argc==2?argv[1]:nullptr);testTorchOrbit();testCaveReadability(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();

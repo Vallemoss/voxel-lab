@@ -10,7 +10,7 @@
 #include <algorithm>
 bool uploadFluidMesh(GpuFluidMesh& target,const FluidMeshData& data){
  if(!data.ready)return false;
- if(data.indices.empty())return true;
+ if(data.indices.empty()){releaseFluidMesh(target);return true;}
  GpuFluidMesh next;
  glGenVertexArrays(1,&next.vao);glGenBuffers(1,&next.vbo);glGenBuffers(1,&next.ebo);
  glBindVertexArray(next.vao);glBindBuffer(GL_ARRAY_BUFFER,next.vbo);
