@@ -60,7 +60,7 @@ std::array<std::vector<PlantInstance>,5> gatherSurfacePlants(const TerrainRegion
   if(placements)if(auto it=placements->cells.find({tx,tz});it!=placements->cells.end()){placement=it->second;found=true;++placements->hits;}
   if(!found){
    int height;if(!sampleTerrainHeight(source.settings,x,z,height)||std::abs(height-eye[1])>160)continue;
-   const int habitat=isGeologicalTerrain(source.settings.profile)?geologyPlantKind(source.settings.seed,x,z,height,hash):0;
+   const int habitat=isGeologicalTerrain(source.settings.profile)?geologyPlantKind(source.settings.seed,x,z,height,hash,isRefinedGeology(source.settings.profile)):0;
    if(habitat>=0&&readTerrainVisualCell(source,{x,height,z},height)==BlockType::Grass&&readTerrainVisualCell(source,{x,height+1,z},height)==BlockType::Air&&readTerrainVisualCell(source,{x,height+2,z},height)==BlockType::Air){
     unsigned choice=(hash>>20)&31,kind=isGeologicalTerrain(source.settings.profile)?unsigned(habitat):choice<26?0:choice<31?1:2+(hash>>25)%3;
     auto origin=worldToRenderPoint({x+((hash>>12)&15)/64.0-.12,height+.5,z+((hash>>16)&15)/64.0-.12});

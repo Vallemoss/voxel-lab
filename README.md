@@ -42,7 +42,8 @@ Runtime regression series are automated with `python tools/run_runtime_series.py
 
 
 
-Current performance/terrain milestone: **3.168**. Optional geology-v2 profile 15 broadens valley shoulders without crossing catchment divides, lowers ordinary foothill relief and retains soil on moderate slopes while exposing steep rock. Existing profile 14 and Natural remain unchanged; save profile IDs preserve old generation. Terrain surveys and scene probes accept the new profile. [Implementation and validation](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution).
+
+Current performance/terrain milestone: **3.169**. Profile 15 clusters existing grass and flower assets by coherent 96-block habitat patches, moisture, slope and highland weight. Moist low-slope riverbanks favor tall grass; steep slopes reject plants. Generation is deterministic, cached support queries remain authoritative and flat/3D rendering share placement. Profile 14 placement rules are unchanged. [Implementation and validation](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution).
 
 ## Build and run on Windows
 
