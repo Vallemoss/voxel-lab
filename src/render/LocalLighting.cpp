@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "LocalLighting.hpp"
+#include "PixelUploadGuard.hpp"
 #include "Renderer.hpp"
 #include "SceneSpace.hpp"
 #include "world/Torch.hpp"
@@ -14,6 +15,33 @@ void parameters(GLenum target){
  glTexParameteri(target,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(target,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  glTexParameteri(target,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(target,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
 }
+}
+bool LocalLighting::uploadSkylight(RendererState& r,GridPosition center){
+ PackedUpload packed;
+ const auto c=splitBlockPosition(center).chunk;const ChunkKey eye{c.x,c.y,c.z};
+ if(!skyPages){
+  glGenTextures(1,&skyPages);glActiveTexture(GL_TEXTURE7);glBindTexture(GL_TEXTURE_2D_ARRAY,skyPages);parameters(GL_TEXTURE_2D_ARRAY);
+  glTexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_R8UI,16,256,SkylightCache::PageLimit,0,GL_RED_INTEGER,GL_UNSIGNED_BYTE,nullptr);
+  glGenTextures(1,&skyIndex);glActiveTexture(GL_TEXTURE8);glBindTexture(GL_TEXTURE_3D,skyIndex);parameters(GL_TEXTURE_3D);
+  glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_WRAP_R,GL_CLAMP_TO_EDGE);
+  glTexImage3D(GL_TEXTURE_3D,0,GL_R16UI,SkylightCache::IndexSide,SkylightCache::IndexSide,SkylightCache::IndexSide,0,GL_RED_INTEGER,GL_UNSIGNED_SHORT,nullptr);
+ }
+ glActiveTexture(GL_TEXTURE7);glBindTexture(GL_TEXTURE_2D_ARRAY,skyPages);
+ for(auto key:skylight.dirty){const auto& p=skylight.pages.at(key);glTexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,p.slot,16,256,1,GL_RED_INTEGER,GL_UNSIGNED_BYTE,p.cells.data());}
+ skylight.dirty.clear();
+ if(!skyEyeChunk||*skyEyeChunk!=eye||skyMapping!=skylight.mappingRevision){
+  constexpr int side=SkylightCache::IndexSide;
+  const ChunkKey minimum{eye[0]-side/2,eye[1]-side/2,eye[2]-side/2};
+  std::vector<std::uint16_t> index(side*side*side);
+  for(const auto& [key,page]:skylight.pages){const int x=key[0]-minimum[0],y=key[1]-minimum[1],z=key[2]-minimum[2];
+   if(x>=0&&x<side&&y>=0&&y<side&&z>=0&&z<side)index[x+side*(y+side*z)]=std::uint16_t(page.slot+1);
+  }
+  glActiveTexture(GL_TEXTURE8);glBindTexture(GL_TEXTURE_3D,skyIndex);glTexSubImage3D(GL_TEXTURE_3D,0,0,0,0,side,side,side,GL_RED_INTEGER,GL_UNSIGNED_SHORT,index.data());
+  const auto m=worldToRenderPoint({minimum[0]*16.,minimum[1]*16.,minimum[2]*16.});r.cachedSkyMinimum={float(m[0]),float(m[1]),float(m[2])};
+  skyEyeChunk=eye;skyMapping=skylight.mappingRevision;
+ }
+ r.cachedSkyPages=skyPages;r.cachedSkyIndex=skyIndex;r.cachedSkyReady=!skylight.pages.empty();glActiveTexture(GL_TEXTURE0);
+ return glGetError()==GL_NO_ERROR;
 }
 int LocalLighting::highest(const TerrainRegionSet* source,const World& world,int x,int z){
  auto key=std::array{x,z};if(auto it=roofs.find(key);it!=roofs.end())return it->second;
@@ -77,6 +105,7 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  };
  const auto fieldStart=std::chrono::steady_clock::now();
  auto field=buildLightVolume(minimum,read,sky,hand);propagationSteps=field.propagationSteps;
+ skylight.publish(field);if(!uploadSkylight(r,center))return false;
  lastFieldMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-fieldStart).count()-lastRoofMilliseconds;
  auto uploadStart=std::chrono::steady_clock::now();
  if(moved&&ready&&!cancelHistory&&transitionSeconds>=.15){
@@ -128,6 +157,7 @@ bool LocalLighting::conservative(RendererState& r,GridPosition anchor,bool full)
  const auto m=worldToRenderPoint({double(anchor.x-16),double(anchor.y-16),double(anchor.z-16)});
  const auto rm=worldToRenderPoint({double(anchor.x-RoofSide/2),0,double(anchor.z-RoofSide/2)});
  r.localLightTexture=volumeTexture;r.skyRoofTexture=roofTexture;r.localLightMinimum={float(m[0]),float(m[1]),float(m[2])};if(full)r.skyRoofMinimum={float(rm[0]),float(rm[2])};
+ if(!uploadSkylight(r,anchor))return false;
  editedRoofs.clear();r.occlusionReady=true;r.previousLightTexture=0;r.skyTransition=1;transitionSeconds=.15;ready=false;conservativeNeeded=false;glActiveTexture(GL_TEXTURE0);return glGetError()==GL_NO_ERROR;
 }
 bool LocalLighting::updateBounded(RendererState& r,const World& world,const TerrainRegionSet* source,std::array<double,3> eye,bool held,bool dirty,double activeSeconds,std::size_t budget,double milliseconds){
@@ -250,4 +280,4 @@ bool LocalLighting::updateAsync(RendererState& r,const World& world,const Terrai
  lastBuildMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();
  return ok&&glGetError()==GL_NO_ERROR;
 }
-void LocalLighting::release(){invalidateWorker(true);roofWorker.reset();workerSeeded=false;workerSettings.reset();workerProcedural.reset();workerEdits.clear();publishedRoofs.clear();glDeleteTextures(1,&volumeTexture);glDeleteTextures(1,&previousTexture);glDeleteTextures(1,&roofTexture);volumeTexture=previousTexture=roofTexture=0;volumeAllocated=previousAllocated=roofAllocated=false;transitionSeconds=.15;roofs.clear();cellChunks.clear();ready=false;workAnchor.reset();localAnchor.reset();requestedAnchor.reset();roofQueue.clear();roofReady=false;roofCoverageRetained=false;pendingColumns=0;asyncPending=0;conservativeNeeded=true;roofPublicationNeeded=true;editedRoofs.clear();}
+void LocalLighting::release(){glDeleteTextures(1,&skyPages);glDeleteTextures(1,&skyIndex);skyPages=skyIndex=0;skyEyeChunk.reset();skyMapping=UINT64_MAX;skylight.clear();invalidateWorker(true);roofWorker.reset();workerSeeded=false;workerSettings.reset();workerProcedural.reset();workerEdits.clear();publishedRoofs.clear();glDeleteTextures(1,&volumeTexture);glDeleteTextures(1,&previousTexture);glDeleteTextures(1,&roofTexture);volumeTexture=previousTexture=roofTexture=0;volumeAllocated=previousAllocated=roofAllocated=false;transitionSeconds=.15;roofs.clear();cellChunks.clear();ready=false;workAnchor.reset();localAnchor.reset();requestedAnchor.reset();roofQueue.clear();roofReady=false;roofCoverageRetained=false;pendingColumns=0;asyncPending=0;conservativeNeeded=true;roofPublicationNeeded=true;editedRoofs.clear();}

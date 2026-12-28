@@ -4,6 +4,7 @@
 
 #pragma once
 #include "LightVolume.hpp"
+#include "SkylightCache.hpp"
 #include "TerrainVisual.hpp"
 #include "RoofWorker.hpp"
 #include <glad/gl.h>
@@ -15,6 +16,11 @@ struct RendererState;
 inline constexpr int RoofSide=RoofWorkerSide;
 // Main-thread owner. Caches column visibility independently from dynamic emission.
 class LocalLighting {
+ SkylightCache skylight;
+ GLuint skyPages=0,skyIndex=0;
+ std::optional<ChunkKey> skyEyeChunk;
+ std::uint64_t skyMapping=UINT64_MAX;
+ bool uploadSkylight(RendererState&,GridPosition);
  GLuint volumeTexture=0,previousTexture=0,roofTexture=0;
  bool volumeAllocated=false,previousAllocated=false,roofAllocated=false;
  double transitionSeconds=.15;
@@ -44,6 +50,7 @@ public:
  bool updateBounded(RendererState&,const World&,const TerrainRegionSet*,std::array<double,3> eye,bool held,bool dirty,double activeSeconds=.15,std::size_t columnBudget=512,double milliseconds=1);
  bool update(RendererState&,const World&,const TerrainRegionSet*,std::array<double,3> eye,bool held,bool dirty,double activeSeconds=.15);
  void invalidate(GridPosition p,BlockType before,BlockType after){
+  if(isOpaqueFullCube(before)!=isOpaqueFullCube(after))skylight.invalidate(p);
   bool roofChanged=true;
   if(isKnownBlock(before)&&isKnownBlock(after)){
    const bool wasOpaque=isOpaqueFullCube(before),isOpaque=isOpaqueFullCube(after);
@@ -57,7 +64,7 @@ public:
   }
   invalidate(p,roofChanged);
  }
- void invalidate(GridPosition p){invalidate(p,true);}
+ void invalidate(GridPosition p){skylight.invalidate(p);invalidate(p,true);}
  void invalidate(GridPosition p,bool roofChanged){
   fieldDirty=true;
   if(roofChanged){
@@ -68,6 +75,6 @@ public:
    const auto c=splitBlockPosition({int(x),int(y),int(z)}).chunk;cellChunks.erase({c.x,c.y,c.z});
   }
  }
- void invalidateAll(){invalidateWorker(true);roofs.clear();cellChunks.clear();columnsDirty=true;conservativeNeeded=true;roofPublicationNeeded=true;workAnchor.reset();localAnchor.reset();}
+ void invalidateAll(){skylight.clear();invalidateWorker(true);roofs.clear();cellChunks.clear();columnsDirty=true;conservativeNeeded=true;roofPublicationNeeded=true;workAnchor.reset();localAnchor.reset();}
  void release();
 };

@@ -336,7 +336,7 @@ foreach(target voxel exploration_benchmark terrain_gpu_tests wide_world_benchmar
  endif()
 endforeach()
 
-target_sources(voxel_features PRIVATE src/render/WaterEffects.cpp src/render/RoofWorker.cpp)
+target_sources(voxel_features PRIVATE src/render/SkylightCache.cpp src/render/WaterEffects.cpp src/render/RoofWorker.cpp)
 foreach(target voxel exploration_benchmark terrain_gpu_tests wide_world_benchmark underground_benchmark)
  if(TARGET ${target})
   target_sources(${target} PRIVATE src/render/WaterEffectRenderer.cpp)
@@ -412,7 +412,7 @@ if(VOXEL_BUILD_GAME)
 endif()
 
 if(VOXEL_BUILD_GAME AND BUILD_TESTING)
- add_executable(torch_gpu_tests EXCLUDE_FROM_ALL tests/gpu/torch_gpu_tests.cpp tests/gpu/water_visibility.cpp tests/gpu/static_lighting.cpp tests/gpu/edit_coverage.cpp tests/gpu/lighting_continuity.cpp tests/gpu/cave_readability.cpp src/app/Camera.cpp
+ add_executable(torch_gpu_tests EXCLUDE_FROM_ALL tests/gpu/torch_gpu_tests.cpp tests/gpu/water_visibility.cpp tests/gpu/skylight_retention.cpp tests/gpu/static_lighting.cpp tests/gpu/edit_coverage.cpp tests/gpu/lighting_continuity.cpp tests/gpu/cave_readability.cpp src/app/Camera.cpp
   src/render/Renderer.cpp src/render/HorizonRenderer.cpp src/render/VolumeRenderer.cpp
   src/render/FeatureRenderer.cpp src/render/FluidRenderer.cpp src/render/WaterEffectRenderer.cpp
   src/render/TorchRenderer.cpp src/render/HotbarOverlay.cpp src/render/LocalLighting.cpp src/render/StaticLighting.cpp)

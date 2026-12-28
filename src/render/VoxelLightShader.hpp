@@ -4,6 +4,28 @@
 #pragma once
 // Shared by terrain and torch bodies; callers declare matching light/camera uniforms.
 inline constexpr char VoxelLightFunctions[]=R"VOXEL(
+    uniform usampler2DArray cachedSkyPages;
+    uniform usampler3D cachedSkyIndex;
+    uniform vec3 cachedSkyMinimum;
+    uniform bool cachedSkyReady;
+    float cachedSkyCell(ivec3 q,out bool blocked){
+        blocked=true;
+        if(any(lessThan(q,ivec3(0)))||any(greaterThanEqual(q,textureSize(cachedSkyIndex,0)*16)))return 0.0;
+        uint encoded=texelFetch(cachedSkyIndex,q/16,0).r;if(encoded==0u)return 0.0;
+        ivec3 c=q%16;uint raw=texelFetch(cachedSkyPages,ivec3(c.x,c.y+16*c.z,int(encoded)-1),0).r;
+        blocked=raw>15u;return blocked?0.0:float(raw)/15.0;
+    }
+    float retainedSky(vec3 p){
+        if(!cachedSkyReady)return 0.0;
+        vec3 grid=p-cachedSkyMinimum;ivec3 lo=ivec3(floor(grid));vec3 f=fract(grid);
+        bool blocked;cachedSkyCell(ivec3(floor(grid+vec3(.5))),blocked);if(blocked)return 0.0;
+        float values[8];float weights[8];int open=0;
+        for(int i=0;i<8;++i){ivec3 d=ivec3(i&1,(i>>1)&1,(i>>2)&1);values[i]=cachedSkyCell(lo+d,blocked);if(!blocked)open|=1<<i;vec3 w=mix(vec3(1)-f,f,vec3(d));weights[i]=w.x*w.y*w.z;}
+        ivec3 nearest=ivec3(floor(f+vec3(.5)));int root=nearest.x+2*nearest.y+4*nearest.z;int connected=open==255?255:open&(1<<root);
+        for(int step=0;step<4&&connected!=open;++step){int next=connected;for(int i=0;i<8;++i)if((connected&(1<<i))!=0)next|=((1<<(i^1))|(1<<(i^2))|(1<<(i^4)))&open;if(next==connected)break;connected=next;}
+        float value=0.0,weight=0.0;for(int i=0;i<8;++i)if((connected&(1<<i))!=0){value+=values[i]*weights[i];weight+=weights[i];}
+        return weight>0.0?value/weight:0.0;
+    }
     uniform sampler2DArray staticLightPages;
     uniform usampler3D staticLightIndex;
     uniform vec3 staticLightMinimum;
@@ -87,6 +109,7 @@ inline constexpr char VoxelLightFunctions[]=R"VOXEL(
         vec4 light=reconstructedLight(p,lightMinimum,false);
         if(skyTransition<1.0&&!exteriorHeightfield)
             light.r=mix(reconstructedLight(p,previousLightMinimum,true).r,light.r,smoothstep(0.0,1.0,skyTransition));
+        if(light.r<.999)light.r=max(light.r,retainedSky(p));
         light.gba=max(light.gba,staticWorldLight(p));
         return light;
     }

@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "StaticLighting.hpp"
+#include "PixelUploadGuard.hpp"
 #include "Renderer.hpp"
 #include "SceneSpace.hpp"
 #include <algorithm>
@@ -19,12 +20,7 @@ ChunkKey key(GridPosition p){return {p.x,p.y,p.z};}
 double distance(GridPosition p,const std::array<double,3>& eye){return std::sqrt(std::pow(p.x-eye[0],2)+std::pow(p.y-eye[1],2)+std::pow(p.z-eye[2],2));}
 // The odd 69-wide R16UI index has 138-byte rows; default alignment4
 // would pad each row and read beyond the tightly packed CPU vector.
-struct PackedUpload {
- static constexpr std::array<GLenum,6> names{GL_UNPACK_ALIGNMENT,GL_UNPACK_ROW_LENGTH,GL_UNPACK_IMAGE_HEIGHT,GL_UNPACK_SKIP_PIXELS,GL_UNPACK_SKIP_ROWS,GL_UNPACK_SKIP_IMAGES};
- std::array<GLint,6> previous{};
- PackedUpload(){for(std::size_t i=0;i<names.size();++i){glGetIntegerv(names[i],&previous[i]);glPixelStorei(names[i],i==0?1:0);}}
- ~PackedUpload(){for(std::size_t i=0;i<names.size();++i)glPixelStorei(names[i],previous[i]);}
-};
+
 void parameters(GLenum target){glTexParameteri(target,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(target,GL_TEXTURE_MAG_FILTER,GL_NEAREST);glTexParameteri(target,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(target,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);}
 }
 void StaticLighting::touch(const LightVolume& field){

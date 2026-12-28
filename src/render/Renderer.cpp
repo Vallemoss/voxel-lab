@@ -730,6 +730,12 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     glUniform3fv(glGetUniformLocation(renderer.shaderProgram,"staticLightMinimum"),1,renderer.staticLightMinimum.data());
     glActiveTexture(GL_TEXTURE5);glBindTexture(GL_TEXTURE_2D_ARRAY,renderer.staticLightPages);
     glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_3D,renderer.staticLightIndex);
+    glUniform1i(glGetUniformLocation(renderer.shaderProgram,"cachedSkyPages"),7);
+    glUniform1i(glGetUniformLocation(renderer.shaderProgram,"cachedSkyIndex"),8);
+    glUniform1i(glGetUniformLocation(renderer.shaderProgram,"cachedSkyReady"),renderer.cachedSkyReady);
+    glUniform3fv(glGetUniformLocation(renderer.shaderProgram,"cachedSkyMinimum"),1,renderer.cachedSkyMinimum.data());
+    glActiveTexture(GL_TEXTURE7);glBindTexture(GL_TEXTURE_2D_ARRAY,renderer.cachedSkyPages);
+    glActiveTexture(GL_TEXTURE8);glBindTexture(GL_TEXTURE_3D,renderer.cachedSkyIndex);
     setFluidAnimations(renderer);
     glUniform1i(renderer.exteriorLocation,GL_FALSE);glUniform1i(renderer.distantLocation,GL_FALSE);
     const auto sun=sampleCelestialLighting(renderer.environment.clock.phase);

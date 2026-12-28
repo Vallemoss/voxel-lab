@@ -22,6 +22,7 @@
 #include <iostream>
 #include <thread>
 void testExactWaterVisibility();
+void testRetainedSkylight();
 namespace {
 void testSignedLightCache(){
  for(auto profile:{TerrainProfile::Natural,TerrainProfile::Geology}){
@@ -207,7 +208,7 @@ void testCaveReadability(const char* destination);
 int main(int argc,char** argv){
  assert(glfwInit());glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR,3);glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR,3);
  glfwWindowHint(GLFW_OPENGL_PROFILE,GLFW_OPENGL_CORE_PROFILE);glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
- auto* w=glfwCreateWindow(960,540,"Torch regression",nullptr,nullptr);assert(w);glfwMakeContextCurrent(w);assert(gladLoadGL(glfwGetProcAddress));if(argc==2&&std::string_view(argv[1])=="--water-only"){testExactWaterVisibility();glfwDestroyWindow(w);glfwTerminate();return 0;}glfwSwapInterval(0);
+ auto* w=glfwCreateWindow(960,540,"Torch regression",nullptr,nullptr);assert(w);glfwMakeContextCurrent(w);assert(gladLoadGL(glfwGetProcAddress));if(argc==2&&std::string_view(argv[1])=="--sky-only"){testRetainedSkylight();glfwDestroyWindow(w);glfwTerminate();return 0;}if(argc==2&&std::string_view(argv[1])=="--water-only"){testExactWaterVisibility();glfwDestroyWindow(w);glfwTerminate();return 0;}glfwSwapInterval(0);
  TerrainRegionSet fixture;World& world=fixture.active;assert(ensureRegion(world,{0,0,0}));
  for(int y=2;y<=10;++y)for(int z=4;z<=12;++z)for(int x=4;x<=12;++x)
   if(y==2||y==10||x==4||x==12||z==4||z==12)assert(setBlock(world,x,y,z,BlockType::Stone));
@@ -412,7 +413,7 @@ int main(int argc,char** argv){
   GpuFluidMesh gpu;assert(uploadFluidMesh(gpu,data));const GLuint handle=gpu.vao;assert(glIsVertexArray(handle));
   data.vertices.clear();data.indices.clear();data.waterIndices=0;assert(uploadFluidMesh(gpu,data)&&!gpu.vao&&!glIsVertexArray(handle));
  }
- testExactWaterVisibility();
+ testExactWaterVisibility();testRetainedSkylight();
  testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();testSignedLightCache();testScopedLightEdits();testNativeEditCoverage();testStaticLighting(argc==2?argv[1]:nullptr);
  hud.release();torch.release();assert(torch.uniformQueryCount()==0);assert(torch.initialize()&&torch.rebuild(World{}));{RenderCounters counts;torch.draw(camera,960,540,true,0,counts);assert(torch.uniformQueryCount()>0);}torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);testHeldTorchFrames(argc==2?argv[1]:nullptr);testTorchOrbit();testCaveReadability(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();
  std::cout<<"Torch/cave/held-source GPU regression passed\n";
