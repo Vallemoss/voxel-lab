@@ -14,7 +14,7 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven 3D terrain streaming, safe spawn, back-face culling and frustum culling.
 - A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
-- 136 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
+- 139 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
 The opt-in geological generator uses profile 14 with contextual soil, static watersheds and sparse habitats. [Lighting, coverage and geology](https://github.com/Vallemoss/voxel-lab/wiki/Lighting-Coverage-and-Geology) records its contracts and measured limits.
 
@@ -34,10 +34,9 @@ No controlled comparison with Minecraft Java Edition has been made.
 
 Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel RAM and a 1 TB Kingston FURY Renegade NVMe M.2 SSD. [Benchmark environment and data sources](https://github.com/Vallemoss/voxel-lab/wiki/Benchmark-Environment) distinguish hardware declarations from capture-specific settings.
 
-Runtime regression series are automated with `python tools/run_runtime_series.py benchmark-results/new-series --cases cold-day cold-night --runs 3`. The runner requires clean matching source/build metadata, retains each run separately and records coverage completion alongside timing. [Performance and terrain evolution](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution) records checkpoints 3.161 onward.
+Runtime regression series are automated with `python tools/run_runtime_series.py benchmark-results/new-series --cases cold-day cold-night --runs 3 --no-present`. The runner requires clean matching source/build metadata, retains each run separately and records coverage completion alongside timing. Offscreen-flush and hidden-window-swap captures have distinct scopes. F3+J displays streaming readiness, bounded jobs and pending horizon work. [Performance and terrain evolution](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution) records checkpoints 3.161 onward.
 
-
-Current performance/terrain milestone: **3.180**. End-to-end OpenGL controls exercise camera movement with queued work, stable full coverage, exact CPU/GPU ownership, edited snapshot rejection and shader-cache reinitialization. Generator profiles, art and lighting appearance remain unchanged in this sequence. [Tests and measured scope](https://github.com/Vallemoss/voxel-lab/wiki/Horizon-Throughput-and-Diagnostics).
+Current performance/terrain milestone: **3.180**. Bounded horizon reuse, generated cave-column caching, cached draw placement and torch uniforms, plus explicit streaming diagnostics. Four build configurations, OpenGL regressions and repeated controls retain their own provenance. [Results and limits](https://github.com/Vallemoss/voxel-lab/wiki/Horizon-Throughput-and-Diagnostics).
 
 ## Build and run on Windows
 
@@ -122,6 +121,6 @@ Reproduce runtime camera surveys with `build/release/runtime_benchmark.exe bench
 
 Safety fog follows compatible GPU-resident coverage while F3 retains separate desired-LOD readiness; pending LOD upgrades do not hide valid resident terrain.
 
-The experimental `--world geology --seed 1337` selects saved generator profile 14; Natural 11 remains the default and earlier IDs retain their rules. It combines bounded endorheic rivers/basins, context-driven soil and existing sparse vegetation assets. Water is static; dynamic flow, global ocean connectivity and tectonic simulation are outside its scope. Runtime captures accept `--world natural|geology --seed N` and record profile identity.
+The experimental `--world geology --seed 1337` selects saved generator profile 14; Natural 11 remains the default and earlier IDs retain their rules. It combines bounded endorheic rivers/basins, context-driven soil and existing sparse vegetation assets. Water is static; dynamic flow, global ocean connectivity and tectonic simulation are outside its scope. Runtime captures accept `--world natural|geology|geology-v2 --seed N` and record profile identity.
 
 Use `landform_survey` for deterministic near/far diagnostic overlays and `geology_survey` for material/depth histograms. `geology_scene_probe OUTPUT basin|ridge 12|32` produces fully prepared 1920x1080 GPU readbacks and scoped draw samples; it excludes world preparation and interactive updates. Read the [checkpoint contracts](https://github.com/Vallemoss/voxel-lab/wiki/Lighting-Coverage-and-Geology) before comparing captures.
