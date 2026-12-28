@@ -20,8 +20,8 @@ bool updateWaterEffects(RendererState& r,const World& world,const std::array<dou
  }
  HorizonKey anchor{int(std::floor(eye[0]/4)),int(std::floor(eye[2]/4))};
  if(!r.waterEffectsDirty&&r.waterEffectAnchor==anchor&&std::abs(eye[1]-r.waterEffectEyeY)<4)return true;
- auto instances=gatherWaterImpacts(world,eye);
- for(auto& gpu:r.waterFx)if(!uploadFeatureInstances(gpu,instances))return false;
+ auto effects=gatherWaterfallEffects(world,eye,96,r.horizon.source);
+ if(!uploadFeatureInstances(r.waterFx[0],effects.crests)||!uploadFeatureInstances(r.waterFx[1],effects.impacts))return false;
  r.waterEffectAnchor=anchor;r.waterEffectEyeY=eye[1];r.waterEffectsDirty=false;return glGetError()==GL_NO_ERROR;
 }
 void drawWaterEffects(const RendererState& r,const std::array<float,3>& right,RenderCounters& counters){
