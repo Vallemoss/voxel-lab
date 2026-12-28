@@ -37,7 +37,7 @@ Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel
 Runtime regression series are automated with `python tools/run_runtime_series.py benchmark-results/new-series --cases cold-day cold-night --runs 3`. The runner requires clean matching source/build metadata, retains each run separately and records coverage completion alongside timing. [Performance and terrain evolution](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution) records checkpoints 3.161 onward.
 
 
-Current performance/terrain milestone: **3.179**. F3+J toggles a compact streaming view: requested, desired-LOD and resident radii; retained native owners and target readiness; pending far work; outstanding jobs; reused and cancelled totals. F9 includes sampled/cached columns. Runtime CSVs retain bounded monotonic counters with validated provenance. [Tests and measured scope](https://github.com/Vallemoss/voxel-lab/wiki/Horizon-Throughput-and-Diagnostics).
+Current performance/terrain milestone: **3.180**. End-to-end OpenGL controls exercise camera movement with queued work, stable full coverage, exact CPU/GPU ownership, edited snapshot rejection and shader-cache reinitialization. Generator profiles, art and lighting appearance remain unchanged in this sequence. [Tests and measured scope](https://github.com/Vallemoss/voxel-lab/wiki/Horizon-Throughput-and-Diagnostics).
 
 ## Build and run on Windows
 

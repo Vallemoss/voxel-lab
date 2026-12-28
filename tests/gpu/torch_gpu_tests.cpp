@@ -378,7 +378,34 @@ int main(int argc,char** argv){
   releaseHorizonRenderer(memo);assert(!memo.horizonInspectionStamp);
   std::cout<<"Resident coverage certificate reused only while ownership stamps remain unchanged"<<'\n';
  }
+ {
+  TerrainRegionSet source(TerrainSettings{1337,0,0,TerrainProfile::Classic});RendererState moving;moving.asyncHorizonEnabled=true;moving.horizon.source=&source;
+  assert(updateHorizonRenderer(moving,source.settings,{}, {0,4,0},12,2));assert(moving.horizonWorker->outstanding()==2);
+  assert(updateHorizonRenderer(moving,source.settings,{}, {16,4,0},12,2));
+  bool ready=false;for(int i=0;i<20000;++i){
+   assert(updateHorizonRenderer(moving,source.settings,{}, {16,4,0},12,64));assert(moving.horizonWorker->outstanding()<=2);
+   if(moving.horizonCoverage.presented==12){ready=true;break;}std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  assert(ready&&moving.horizonReusedJobs>0&&moving.horizonInFlight.empty());
+  for(const auto& [key,tile]:moving.horizon.tiles){
+   const auto oracle=buildHorizonMesh(source.settings,key[0],key[1],tile.mesh.step,&source);
+   assert(tile.mesh.indices==oracle.indices&&tile.mesh.vertices.size()==oracle.vertices.size());
+   for(std::size_t i=0;i<oracle.vertices.size();++i){const auto a=oracle.vertices[i],b=tile.mesh.vertices[i];assert(a.x==b.x&&a.y==b.y&&a.z==b.z&&a.u==b.u&&a.v==b.v&&a.flags==b.flags);}
+   assert(moving.horizonMeshes.at(key).serial==tile.serial);
+  }
+  assert(updateHorizonRenderer(moving,source.settings,{}, {32,4,0},12,2));
+  assert(activateTerrainRegion(source,{0,0,0})==TerrainRegionStatus::Generated);assert(setBlock(source.active,17,1,0,BlockType::OakPlanks));invalidateHorizon(moving.horizon,{17,1,0});
+  ready=false;for(int i=0;i<20000;++i){
+   assert(updateHorizonRenderer(moving,source.settings,{}, {32,4,0},12,64));
+   if(moving.horizonCoverage.presented==12){ready=true;break;}std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  assert(ready&&moving.horizonCancelledJobs+moving.horizonStaleJobs>0);
+  const auto& edited=moving.horizon.tiles.at({1,0}).mesh;const auto oracle=buildHorizonMesh(source.settings,1,0,edited.step,&source);
+  assert(edited.indices==oracle.indices&&edited.vertices.size()==oracle.vertices.size());
+  releaseHorizonRenderer(moving);assert(moving.horizonInFlight.empty()&&!moving.horizonWorker);
+  std::cout<<"Async horizon camera reuse, bounded slots, exact ownership and in-flight edit rejection passed\n";
+ }
  testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();testSignedLightCache();testScopedLightEdits();testNativeEditCoverage();testStaticLighting(argc==2?argv[1]:nullptr);
- hud.release();torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);testHeldTorchFrames(argc==2?argv[1]:nullptr);testTorchOrbit();testCaveReadability(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();
+ hud.release();torch.release();assert(torch.uniformQueryCount()==0);assert(torch.initialize()&&torch.rebuild(World{}));{RenderCounters counts;torch.draw(camera,960,540,true,0,counts);assert(torch.uniformQueryCount()>0);}torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);testHeldTorchFrames(argc==2?argv[1]:nullptr);testTorchOrbit();testCaveReadability(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();
  std::cout<<"Torch/cave/held-source GPU regression passed\n";
 }
