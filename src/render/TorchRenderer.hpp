@@ -7,9 +7,14 @@
 #include "TorchSmoke.hpp"
 #include "diagnostics/Performance.hpp"
 #include <glad/gl.h>
+#include <map>
+#include <string>
 struct CameraState;
 struct RendererState;
 class TorchRenderer {
+ std::map<GLuint,std::map<std::string,GLint,std::less<>>> uniformLocations;
+ std::size_t uniformQueries=0;
+ GLint uniform(GLuint,const char*);
  GLuint program=0,vao=0,vbo=0,texture=0;
  GLuint flameProgram=0,flameVao=0,flameVbo=0,flameInstances=0,flameTexture=0;
  GLuint smokeProgram=0,smokeVao=0,smokeVbo=0,smokeTexture=0;
@@ -19,6 +24,7 @@ class TorchRenderer {
  GLsizei placedCount=0,heldCount=0;
  std::vector<TorchInstance> instances;
 public:
+ std::size_t uniformQueryCount()const{return uniformQueries;}
  bool initialize();
  bool rebuild(const World&);
  bool rebuild(const std::vector<TorchInstance>&);

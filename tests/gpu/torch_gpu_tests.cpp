@@ -171,6 +171,8 @@ void testTorchGlState(TorchRenderer& torch,const CameraState& camera,RendererSta
  glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);glEnable(GL_BLEND);glBlendFuncSeparate(GL_ONE,GL_DST_COLOR,GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  glDisable(GL_CULL_FACE);glCullFace(GL_FRONT);glFrontFace(GL_CW);glUseProgram(scene.shaderProgram);glActiveTexture(GL_TEXTURE5);
  RenderCounters counts;torch.draw(camera,960,540,true,2,counts,&scene);
+ const auto queries=torch.uniformQueryCount();assert(queries>0);
+ torch.draw(camera,960,540,true,2,counts,&scene);assert(torch.uniformQueryCount()==queries);
  GLint value=0;GLboolean write=GL_TRUE;
  assert(!glIsEnabled(GL_DEPTH_TEST)&&!glIsEnabled(GL_CULL_FACE)&&glIsEnabled(GL_BLEND));glGetBooleanv(GL_DEPTH_WRITEMASK,&write);assert(!write);
  glGetIntegerv(GL_ACTIVE_TEXTURE,&value);assert(value==GL_TEXTURE5);glGetIntegerv(GL_CURRENT_PROGRAM,&value);assert(value==GLint(scene.shaderProgram));

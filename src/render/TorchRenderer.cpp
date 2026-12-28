@@ -110,6 +110,12 @@ bool TorchRenderer::rebuild(const std::vector<TorchInstance>& torches){
  glBindBuffer(GL_ARRAY_BUFFER,flameInstances);glBufferData(GL_ARRAY_BUFFER,centers.size()*sizeof(centers[0]),centers.data(),GL_DYNAMIC_DRAW);
  return glGetError()==GL_NO_ERROR;
 }
+GLint TorchRenderer::uniform(GLuint program,const char* name){
+ auto& locations=uniformLocations[program];const auto found=locations.find(name);
+ if(found!=locations.end())return found->second;
+ const GLint location=glGetUniformLocation(program,name);++uniformQueries;
+ locations.emplace(name,location);return location;
+}
 void TorchRenderer::draw(const CameraState& c,int width,int height,bool held,double seconds,RenderCounters& counts,const RendererState* scene){
  if(!program||width<=0||height<=0)return;
  struct State {
@@ -122,35 +128,35 @@ void TorchRenderer::draw(const CameraState& c,int width,int height,bool held,dou
  const auto view=glm::lookAtRH(c.position,c.position+cameraForward(c),c.worldUp);
  glUseProgram(program);
  const auto sun=sampleCelestialLighting(scene?scene->environment.clock.phase:.5);
- glUniform1i(glGetUniformLocation(program,"voxelLight"),2);glUniform1i(glGetUniformLocation(program,"skyRoofs"),3);glUniform1i(glGetUniformLocation(program,"previousVoxelLight"),4);
- glUniform1i(glGetUniformLocation(program,"staticLightPages"),5);glUniform1i(glGetUniformLocation(program,"staticLightIndex"),6);glUniform1i(glGetUniformLocation(program,"staticLightReady"),scene&&scene->staticLightReady);
- if(scene){glUniform3fv(glGetUniformLocation(program,"staticLightMinimum"),1,scene->staticLightMinimum.data());glActiveTexture(GL_TEXTURE5);glBindTexture(GL_TEXTURE_2D_ARRAY,scene->staticLightPages);glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_3D,scene->staticLightIndex);glActiveTexture(GL_TEXTURE0);}
- glUniform1i(glGetUniformLocation(program,"lightingEnabled"),scene&&scene->environment.effectsEnabled&&scene->environment.lightingEnabled);
- glUniform1i(glGetUniformLocation(program,"occlusionEnabled"),scene&&scene->occlusionReady);
- glUniform1i(glGetUniformLocation(program,"exteriorHeightfield"),0);
- glUniform3fv(glGetUniformLocation(program,"cameraEye"),1,glm::value_ptr(c.position));
- glUniform3fv(glGetUniformLocation(program,"heldLightPoint"),1,glm::value_ptr(c.position));
- glUniform3fv(glGetUniformLocation(program,"sunDirection"),1,sun.direction.data());glUniform3fv(glGetUniformLocation(program,"ambientLight"),1,sun.ambient.data());glUniform3fv(glGetUniformLocation(program,"sunColor"),1,sun.color.data());
- glUniform1f(glGetUniformLocation(program,"caveVisibility"),scene?std::clamp(scene->environment.caveVisibility,0.f,.12f):0);
- glUniform1f(glGetUniformLocation(program,"skyTransition"),scene?scene->skyTransition:1);
+ glUniform1i(uniform(program,"voxelLight"),2);glUniform1i(uniform(program,"skyRoofs"),3);glUniform1i(uniform(program,"previousVoxelLight"),4);
+ glUniform1i(uniform(program,"staticLightPages"),5);glUniform1i(uniform(program,"staticLightIndex"),6);glUniform1i(uniform(program,"staticLightReady"),scene&&scene->staticLightReady);
+ if(scene){glUniform3fv(uniform(program,"staticLightMinimum"),1,scene->staticLightMinimum.data());glActiveTexture(GL_TEXTURE5);glBindTexture(GL_TEXTURE_2D_ARRAY,scene->staticLightPages);glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_3D,scene->staticLightIndex);glActiveTexture(GL_TEXTURE0);}
+ glUniform1i(uniform(program,"lightingEnabled"),scene&&scene->environment.effectsEnabled&&scene->environment.lightingEnabled);
+ glUniform1i(uniform(program,"occlusionEnabled"),scene&&scene->occlusionReady);
+ glUniform1i(uniform(program,"exteriorHeightfield"),0);
+ glUniform3fv(uniform(program,"cameraEye"),1,glm::value_ptr(c.position));
+ glUniform3fv(uniform(program,"heldLightPoint"),1,glm::value_ptr(c.position));
+ glUniform3fv(uniform(program,"sunDirection"),1,sun.direction.data());glUniform3fv(uniform(program,"ambientLight"),1,sun.ambient.data());glUniform3fv(uniform(program,"sunColor"),1,sun.color.data());
+ glUniform1f(uniform(program,"caveVisibility"),scene?std::clamp(scene->environment.caveVisibility,0.f,.12f):0);
+ glUniform1f(uniform(program,"skyTransition"),scene?scene->skyTransition:1);
  if(scene&&scene->occlusionReady){
-  glUniform1i(glGetUniformLocation(program,"voxelLight"),2);glUniform1i(glGetUniformLocation(program,"skyRoofs"),3);glUniform1i(glGetUniformLocation(program,"previousVoxelLight"),4);
-  glUniform3fv(glGetUniformLocation(program,"lightMinimum"),1,scene->localLightMinimum.data());glUniform3fv(glGetUniformLocation(program,"previousLightMinimum"),1,scene->previousLightMinimum.data());glUniform2fv(glGetUniformLocation(program,"roofMinimum"),1,scene->skyRoofMinimum.data());
+  glUniform1i(uniform(program,"voxelLight"),2);glUniform1i(uniform(program,"skyRoofs"),3);glUniform1i(uniform(program,"previousVoxelLight"),4);
+  glUniform3fv(uniform(program,"lightMinimum"),1,scene->localLightMinimum.data());glUniform3fv(uniform(program,"previousLightMinimum"),1,scene->previousLightMinimum.data());glUniform2fv(uniform(program,"roofMinimum"),1,scene->skyRoofMinimum.data());
   glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_3D,scene->localLightTexture);glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,scene->skyRoofTexture);glActiveTexture(GL_TEXTURE4);glBindTexture(GL_TEXTURE_3D,scene->previousLightTexture);glActiveTexture(GL_TEXTURE0);
  }
  const auto body=[&](glm::mat4 transform,glm::mat3 normal,int first,int count,bool heldBody){
   if(!count)return;
   glUseProgram(program);glBindVertexArray(vao);glBindTexture(GL_TEXTURE_2D,texture);
-  glUniform1i(glGetUniformLocation(program,"image"),0);glUniform1i(glGetUniformLocation(program,"heldBody"),heldBody);
-  glUniformMatrix3fv(glGetUniformLocation(program,"normalTransform"),1,GL_FALSE,glm::value_ptr(normal));glUniformMatrix4fv(glGetUniformLocation(program,"transform"),1,GL_FALSE,glm::value_ptr(transform));
+  glUniform1i(uniform(program,"image"),0);glUniform1i(uniform(program,"heldBody"),heldBody);
+  glUniformMatrix3fv(uniform(program,"normalTransform"),1,GL_FALSE,glm::value_ptr(normal));glUniformMatrix4fv(uniform(program,"transform"),1,GL_FALSE,glm::value_ptr(transform));
   glDrawArrays(GL_TRIANGLES,first,count);++counts.drawCalls;counts.nonIndexedTriangles+=count/3;
  };
  const auto range=flameRanges[torchFlameFrame(seconds)];
  const auto flame=[&](glm::mat4 transform,bool instanced,int count){
   if(!count)return;
   glUseProgram(flameProgram);glBindVertexArray(flameVao);glBindTexture(GL_TEXTURE_2D,flameTexture);
-  glUniform1i(glGetUniformLocation(flameProgram,"image"),0);glUniform1i(glGetUniformLocation(flameProgram,"instanced"),instanced);
-  glUniformMatrix4fv(glGetUniformLocation(flameProgram,"transform"),1,GL_FALSE,glm::value_ptr(transform));
+  glUniform1i(uniform(flameProgram,"image"),0);glUniform1i(uniform(flameProgram,"instanced"),instanced);
+  glUniformMatrix4fv(uniform(flameProgram,"transform"),1,GL_FALSE,glm::value_ptr(transform));
   glEnable(GL_CULL_FACE);glDrawArraysInstanced(GL_TRIANGLES,range[0],range[1],count);if(state.cull)glEnable(GL_CULL_FACE);
   ++counts.drawCalls;counts.nonIndexedTriangles+=std::size_t(range[1]/3)*count;
  };
@@ -165,7 +171,7 @@ void TorchRenderer::draw(const CameraState& c,int width,int height,bool held,dou
     vertices[at++]={point.x,point.y,point.z,u,v,p.alpha};}
   }
   glUseProgram(smokeProgram);glBindVertexArray(smokeVao);glBindBuffer(GL_ARRAY_BUFFER,smokeVbo);glBufferSubData(GL_ARRAY_BUFFER,0,at*sizeof(vertices[0]),vertices.data());glBindTexture(GL_TEXTURE_2D,smokeTexture);
-  glUniform1i(glGetUniformLocation(smokeProgram,"image"),0);glUniformMatrix4fv(glGetUniformLocation(smokeProgram,"transform"),1,GL_FALSE,glm::value_ptr(transform));
+  glUniform1i(uniform(smokeProgram,"image"),0);glUniformMatrix4fv(uniform(smokeProgram,"transform"),1,GL_FALSE,glm::value_ptr(transform));
   glDisable(GL_CULL_FACE);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
   glDrawArrays(GL_TRIANGLES,0,at);glDepthMask(GL_TRUE);glDisable(GL_BLEND);if(state.cull)glEnable(GL_CULL_FACE);
   ++counts.drawCalls;counts.nonIndexedTriangles+=at/3;smokeCount+=batch.count;smokeSources+=batch.sources;
@@ -185,6 +191,7 @@ void TorchRenderer::draw(const CameraState& c,int width,int height,bool held,dou
  }
 }
 void TorchRenderer::release(){
+ uniformLocations.clear();uniformQueries=0;
  glDeleteProgram(smokeProgram);glDeleteVertexArrays(1,&smokeVao);glDeleteBuffers(1,&smokeVbo);glDeleteTextures(1,&smokeTexture);smokeProgram=smokeVao=smokeVbo=smokeTexture=0;
  glDeleteProgram(flameProgram);glDeleteVertexArrays(1,&flameVao);glDeleteBuffers(1,&flameVbo);glDeleteBuffers(1,&flameInstances);glDeleteTextures(1,&flameTexture);flameProgram=flameVao=flameVbo=flameInstances=flameTexture=0;
  glDeleteProgram(program);glDeleteVertexArrays(1,&vao);glDeleteBuffers(1,&vbo);glDeleteTextures(1,&texture);program=vao=vbo=texture=0;instances.clear();smokeCount=smokeSources=0;prototypeBytes=0;
