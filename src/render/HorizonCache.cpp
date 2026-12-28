@@ -51,7 +51,7 @@ bool requestHorizon(HorizonCache& c,const TerrainSettings& settings,int x,int z,
   for(auto it=c.dirty.begin();it!=c.dirty.end();)if(!inside(*it,x,z,radius))it=c.dirty.erase(it);else ++it;
   c.settings=settings;c.centerX=x;c.centerZ=z;c.radius=radius;c.coverage=-1;c.initialized=true;c.volumeMode=c.wantVolume;
   c.queue.swap(queue);c.cursor=0;++c.revision;c.plannedEditRevision=c.editRevision;
-  for(auto& [key,tile]:c.tiles)if(!c.dirty.contains(key)&&tile.mesh.ready&&tile.mesh.step==desiredHorizonStep(c,key)&&tile.mesh.volumetric==c.volumeMode)tile.preparedRevision=c.revision;
+  for(auto& [key,tile]:c.tiles)if(!c.dirty.contains(key)&&tile.mesh.ready&&tile.mesh.step==(c.volumeMode?4:surfaceHorizonStep(int(std::max(std::abs(std::int64_t(key[0])-c.centerX),std::abs(std::int64_t(key[1])-c.centerZ))),tile.mesh.step))&&tile.mesh.volumetric==c.volumeMode)tile.preparedRevision=c.revision;
   updateCoverage(c);
   return true;
  }catch(const std::bad_alloc&){return false;}
@@ -98,5 +98,5 @@ bool horizonTileReady(const HorizonCache& c,HorizonKey key,bool desiredLod){
  auto found=c.tiles.find(key);if(found==c.tiles.end())return false;
  const auto& tile=found->second;const auto& mesh=tile.mesh;
  if(!mesh.ready||mesh.chunkX!=key[0]||mesh.chunkZ!=key[1]||mesh.volumetric!=c.volumeMode)return false;
- return !desiredLod||(tile.preparedRevision==c.revision&&mesh.step==desiredHorizonStep(c,key));
+ return !desiredLod||(tile.preparedRevision==c.revision&&mesh.step==(c.volumeMode?4:surfaceHorizonStep(int(std::max(std::abs(std::int64_t(key[0])-c.centerX),std::abs(std::int64_t(key[1])-c.centerZ))),mesh.step)));
 }

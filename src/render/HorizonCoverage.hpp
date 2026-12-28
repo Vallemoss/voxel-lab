@@ -16,20 +16,23 @@ struct HorizonCoverageState {
 template<class Lookup,class NativeOwner> HorizonCoverageState inspectHorizonCoverage(const HorizonCache& cache,Lookup&& lookup,NativeOwner&& nativeOwner){
  HorizonCoverageState state;if(!cache.initialized)return state;
  state.requested=cache.radius;state.prepared=cache.coverage;
- auto complete=[&](int radius,bool desired){
-  for(int z=-radius;z<=radius;++z)for(int x=-radius;x<=radius;++x){
+ for(int radius=0;radius<=cache.radius;++radius){
+  bool desiredComplete=true,fallbackComplete=true;
+  for(int z=-radius;z<=radius&&fallbackComplete;++z)for(int x=-radius;x<=radius;++x){
    if(std::max(std::abs(x),std::abs(z))!=radius)continue;
-   HorizonKey key{cache.centerX+x,cache.centerZ+z};
-   if(nativeOwner(key))continue;
-   if(!horizonTileReady(cache,key,desired))return false;
-   auto stamp=lookup(key);if(!stamp||!stamp->resident)return false;
-   const auto& tile=cache.tiles.at(key);
-   if(stamp->serial!=tile.serial||stamp->step!=tile.mesh.step||stamp->volumetric!=tile.mesh.volumetric)return false;
+   const HorizonKey key{cache.centerX+x,cache.centerZ+z};if(nativeOwner(key))continue;
+   const auto tile=cache.tiles.find(key);
+   if(tile==cache.tiles.end()||cache.dirty.contains(key)){fallbackComplete=false;break;}
+   const auto& mesh=tile->second.mesh;auto stamp=lookup(key);
+   if(!mesh.ready||mesh.chunkX!=key[0]||mesh.chunkZ!=key[1]||mesh.volumetric!=cache.volumeMode||!stamp||!stamp->resident||stamp->serial!=tile->second.serial||stamp->step!=mesh.step||stamp->volumetric!=mesh.volumetric){fallbackComplete=false;break;}
+   const int ring=std::max(std::abs(key[0]-cache.centerX),std::abs(key[1]-cache.centerZ));
+   const int wanted=cache.volumeMode?4:surfaceHorizonStep(ring,mesh.step);
+   if(tile->second.preparedRevision!=cache.revision||mesh.step!=wanted)desiredComplete=false;
   }
-  return true;
- };
- while(state.presented<cache.radius&&complete(state.presented+1,true))++state.presented;
- while(state.fallback<cache.radius&&complete(state.fallback+1,false))++state.fallback;
+  if(!fallbackComplete)break;
+  state.fallback=radius;
+  if(desiredComplete&&state.presented==radius-1)state.presented=radius;
+ }
  return state;
 }
 
