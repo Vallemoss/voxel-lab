@@ -702,7 +702,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     glViewport(0, 0, frameBufferWidth, frameBufferHeight);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     if(renderer.environment.effectsEnabled && renderer.environment.skyEnabled){
-        drawSky(renderer,projection*view,camera);
+        if(!renderer.submerged)drawSky(renderer,projection*view,camera);
         ++counters.drawCalls;++counters.nonIndexedTriangles;
     }
     glUseProgram(renderer.shaderProgram);
@@ -729,8 +729,9 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     setFluidAnimations(renderer);
     glUniform1i(renderer.exteriorLocation,GL_FALSE);glUniform1i(renderer.distantLocation,GL_FALSE);
     const auto sun=sampleCelestialLighting(renderer.environment.clock.phase);
-    const auto fog=horizonFogBands(renderer.environment,renderer.horizonEnabled,
+    auto fog=horizonFogBands(renderer.environment,renderer.horizonEnabled,
         renderer.horizonEnabled&&renderer.horizon.volumeMode,renderer.horizonCoverage.requested,renderer.horizonFogEnd);
+    if(renderer.submerged){fog.enabled=true;fog.readinessEnabled=false;fog.atmosphere={1.5f,28.f};fog.color={.045f,.22f,.28f};glClearColor(fog.color[0],fog.color[1],fog.color[2],1);glClear(GL_COLOR_BUFFER_BIT);}
     glUniform1i(renderer.fogLocation,fog.enabled);
     glUniform1i(renderer.horizonFogLocation,fog.readinessEnabled);
     glUniform3fv(renderer.fogColorLocation,1,fog.color.data());

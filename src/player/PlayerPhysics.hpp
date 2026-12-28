@@ -31,6 +31,7 @@ struct PlayerPhysicsState {
     double verticalVelocity = 0.0;
     double accumulator = 0.0;
     bool grounded = false;
+    bool swimming = false;
     bool flying = false;
     bool jumpPending = false; // A press can wait for the next tick, not for landing
     GroundSupport support = GroundSupport::None;
@@ -49,7 +50,7 @@ struct PlayerPhysicsResult {
 // Finite horizontal velocity with Y=0; body/state commit together only on success
 PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player, PlayerPhysicsState& state,
     const CollisionVector& horizontalVelocity, bool jumpPressed, double frameSeconds,
-    std::size_t maxCells = CollisionDefaultCellLimit);
+    std::size_t maxCells = CollisionDefaultCellLimit,bool swimUp=false);
 // Pause/resume drops partial time and queued presses, preserving vertical momentum
 void pausePlayerPhysics(PlayerPhysicsState& state);
 // Flight retains collision and clears momentum when toggled.

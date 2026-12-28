@@ -33,6 +33,7 @@
 #include "src/render/SceneSpace.hpp"
 #include "src/player/PlayerMovement.hpp"
 #include "src/player/PlayerPhysics.hpp"
+#include "src/player/WaterContact.hpp"
 #include "src/player/PlayerTestScene.hpp"
 #include "src/terrain/TerrainStream.hpp"
 #include "src/terrain/SurfaceSurvey.hpp"
@@ -378,7 +379,7 @@ int main(int argc,char* argv[]) {
         if(input.resetRequested){input.flightEnabled=false;input.flightTap={};input.requestedVelocity={};}
         if (!input.mouseCaptured) physics.jumpPending = false;
         PlayerPhysicsResult simulation = advancePlayerPhysics(world, player, physics, input.requestedVelocity,
-            input.jumpRequested && !input.resetRequested, input.resetRequested ? 0.0 : input.frameSeconds);
+            input.jumpRequested && !input.resetRequested, input.resetRequested ? 0.0 : input.frameSeconds,CollisionDefaultCellLimit,input.mouseCaptured&&input.jumpKeyWasDown);
         if (simulation.status != PlayerPhysicsStatus::Completed
             && simulation.motion.status == PlayerMoveStatus::InitialBlocked) {
             loading.cancel();
@@ -413,6 +414,8 @@ int main(int argc,char* argv[]) {
             applicationFailed = true;
             break;
         }
+
+        renderer.submerged=waterAtPoint(world,view.eye);
 
         // Apply a fresh data query; the visual target is recalculated after synchronization
         if (input.editAction != EditAction::None) {

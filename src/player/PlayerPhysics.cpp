@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "PlayerPhysics.hpp"
+#include "WaterContact.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -67,7 +68,7 @@ void setPlayerFlying(PlayerPhysicsState& state, bool enabled) {
 }
 
 PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player, PlayerPhysicsState& state,
-    const CollisionVector& horizontalVelocity, bool jumpPressed, double frameSeconds, std::size_t maxCells) {
+    const CollisionVector& horizontalVelocity, bool jumpPressed, double frameSeconds, std::size_t maxCells,bool swimUp) {
     PlayerPhysicsResult result;
     if (!std::isfinite(frameSeconds) || frameSeconds < 0.0
         || !std::isfinite(state.verticalVelocity) || state.verticalVelocity < -PlayerFallSpeedLimit
@@ -101,7 +102,9 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
             result.motion.applied = {};
             return result;
         }
-        if (next.jumpPending && !next.flying) {
+        const auto water=waterContact(world,candidate);
+        next.swimming=!next.flying&&water.fraction>.10;
+        if (next.jumpPending && !next.flying && !next.swimming) {
             if (next.grounded) {
                 next.verticalVelocity = PlayerJumpSpeed;
                 next.grounded = false;
@@ -111,12 +114,17 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
             next.jumpPending = false; // No air jump, landing buffer or automatic repeat
         }
         if (next.flying) { next.verticalVelocity = 0; next.grounded = false; next.support = GroundSupport::None; next.jumpPending = false; }
-        else next.verticalVelocity = std::max(-PlayerFallSpeedLimit,
+        else if(next.swimming){
+            next.jumpPending=false;
+            next.verticalVelocity=std::clamp(next.verticalVelocity,-4.,3.5);
+            next.verticalVelocity=(next.verticalVelocity+(swimUp?11.:-3.)*PlayerPhysicsTick)*std::exp(-2.5*PlayerPhysicsTick);
+        }else next.verticalVelocity = std::max(-PlayerFallSpeedLimit,
             next.verticalVelocity - PlayerGravity * PlayerPhysicsTick);
+        const double horizontalScale=next.swimming?.5:1.;
         const auto movement = movePlayer(world, candidate,
-            {horizontalVelocity[0] * PlayerPhysicsTick,
+            {horizontalVelocity[0] * PlayerPhysicsTick*horizontalScale,
              (next.flying ? horizontalVelocity[1] : next.verticalVelocity) * PlayerPhysicsTick,
-             horizontalVelocity[2] * PlayerPhysicsTick}, maxCells);
+             horizontalVelocity[2] * PlayerPhysicsTick*horizontalScale}, maxCells);
         collectMotion(result.motion, movement);
         if (movement.status != PlayerMoveStatus::Completed) {
             result.status = PlayerPhysicsStatus::MovementFailed;
