@@ -38,6 +38,9 @@ bool primeVisualColumn(const TerrainRegionSet& source,GridPosition key,TerrainVi
 
 }
 bool readTerrainVisualChunk(const TerrainRegionSet& source,GridPosition key,Chunk& out,TerrainVisualCache* cache) {
+ // Signed world boundary neighbors are immutable Air. Do not fill the
+ // bounded signed-column cache with two extra chunks per completed column.
+ if(cache&&hasSignedTerrain(source.settings.profile)&&(key.y<-16||key.y>16))return sourceChunk(source,key,out);
  ChunkKey address{key.x,key.y,key.z};
  if(cache){
   if(!cache->settings||!same(*cache->settings,source.settings)){cache->chunks.clear();cache->settings=source.settings;}

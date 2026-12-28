@@ -25,7 +25,7 @@ int run(){
  assert(ready&&!worker.outstanding());
  NativeBuildRequest request{{0,0},43,snapshot};request.meshes=true;assert(worker.submit(std::move(request)));ready=false;
  for(int i=0;i<10000&&!ready;++i){if(auto result=worker.poll()){
-  assert(result->ready&&result->slices.size()==33&&result->revision==43);
+  assert(result->ready&&result->slices.size()==33&&result->revision==43&&result->cache.chunks.size()<=5*33);
   for(int y=-16;y<=16;++y){auto expected=buildTerrainVisualMesh(*snapshot,{0,y,0});auto fluid=buildFluidSurface(*snapshot,{0,y,0});const auto& actual=result->slices[y+16];
    assert(expected.indices==actual.opaque.indices&&expected.vertices.size()==actual.opaque.vertices.size());
    for(std::size_t j=0;j<expected.vertices.size();++j){auto a=expected.vertices[j],b=actual.opaque.vertices[j];assert(a.x==b.x&&a.y==b.y&&a.z==b.z&&a.u==b.u&&a.v==b.v&&a.normal==b.normal&&a.material==b.material);}

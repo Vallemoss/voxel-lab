@@ -110,16 +110,6 @@ bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPo
    for(auto d:{HorizonKey{0,0},HorizonKey{1,0},HorizonKey{-1,0},HorizonKey{0,1},HorizonKey{0,-1}}){
     bool complete=true;for(int y=-16;y<=16;++y)complete=complete&&r.volumeCpuCache.chunks.contains({k[0]+d[0],y,k[1]+d[1]});
     if(!complete){
-     if(r.asyncNativeEnabled){
-      if(!r.nativeWorker)r.nativeWorker=std::make_unique<NativeWorker>();
-      if(!r.nativeWorker->outstanding()){
-       const auto start=std::chrono::steady_clock::now();const HorizonKey column{k[0]+d[0],k[1]+d[1]};
-       auto snapshot=snapshotHorizonSource(source,column);
-       r.nativeSnapshotMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
-       if(!r.nativeWorker->submit({column,r.nativeEpoch,std::move(snapshot)}))return false;
-      }
-      return true;
-     }
      Chunk ignored;return readTerrainVisualChunk(source,{k[0]+d[0],0,k[1]+d[1]},ignored,&r.volumeCpuCache);
     }
    }
