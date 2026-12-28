@@ -3,11 +3,13 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "HorizonWorker.hpp"
+#include "CaveColumnCache.hpp"
 #include <thread>
 #include <chrono>
 #include <mutex>
 #include <condition_variable>
 struct HorizonWorker::State {
+ CaveColumnCache caveColumns;
  mutable std::mutex mutex;std::condition_variable wake;bool stop=false;
  std::array<std::optional<HorizonBuildRequest>,2> queue;
  std::array<std::optional<HorizonBuildResult>,2> results;
@@ -20,7 +22,7 @@ struct HorizonWorker::State {
    std::unique_lock lock(mutex);wake.wait(lock,[&]{return stop||queued;});if(stop)return;
    auto request=std::move(*queue[head]);queue[head].reset();head=(head+1)%2;--queued;activeKey=request.key;lock.unlock();
    const auto started=std::chrono::steady_clock::now();HorizonMesh mesh;
-   try{mesh=request.volume?buildCaveHorizonMesh(request.settings,request.key[0],request.key[1],request.source.get()):buildHorizonMesh(request.settings,request.key[0],request.key[1],request.step,request.source.get());}catch(...){}
+   try{mesh=request.volume?buildCaveHorizonMesh(request.settings,request.key[0],request.key[1],request.source.get(),&caveColumns):buildHorizonMesh(request.settings,request.key[0],request.key[1],request.step,request.source.get());}catch(...){}
    lock.lock();activeKey.reset();
    HorizonBuildResult result{request.key,request.step,request.revision,std::move(mesh),std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count()};
    result.settings=request.settings;result.editRevision=request.editRevision;result.owner=request.owner;result.volume=request.volume;

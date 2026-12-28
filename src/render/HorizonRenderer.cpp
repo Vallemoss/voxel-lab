@@ -56,6 +56,7 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
    if(r.horizonDispatchRevision!=c.revision){r.horizonCancelledJobs+=r.horizonWorker->discardIncompatible(c,c.source);r.horizonDispatchRevision=c.revision;r.horizonDispatchCursor=c.cursor;r.horizonInFlight=r.horizonWorker->pendingKeys();}
    for(std::size_t polled=0;polled<budget;++polled){
     auto result=r.horizonWorker->poll();if(!result)break;
+    r.horizonSampledColumns+=result->mesh.columnsSampled;r.horizonCachedColumns+=result->mesh.generatedColumnCacheHits;
     r.horizonWorkerBuildMilliseconds+=result->buildMilliseconds;++r.horizonCompletedJobs;
     r.horizonInFlight.erase(result->key);
     if(!horizonResultCompatible(*result,c,c.source)){++r.horizonStaleJobs;continue;}

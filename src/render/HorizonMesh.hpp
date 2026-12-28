@@ -8,6 +8,7 @@
 #include <vector>
 #include <cstdint>
 struct TerrainRegionSet;
+class CaveColumnCache;
 struct HorizonColumn {int height=0;BlockType type=BlockType::Air;int soilDepth=4;};
 struct HorizonVertex {float x,y,z,u,v;std::uint32_t flags;};
 static_assert(sizeof(HorizonVertex)==24);
@@ -17,9 +18,9 @@ struct HorizonMesh {
  Bounds3 bounds;
  std::vector<HorizonVertex> vertices;
  std::vector<std::uint16_t> indices;
- std::size_t columnsSampled=0;
+ std::size_t columnsSampled=0,generatedColumnCacheHits=0;
 };
 bool sampleHorizonColumn(const TerrainSettings&,int x,int z,HorizonColumn&,const TerrainRegionSet* source=nullptr);
 HorizonMesh buildHorizonMesh(const TerrainSettings&,int chunkX,int chunkZ,int step,const TerrainRegionSet* source=nullptr);
 
-HorizonMesh buildCaveHorizonMesh(const TerrainSettings&,int chunkX,int chunkZ,const TerrainRegionSet* source=nullptr);
+HorizonMesh buildCaveHorizonMesh(const TerrainSettings&,int chunkX,int chunkZ,const TerrainRegionSet* source=nullptr,CaveColumnCache* cache=nullptr);

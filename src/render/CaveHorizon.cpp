@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "HorizonMesh.hpp"
+#include "CaveColumnCache.hpp"
 #include "BlockMaterials.hpp"
 #include "terrain/TerrainRegions.hpp"
 #include <array>
@@ -23,8 +24,10 @@ void add(HorizonMesh& mesh,unsigned n,BlockType type,float a,float b,float c,flo
  for(unsigned i=0;i<4;++i){auto p=points[i];mesh.vertices.push_back({p[0],p[1],p[2],float(i==1||i==2)*4,float(i>=2)*4,n|(layer<<3)});includePoint(mesh.bounds,{p[0],p[1],p[2]});}
  for(unsigned i:{0u,1u,2u,2u,3u,0u})mesh.indices.push_back(std::uint16_t(start+i));
 }
-bool column(const TerrainSettings& settings,int x,int z,std::array<BlockType,513>& out,const TerrainRegionSet* source){
- if(!sampleTerrainRange(settings,x,z,-256,out))return false;
+bool column(const TerrainSettings& settings,int x,int z,std::array<BlockType,513>& out,const TerrainRegionSet* source,CaveColumnCache* cache,bool& hit){
+ hit=false;
+ if(cache){if(!cache->sample(settings,x,z,out,hit))return false;}
+ else if(!sampleTerrainRange(settings,x,z,-256,out))return false;
  for(int base=-256;base<=256;base+=16){
   TerrainColumn cells;const Chunk* stored=nullptr;const auto address=splitBlockPosition({x,base,z});auto region=splitChunkPosition(address.chunk).region;
   if(source)for(const auto* map:{&source->active.regions,&source->inactive})if(auto found=map->find({region.x,region.y,region.z});found!=map->end()){stored=findRegionChunk(found->second,address.chunk);if(stored)break;}
@@ -34,7 +37,7 @@ bool column(const TerrainSettings& settings,int x,int z,std::array<BlockType,513
  return true;
 }
 }
-HorizonMesh buildCaveHorizonMesh(const TerrainSettings& settings,int cx,int cz,const TerrainRegionSet* source){
+HorizonMesh buildCaveHorizonMesh(const TerrainSettings& settings,int cx,int cz,const TerrainRegionSet* source,CaveColumnCache* cache){
  HorizonMesh mesh;mesh.chunkX=cx;mesh.chunkZ=cz;mesh.step=4;mesh.volumetric=true;
  if(source&&(source->settings.seed!=settings.seed||source->settings.profile!=settings.profile||source->settings.minimumSurfaceY!=settings.minimumSurfaceY||source->settings.maximumSurfaceY!=settings.maximumSurfaceY))return mesh;
  auto bx=std::int64_t(cx)*16,bz=std::int64_t(cz)*16;
@@ -44,7 +47,9 @@ HorizonMesh buildCaveHorizonMesh(const TerrainSettings& settings,int cx,int cz,c
  auto at=[&](int x,int y,int z)->BlockType&{return cells[((y+1)*pitch+z+1)*pitch+x+1];};
  for(int z=-1;z<=4;++z)for(int x=-1;x<=4;++x){
   std::array<BlockType,513> native;
-  if(!column(settings,int(bx)+x*4+2,int(bz)+z*4+2,native,source))return mesh;
+  bool hit=false;
+  if(!column(settings,int(bx)+x*4+2,int(bz)+z*4+2,native,source,cache,hit))return mesh;
+  mesh.generatedColumnCacheHits+=hit;
   ++mesh.columnsSampled;
   for(int y=0;y<levels;++y){
    BlockType type=BlockType::Air;
