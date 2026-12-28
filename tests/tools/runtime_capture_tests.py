@@ -38,6 +38,24 @@ class CaptureContracts(unittest.TestCase):
             second=summary.load_capture(directory);second["metadata"]["presentation"]="offscreen_flush"
             with self.assertRaises(ValueError): summary.compare_configuration([first,second])
 
+    def test_horizon_cache_and_worker_counters_are_bounded_and_monotonic(self):
+        import csv
+        with tempfile.TemporaryDirectory() as temp:
+            directory=Path(temp);self.fixture(directory);path=directory/"frames.csv"
+            with path.open(newline="") as f: rows=list(csv.DictReader(f))
+            for i,row in enumerate(rows):
+                row.update(horizon_cancelled_total=str(i),horizon_reused_total=str(i),horizon_cached_columns_total=str(i*12),horizon_sampled_columns_total=str(i*36),horizon_pending_jobs="2")
+            def save():
+                with path.open("w",newline="") as f:
+                    writer=csv.DictWriter(f,fieldnames=list(rows[0]));writer.writeheader();writer.writerows(rows)
+            save();summary.load_capture(directory)
+            rows[1]["horizon_pending_jobs"]="3";save()
+            with self.assertRaises(ValueError):summary.load_capture(directory)
+            rows[1]["horizon_pending_jobs"]="1";rows[1]["horizon_cached_columns_total"]="37";save()
+            with self.assertRaises(ValueError):summary.load_capture(directory)
+            rows[1]["horizon_cached_columns_total"]="0";rows[0]["horizon_cancelled_total"]="5";save()
+            with self.assertRaises(ValueError):summary.load_capture(directory)
+
     def test_native_completion_retains_unfinished_work(self):
         import csv
         with tempfile.TemporaryDirectory() as temp:

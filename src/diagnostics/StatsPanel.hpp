@@ -17,11 +17,17 @@ struct StatsPanel {
     std::array<Pixel, width * height> pixels{};
 };
 
+struct StreamingDiagnostics {
+ int requested=0,presented=-1,resident=-1;
+ std::size_t nativeColumns=0,farPending=0,jobs=0,reused=0,cancelled=0;
+ bool nativeReady=false;
+};
+
 struct PanelArea {
     int x, y, scale;
 };
 
 PanelArea statsPanelArea(int width, int height, bool large = false);
-StatsPanel makeStatsPanel(const FrameStatistics& stats, const std::array<double, 3>& feet,const DebugView* debug=nullptr);
+StatsPanel makeStatsPanel(const FrameStatistics& stats, const std::array<double, 3>& feet,const DebugView* debug=nullptr,const StreamingDiagnostics* streaming=nullptr);
 
 #endif

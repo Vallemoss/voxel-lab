@@ -33,6 +33,11 @@ int run() {
     assert(away.pixels != makeStatsPanel(stats, {}).pixels);
     const auto edge = makeStatsPanel(stats, {1e12, -1e12, std::numeric_limits<double>::quiet_NaN()});
     assert(edge.pixels != away.pixels);
+    StreamingDiagnostics stream{32,12,16,81,225,2,7,3,true};
+    const auto streamed=makeStatsPanel(stats,{},nullptr,&stream);assert(streamed.pixels!=active.pixels);
+    stream.nativeReady=false;assert(makeStatsPanel(stats,{},nullptr,&stream).pixels!=streamed.pixels);
+    stream.nativeColumns=stream.farPending=stream.jobs=stream.reused=stream.cancelled=std::numeric_limits<std::size_t>::max();
+    const auto overflow=makeStatsPanel(stats,{},nullptr,&stream);assert(overflow.pixels!=streamed.pixels);
 return 0;
 }
 const bool registered=test_harness::add("stats_panel",run);

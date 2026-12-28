@@ -81,16 +81,17 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     input.viewDistanceWasDown=viewDown;
     const bool statsDown = glfwGetKey(window, GLFW_KEY_F3) == GLFW_PRESS;
     if(statsDown&&!input.statsWasDown)input.debugChordUsed=false;
-    const bool g=glfwGetKey(window,GLFW_KEY_G)==GLFW_PRESS,h=glfwGetKey(window,GLFW_KEY_H)==GLFW_PRESS,c=glfwGetKey(window,GLFW_KEY_C)==GLFW_PRESS;
+    const bool g=glfwGetKey(window,GLFW_KEY_G)==GLFW_PRESS,h=glfwGetKey(window,GLFW_KEY_H)==GLFW_PRESS,c=glfwGetKey(window,GLFW_KEY_C)==GLFW_PRESS,j=glfwGetKey(window,GLFW_KEY_J)==GLFW_PRESS;
     if(statsDown&&g&&!input.debugGWasDown){input.showChunkBorders=!input.showChunkBorders;input.debugChordUsed=true;}
     if(statsDown&&h&&!input.debugHWasDown){input.extendedStats=!input.extendedStats;input.showStats=true;input.debugChordUsed=true;}
+    if(statsDown&&j&&!input.debugJWasDown){input.streamingStats=!input.streamingStats;input.showStats=true;input.debugChordUsed=true;}
     if(statsDown&&c&&!input.debugCWasDown){
         auto world=renderToWorldPoint({camera.position.x,camera.position.y,camera.position.z});auto forward=cameraForward(camera);
         auto text="Camera "+formatDebugView(inspectDebugView(world,{forward.x,forward.y,forward.z},camera.pitchDegrees));
         glfwSetClipboardString(window,text.c_str());input.debugChordUsed=true;
     }
     if(!statsDown&&input.statsWasDown&&!input.debugChordUsed)input.showStats=!input.showStats;
-    input.debugGWasDown=g;input.debugHWasDown=h;input.debugCWasDown=c;
+    input.debugGWasDown=g;input.debugHWasDown=h;input.debugCWasDown=c;input.debugJWasDown=j;
     input.statsWasDown = statsDown;
     const bool sizeDown = glfwGetKey(window, GLFW_KEY_F4) == GLFW_PRESS;
     if (sizeDown && !input.sizeWasDown) {

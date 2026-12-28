@@ -17,6 +17,7 @@
 #include "src/app/TerrainLoading.hpp"
 #include "src/render/Renderer.hpp"
 #include "src/render/HorizonRenderer.hpp"
+#include "src/render/HorizonFog.hpp"
 #include "src/render/VolumeRenderer.hpp"
 #include "src/render/LiveWorkBudget.hpp"
 #include "src/render/StatsOverlay.hpp"
@@ -259,7 +260,7 @@ int main(int argc,char* argv[]) {
     BlockInventory inventory;
     input.viewDistance=command.viewDistance.value_or(DefaultViewChunks);
     attachInput(window, input);
-    std::cout << "Controls: click to capture; LMB break; RMB place; 1-9 or wheel select; 9 Torch (held light and flame); WASD walks; Shift sprints; Space jumps; double Space toggles flight (Space up, Shift down); Escape releases; R requests a safe reset; F3 toggles stats; F4 changes stats size; F10 toggles visual interpolation; F12 increases view distance, Shift-F12 decreases it" << '\n';
+    std::cout << "Controls: click to capture; LMB break; RMB place; 1-9 or wheel select; 9 Torch (held light and flame); WASD walks; Shift sprints; Space jumps; double Space toggles flight (Space up, Shift down); Escape releases; R requests a safe reset; F3 toggles stats; F3+J toggles streaming diagnostics; F4 changes stats size; F10 toggles visual interpolation; F12 increases view distance, Shift-F12 decreases it" << '\n';
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
     MeshEditDemoState meshDemo;
@@ -477,6 +478,9 @@ int main(int argc,char* argv[]) {
                     << " | staged keys: " << loading.meshes.cursor << '/' << loading.meshes.keys.size()
                     << " | staged chunks: " << loading.meshes.stats.rebuiltChunks << '\n';
             }
+            std::cout << "Horizon worker: completed " << renderer.horizonCompletedJobs << " | reused " << renderer.horizonReusedJobs
+                << " | cancelled " << renderer.horizonCancelledJobs << " | stale " << renderer.horizonStaleJobs
+                << " | generated columns sampled/cached " << renderer.horizonSampledColumns << '/' << renderer.horizonCachedColumns << '\n';
             std::cout << "Visual coverage: exact columns " << renderer.volumeColumns.size()
                 << " | target " << (renderer.volumeTarget ? renderer.volumeTarget->size() : 0)
                 << " | pending slices " << (renderer.volumePendingKey ? 33-renderer.volumeNextIndex : 0)
@@ -539,7 +543,11 @@ int main(int argc,char* argv[]) {
         }
         stage(10);
         if (input.showStats) {
-            if (refreshOverlay && !overlay.refresh(makeStatsPanel(displayedStats, player.feet,input.extendedStats?&debugView:nullptr))) {
+            StreamingDiagnostics streaming;
+            if(refreshOverlay&&input.streamingStats)streaming={input.viewDistance,renderer.horizonCoverage.presented,verifiedResidentHorizonCoverage(renderer.horizonCoverage),
+                renderer.volumeColumns.size(),renderer.horizon.queue.size()-renderer.horizon.cursor,renderer.horizonWorker?renderer.horizonWorker->outstanding():0,
+                renderer.horizonReusedJobs,renderer.horizonCancelledJobs,terrain&&volumeWindowReady(renderer,stream.center)};
+            if (refreshOverlay && !overlay.refresh(makeStatsPanel(displayedStats, player.feet,input.extendedStats?&debugView:nullptr,input.streamingStats?&streaming:nullptr))) {
                 std::cerr << "Statistics display unavailable\n";
                 input.showStats = false;
             }

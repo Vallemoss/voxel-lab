@@ -393,10 +393,10 @@ if(VOXEL_BUILD_GAME)
 endif()
 
 if(VOXEL_BUILD_GAME AND BUILD_TESTING)
- add_executable(hud_gpu_tests EXCLUDE_FROM_ALL tests/gpu/hud_gpu_tests.cpp src/render/HotbarOverlay.cpp)
+ add_executable(hud_gpu_tests EXCLUDE_FROM_ALL tests/gpu/hud_gpu_tests.cpp src/render/HotbarOverlay.cpp src/render/StatsOverlay.cpp)
  target_compile_definitions(hud_gpu_tests PRIVATE GLFW_INCLUDE_NONE)
  target_compile_options(hud_gpu_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
- target_link_libraries(hud_gpu_tests PRIVATE voxel_atlas voxel_glad glfw)
+ target_link_libraries(hud_gpu_tests PRIVATE voxel_atlas voxel_glad voxel_diagnostics glfw)
 endif()
 
 target_sources(voxel_world PRIVATE src/render/TorchGeometry.cpp src/render/TorchSmoke.cpp)

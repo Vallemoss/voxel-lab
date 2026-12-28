@@ -30,6 +30,8 @@ Glyph glyph(char c) {
     case '7': return {31,1,2,4,8,8,8};
     case '8': return {14,17,17,14,17,17,14};
     case '9': return {14,17,17,15,1,2,12};
+    case 'B': return {30,17,17,30,17,17,30};
+    case 'J': return {7,2,2,2,18,18,12};
     case 'A': return {14,17,17,31,17,17,17};
     case 'D': return {30,17,17,17,17,17,30};
     case 'F': return {31,16,16,30,16,16,16};
@@ -88,7 +90,7 @@ PanelArea statsPanelArea(int width, int height, bool large) {
     return {width - scale*(StatsPanel::width+6), 6*scale, scale};
 }
 
-StatsPanel makeStatsPanel(const FrameStatistics& stats, const std::array<double, 3>& feet,const DebugView* debug) {
+StatsPanel makeStatsPanel(const FrameStatistics& stats, const std::array<double, 3>& feet,const DebugView* debug,const StreamingDiagnostics* streaming) {
     StatsPanel panel;
     panel.pixels.fill(Background);
     for (int y = 0; y < panel.height; ++y)
@@ -106,6 +108,16 @@ StatsPanel makeStatsPanel(const FrameStatistics& stats, const std::array<double,
         auto pos = number(feet[i], 1);
         if (pos.size() > 6) pos = number(feet[i], 0);
         field(74 + i*42, 16, pos, 6, Value);
+    }
+    if(streaming){
+        const auto& s=*streaming;
+        text(panel,7,27,"REQ",Label);field(42,27,std::to_string(s.requested),2,Value);
+        text(panel,50,27,"LOD",Label);field(92,27,std::to_string(s.presented),2,Value);
+        text(panel,105,27,"RES",Label);field(158,27,std::to_string(s.resident),2,Value);
+        text(panel,7,38,"NATIVE",Label);field(104,38,std::to_string(s.nativeColumns),6,Value);field(158,38,s.nativeReady?"READY":"WAIT",5,Value);
+        text(panel,7,49,"FAR",Label);field(79,49,std::to_string(s.farPending),7,Value);text(panel,90,49,"JOBS",Label);field(158,49,std::to_string(s.jobs),4,Value);
+        text(panel,7,60,"REUSE",Label);field(79,60,std::to_string(s.reused),7,Value);text(panel,90,60,"CAN",Label);field(158,60,std::to_string(s.cancelled),6,Value);
+        return panel;
     }
     if(debug&&debug->valid){
         text(panel,7,27,"CHK",Label);text(panel,7,38,"REG",Label);

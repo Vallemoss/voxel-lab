@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 #include "render/HotbarOverlay.hpp"
+#include "render/StatsOverlay.hpp"
 #include <GLFW/glfw3.h>
 #include "stb_image.h"
 #include <cassert>
@@ -55,6 +56,17 @@ int main(int argc,char** argv){
    }
    if(argc==2&&reserved==0&&slot==8&&opacity==1){const std::filesystem::path root(argv[1]);std::filesystem::create_directories(root);std::ofstream out(root/("hud-"+std::to_string(width)+"x"+std::to_string(height)+".ppm"),std::ios::binary);out<<"P6\n"<<width<<' '<<height<<"\n255\n";for(int y=height-1;y>=0;--y)out.write(reinterpret_cast<const char*>(shown.data()+y*width*3),width*3);assert(out);}
   }
+  StatsOverlay overlay;StreamingDiagnostics streaming{32,12,16,81,225,2,7,3,true};
+  const auto panel=makeStatsPanel({60,1,.02,{}},{-12.5,3,4},nullptr,&streaming);
+  glActiveTexture(GL_TEXTURE0);assert(overlay.refresh(panel));glDisable(GL_SCISSOR_TEST);overlay.draw(width,height);
+  glBindFramebuffer(GL_READ_FRAMEBUFFER,fbo);glReadBuffer(GL_COLOR_ATTACHMENT0);glReadPixels(0,0,width,height,GL_RGB,GL_UNSIGNED_BYTE,shown.data());
+  const auto rect=statsPanelArea(width,height);
+  for(int y=0;y<StatsPanel::height*rect.scale;++y)for(int x=0;x<StatsPanel::width*rect.scale;++x){
+   const auto& expected=panel.pixels[(StatsPanel::height-1-y/rect.scale)*StatsPanel::width+x/rect.scale];
+   const auto at=3*((rect.y+y)*width+rect.x+x);for(int c=0;c<3;++c)assert(shown[at+c]==expected[c]);++checked;
+  }
+  if(argc==2){const std::filesystem::path root(argv[1]);std::filesystem::create_directories(root);std::ofstream out(root/("streaming-"+std::to_string(width)+"x"+std::to_string(height)+".ppm"),std::ios::binary);out<<"P6\n"<<width<<' '<<height<<"\n255\n";for(int y=height-1;y>=0;--y)out.write(reinterpret_cast<const char*>(shown.data()+y*width*3),width*3);assert(out);}
+  overlay.release();
   glBindFramebuffer(GL_FRAMEBUFFER,0);glReadBuffer(GL_BACK);glDeleteTextures(1,&color);glDeleteFramebuffers(1,&fbo);
  }
  assert(checked>1000000&&glGetError()==GL_NO_ERROR);hud.release();glfwDestroyWindow(window);glfwTerminate();std::cout<<"HUD responsive pixel/state tests passed: 4real FBOs x9slots x3alphas x2reserved widths; "<<checked<<" pixels\n";

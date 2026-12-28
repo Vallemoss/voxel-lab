@@ -108,6 +108,16 @@ def load_capture(directory, require_clean=False):
                 raise ValueError("Invalid worker counters")
         worker = {"build_elapsed_ms": sum(durations), "jobs": sum(int(r["worker_jobs"]) for r in rows),
                   "stale_jobs": sum(int(r["stale_jobs"]) for r in rows)}
+    if "horizon_cached_columns_total" in rows[0]:
+        counters=("horizon_cancelled_total","horizon_reused_total","horizon_cached_columns_total","horizon_sampled_columns_total")
+        previous={key:0 for key in counters}
+        for row in rows:
+            for key in counters:
+                current=int(row[key])
+                if current<previous[key]: raise ValueError("Non-monotonic horizon counter: "+key)
+                previous[key]=current
+            if not 0<=int(row["horizon_cached_columns_total"])<=int(row["horizon_sampled_columns_total"]) or not 0<=int(row["horizon_pending_jobs"])<=2:
+                raise ValueError("Invalid bounded horizon cache/job counters")
     without_presentation = []
     for row in rows:
         remainder = float(row["frame_ms"]) - float(row["swap_ms"])
