@@ -18,6 +18,7 @@
 #include "src/render/Renderer.hpp"
 #include "src/render/HorizonRenderer.hpp"
 #include "src/render/VolumeRenderer.hpp"
+#include "src/render/LiveWorkBudget.hpp"
 #include "src/render/StatsOverlay.hpp"
 #include "src/render/HotbarOverlay.hpp"
 #include "src/render/TorchRenderer.hpp"
@@ -99,7 +100,7 @@ int main(int argc,char* argv[]) {
     if (command.help) {
         std::cout
             << "Usage: voxel.exe [options]\n"
-            << "  --world geology|natural|plains-v2|highlands-v2|wilds|plains|highlands|\n"
+            << "  --world geology-v2|geology|natural|plains-v2|highlands-v2|wilds|plains|highlands|\n"
             << "          classic|uplands|strata|hollows|frontier|frontier-legacy|reaches\n"
             << "  --seed N                         Unsigned 32-bit seed\n"
             << "  --texture-quality low|medium|high (alias: --textures; default: low)\n"
@@ -495,10 +496,12 @@ int main(int argc,char* argv[]) {
         selectionPrintWasDown = printSelection;
         if(meshUpdates.rebuiltChunks){renderer.featuresDirty=true;renderer.waterEffectsDirty=true;torchSceneDirty=true;}
         stage(3);
-        if(terrain&&hasSignedTerrain(terrainSettings.profile)&&!updateVolumeRenderer(renderer,stream.regions,stream.center,view.eye,NativeLiveSliceBudget,NativeLiveBudgetMilliseconds)){applicationFailed=true;break;}
+        const auto liveBudget=liveWorkBudget((glfwGetTime()-sessionFrameStart)*1000,loading.job.has_value());
+        renderer.asyncNativeEnabled=true;
+        if(terrain&&hasSignedTerrain(terrainSettings.profile)&&!updateVolumeRenderer(renderer,stream.regions,stream.center,view.eye,liveBudget.nativeSlices,NativeLiveBudgetMilliseconds)){applicationFailed=true;break;}
         stage(4);
         if(terrain){renderer.horizon.source=&stream.regions;renderer.asyncHorizonEnabled=true;}
-        if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,input.viewDistance,horizonWorkBudget(renderer.horizon,loading.job.has_value()),input.frameSeconds)) {
+        if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,input.viewDistance,liveBudget.horizonJobs,input.frameSeconds)) {
             std::cerr << "Failed to prepare distant terrain\n";applicationFailed=true;break;
         }
         stage(5);
