@@ -21,5 +21,6 @@ public:
  bool submit(HorizonBuildRequest);
  std::optional<HorizonBuildResult> poll();
  std::size_t outstanding() const;
+ std::size_t discardBefore(std::uint64_t revision);
 };
 std::shared_ptr<const TerrainRegionSet> snapshotHorizonSource(const TerrainRegionSet&,HorizonKey,bool retainEmpty=true);

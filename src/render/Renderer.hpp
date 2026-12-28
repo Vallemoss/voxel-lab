@@ -118,7 +118,7 @@ struct RendererState {
  bool asyncHorizonEnabled=false;
  std::unique_ptr<HorizonWorker> horizonWorker;
  double horizonWorkerBuildMilliseconds=0;
- std::size_t horizonCompletedJobs=0,horizonStaleJobs=0;
+ std::size_t horizonCompletedJobs=0,horizonStaleJobs=0,horizonCancelledJobs=0;
  std::uint64_t horizonDispatchRevision=0;
  std::size_t horizonDispatchCursor=0;
  std::map<HorizonKey,GpuHorizonTile> horizonMeshes;

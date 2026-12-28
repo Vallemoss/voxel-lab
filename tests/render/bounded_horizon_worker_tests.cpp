@@ -40,6 +40,11 @@ int run(){
   }else std::this_thread::sleep_for(std::chrono::milliseconds(1));
  }
  assert(results==2&&worker.outstanding()==0);
+ assert(worker.submit({{0,0},1,false,1,live.settings,snapshot}));assert(worker.submit({{1,0},1,false,1,live.settings,snapshot}));
+ const auto cancelled=worker.discardBefore(100);assert(cancelled>=1&&cancelled<=2&&worker.outstanding()==2-cancelled);
+ assert(worker.submit({{0,0},1,false,100,live.settings,snapshot}));bool newest=false;std::size_t polled=0;
+ for(int i=0;i<10000&&worker.outstanding();++i){if(auto q=worker.poll()){++polled;newest|=q->revision==100;}else std::this_thread::sleep_for(std::chrono::milliseconds(1));}
+ assert(newest&&worker.outstanding()==0&&polled+cancelled==3);
 return 0;
 }
 const bool registered=test_harness::add("bounded_horizon_worker",run);

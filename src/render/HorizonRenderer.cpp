@@ -53,7 +53,7 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  if(r.asyncHorizonEnabled){
   try{
    if(!r.horizonWorker)r.horizonWorker=std::make_unique<HorizonWorker>();
-   if(r.horizonDispatchRevision!=c.revision){r.horizonDispatchRevision=c.revision;r.horizonDispatchCursor=c.cursor;}
+   if(r.horizonDispatchRevision!=c.revision){r.horizonCancelledJobs+=r.horizonWorker->discardBefore(c.revision);r.horizonDispatchRevision=c.revision;r.horizonDispatchCursor=c.cursor;}
    for(std::size_t polled=0;polled<budget;++polled){
     auto result=r.horizonWorker->poll();if(!result)break;
     r.horizonWorkerBuildMilliseconds+=result->buildMilliseconds;++r.horizonCompletedJobs;

@@ -41,6 +41,15 @@ std::optional<HorizonBuildResult> HorizonWorker::poll(){
  auto result=std::move(state->results[state->resultHead]);state->results[state->resultHead].reset();state->resultHead=(state->resultHead+1)%2;--state->ready;--state->count;return result;
 }
 std::size_t HorizonWorker::outstanding()const{std::lock_guard lock(state->mutex);return state->count;}
+std::size_t HorizonWorker::discardBefore(std::uint64_t revision){
+ std::lock_guard lock(state->mutex);std::size_t dropped=0,n=0;
+ std::array<std::optional<HorizonBuildRequest>,2> queue;
+ for(std::size_t i=0;i<state->queued;++i){auto& q=state->queue[(state->head+i)%2];if(q->revision<revision)++dropped;else queue[n++]=std::move(q);}
+ state->queue=std::move(queue);state->head=0;state->queued=n;n=0;
+ std::array<std::optional<HorizonBuildResult>,2> results;
+ for(std::size_t i=0;i<state->ready;++i){auto& q=state->results[(state->resultHead+i)%2];if(q->revision<revision)++dropped;else results[n++]=std::move(q);}
+ state->results=std::move(results);state->resultHead=0;state->ready=n;state->count-=dropped;return dropped;
+}
 std::shared_ptr<const TerrainRegionSet> snapshotHorizonSource(const TerrainRegionSet& source,HorizonKey key,bool retainEmpty){
  std::shared_ptr<TerrainRegionSet> snapshot;
  const auto minX=std::int64_t(key[0])*16-4,maxX=std::int64_t(key[0])*16+19,minZ=std::int64_t(key[1])*16-4,maxZ=std::int64_t(key[1])*16+19;
