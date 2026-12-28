@@ -1,0 +1,84 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+
+#include "WaterSimulation.hpp"
+#include <algorithm>
+#include <cmath>
+#include <set>
+#include <climits>
+namespace {
+constexpr std::array<GridPosition,6> Neighbors{{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}};
+constexpr std::array<GridPosition,4> Sides{{{1,0,0},{-1,0,0},{0,0,1},{0,0,-1}}};
+GridPosition add(GridPosition a,GridPosition b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
+bool bounded(GridPosition p){return p.x>INT_MIN+8&&p.x<INT_MAX-8&&p.y>INT_MIN+8&&p.y<INT_MAX-8&&p.z>INT_MIN+8&&p.z<INT_MAX-8;}
+BlockQuery read(const World& world,GridPosition p){return queryBlock(world,p.x,p.y,p.z);}
+bool replaceable(BlockQuery q){return q.status==BlockQueryStatus::Available&&(q.type==BlockType::Air||isWater(q.type)||isTorch(q.type));}
+bool descent(const World& world,GridPosition p){auto below=read(world,add(p,{0,-1,0}));return replaceable(below)&&below.type!=BlockType::Water;}
+std::array<bool,4> outlets(const World& world,GridPosition source){
+ std::array<int,4> distance;distance.fill(999);std::array<bool,4> possible{};
+ if(descent(world,source))return possible;
+ for(int side=0;side<4;++side){
+  auto start=add(source,Sides[side]);if(!replaceable(read(world,start)))continue;possible[side]=true;
+  std::deque<std::pair<GridPosition,int>> queue{{{start,0}}};std::set<std::array<int,2>> seen{{source.x,source.z},{start.x,start.z}};
+  while(!queue.empty()){auto [point,depth]=queue.front();queue.pop_front();if(descent(world,point)){distance[side]=depth;break;}if(depth==3)continue;
+   for(auto d:Sides){auto next=add(point,d);if(replaceable(read(world,next))&&seen.insert({next.x,next.z}).second)queue.push_back({next,depth+1});}
+  }
+ }
+ const int closest=*std::min_element(distance.begin(),distance.end());
+ for(int i=0;i<4;++i)possible[i]=possible[i]&&(closest==999||distance[i]==closest);
+ return possible;
+}
+}
+void WaterSimulation::schedule(GridPosition p){
+ if(!bounded(p))return;
+ const ChunkKey key{p.x,p.y,p.z};if(pending.contains(key))return;
+ if(pending.size()==QueueLimit){saturated=true;return;}
+ pending.emplace(key,tick+1);events.push({tick+1,key});
+}
+void WaterSimulation::notify(GridPosition p){if(!bounded(p))return;schedule(p);for(auto d:Neighbors)schedule(add(p,d));}
+void WaterSimulation::observe(const World& world,std::size_t budget){
+ for(auto it=observed.begin();it!=observed.end();)if(!world.regions.contains(it->first))it=observed.erase(it);else ++it;
+ for(const auto& [key,region]:world.regions){auto found=observed.find(key);if(found!=observed.end()&&found->second==&region)continue;observed[key]=&region;
+  for(int y=0;y<2;++y)for(int z=0;z<2;++z)for(int x=0;x<2;++x)seedChunks.push_back({key[0]*2+x,key[1]*2+y,key[2]*2+z});
+ }
+ for(std::size_t done=0;done<budget&&!seedChunks.empty();++done){const auto key=seedChunks.front();seedChunks.pop_front();
+  const auto region=splitChunkPosition({key[0],key[1],key[2]}).region;const auto* stored=findRegion(world,region);if(!stored)continue;const auto* chunk=findRegionChunk(*stored,{key[0],key[1],key[2]});if(!chunk)continue;
+  for(int y=0;y<16;++y)for(int z=0;z<16;++z)for(int x=0;x<16;++x){const auto type=getChunkBlock(*chunk,x,y,z);GridPosition p{key[0]*16+x,key[1]*16+y,key[2]*16+z};
+   if(isWater(type)){for(auto d:Neighbors){auto q=read(world,add(p,d));if(q.status==BlockQueryStatus::Available&&(q.type==BlockType::Air||isTorch(q.type))){notify(p);break;}}}
+   else if(type==BlockType::Air&&(x==0||x==15||z==0||z==15||y==0||y==15))for(auto d:Neighbors)if(isWater(read(world,add(p,d)).type))notify(add(p,d));
+  }
+ }
+}
+WaterStep WaterSimulation::advance(World& world,double seconds,std::size_t budget){
+ WaterStep result;if(!std::isfinite(seconds)||seconds<0||budget>4096){result.queued=pending.size();return result;}
+ accumulator+=std::min(seconds,.5);while(accumulator+1e-12>=WaterTickSeconds){accumulator-=WaterTickSeconds;++tick;}
+ std::map<ChunkKey,std::array<bool,4>> paths;
+ const auto chosen=[&](GridPosition from,GridPosition to){const ChunkKey key{from.x,from.y,from.z};auto it=paths.find(key);if(it==paths.end())it=paths.emplace(key,outlets(world,from)).first;
+  for(int i=0;i<4;++i)if(samePosition(add(from,Sides[i]),to))return it->second[i];
+  return false;
+ };
+ while(result.processed<budget&&!events.empty()&&events.top().tick<=tick){const auto event=events.top();events.pop();pending.erase(event.key);++result.processed;const GridPosition p{event.key[0],event.key[1],event.key[2]};
+  const auto current=read(world,p);if(!replaceable(current))continue;auto desired=current.type;
+  if(current.type!=BlockType::Water){
+   const auto above=read(world,add(p,{0,1,0}));
+   if(isWater(above.type))desired=BlockType::WaterFalling;
+   else{unsigned strength=0,sources=0;
+    for(auto d:Sides){const auto neighbor=add(p,d);const auto q=read(world,neighbor);if(q.type==BlockType::Water)++sources;
+     if(isWater(q.type)&&chosen(neighbor,p))strength=std::max(strength,waterStrength(q.type));
+    }
+    const auto below=read(world,add(p,{0,-1,0}));
+    if(sourceConversion&&sources>=2&&below.status==BlockQueryStatus::Available&&(isOpaqueFullCube(below.type)||below.type==BlockType::Water))desired=BlockType::Water;
+    else desired=strength>1?flowingWater(9-strength):BlockType::Air;
+   }
+  }
+  // Unrelated dry Air never washes away a torch until water actually reaches it.
+  if(isTorch(current.type)&&desired==BlockType::Air)continue;
+  if(desired!=current.type){if(!setBlock(world,p.x,p.y,p.z,desired))continue;result.changes.push_back({p,current.type,desired});notify(p);paths.clear();}
+  if(!isWater(desired))continue;
+  const auto down=add(p,{0,-1,0});const auto below=read(world,down);
+  if(replaceable(below)&&below.type!=BlockType::Water){if(below.type!=BlockType::WaterFalling)schedule(down);continue;}
+  if(waterStrength(desired)<=1)continue;
+  const auto directions=outlets(world,p);for(int i=0;i<4;++i)if(directions[i]){const auto next=add(p,Sides[i]);const auto q=read(world,next);if(q.status==BlockQueryStatus::Available&&!isWater(q.type))schedule(next);}
+ }
+ result.queued=pending.size();result.saturated=saturated;return result;
+}

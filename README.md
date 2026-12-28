@@ -36,7 +36,7 @@ Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel
 
 Runtime regression series are automated with `python tools/run_runtime_series.py benchmark-results/new-series --cases cold-day cold-night --runs 3 --no-present`. The runner requires clean matching source/build metadata, retains each run separately and records coverage completion alongside timing. Offscreen-flush and hidden-window-swap captures have distinct scopes. F3+J displays streaming readiness, bounded jobs and pending horizon work. [Performance and terrain evolution](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution) records checkpoints 3.161 onward.
 
-Current performance/terrain milestone: **3.185**. Gameplay requests exact voxel columns at every visible ring. Camera depth no longer switches distant geometry to a simplified representation. Greedy faces preserve direct skylight and materials; matching liquid UVs retain near/far transparency. Horizon fog occupies the final chunk band and the far plane covers diagonal high terrain. [Contracts and validation](https://github.com/Vallemoss/voxel-lab/wiki/Water-Visibility-and-Skylight).
+Current performance/terrain milestone: **3.186**. Scheduled 250 ms water ticks support gravity-first falling, seven-cell lateral spread, bounded downhill routing, source conversion and drainage. Active-region discovery and per-frame cell work are bounded; unknown regions are barriers. Coalesced native fluid uploads preserve opaque GPU buffers. Solid placement displaces water; torches cannot be placed underwater. Flow state persists through the existing region format. [Contracts and validation](https://github.com/Vallemoss/voxel-lab/wiki/Water-Visibility-and-Skylight).
 
 ## Build and run on Windows
 

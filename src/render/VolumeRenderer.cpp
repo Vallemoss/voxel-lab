@@ -162,6 +162,39 @@ bool refreshVolumeEdit(RendererState& r,const TerrainRegionSet& source,GridPosit
   return true;
  }catch(const std::bad_alloc&){return false;}
 }
+bool refreshVolumeFluids(RendererState& r,const TerrainRegionSet& source,std::span<const GridPosition> edits){
+ try{
+  if(edits.empty())return true;
+  ++r.nativeEpoch;r.nativePreparedSlices.clear();
+  WorldChanges changes;
+  for(auto p:edits){markBlockChanged(changes,p);invalidateTerrainVisualCache(r.volumeCpuCache,p);}
+  const auto replaceFluid=[&](std::vector<GpuChunkMesh>& meshes,ChunkKey key){
+   auto data=buildFluidSurface(source,{key[0],key[1],key[2]},r.volumeCachingEnabled?&r.volumeCpuCache:nullptr);
+   if(!data.ready)return false;
+   GpuFluidMesh fresh;if(!uploadFluidMesh(fresh,data))return false;
+   auto found=std::find_if(meshes.begin(),meshes.end(),[&](const auto& m){return samePosition(m.chunk,{key[0],key[1],key[2]});});
+   if(found==meshes.end()){
+    if(!fresh.vao)return true;
+    GpuChunkMesh next;next.chunk={key[0],key[1],key[2]};next.fluid=fresh;
+    const auto point=worldToRenderPoint({double(key[0])*16,double(key[1])*16,double(key[2])*16});
+    for(int axis=0;axis<3;++axis)next.translation[axis]=float(point[axis]);
+    meshes.push_back(next);
+   }else{releaseFluidMesh(found->fluid);found->fluid=fresh;if(!found->vao&&!fresh.vao)meshes.erase(found);}
+   return true;
+  };
+  std::set<HorizonKey> affected;
+  for(auto key:changes.chunks){
+   const HorizonKey column{key[0],key[2]};
+   if(auto it=r.volumeColumns.find(column);it!=r.volumeColumns.end()){
+    if(!replaceFluid(it->second,key))return false;
+    affected.insert(column);
+   }
+   if(r.volumePendingKey==column&&r.volumePreparedY.contains(key[1])&&!replaceFluid(r.volumePending,key))return false;
+  }
+  for(auto column:affected){const auto revision=++r.volumeRevision;r.volumeColumnRevisions[column]=revision;r.volumeCommittedRevisions[column]=revision;}
+  return true;
+ }catch(const std::bad_alloc&){return false;}
+}
 void releaseVolumeRenderer(RendererState& r) {
  r.nativeWorker.reset();r.nativePreparedSlices.clear();++r.nativeEpoch;++r.volumeRevision;
  for(auto& [key,meshes]:r.volumeColumns){(void)key;release(meshes);}

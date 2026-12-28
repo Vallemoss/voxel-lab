@@ -29,6 +29,12 @@ void testExactWaterVisibility(){
  r.volumeColumns[{0,0}].push_back(native);const auto near=frame();save("near.ppm",near);std::size_t different=0;
  for(std::size_t i=0;i<far.size();++i)different+=std::abs(int(far[i])-int(near[i]))>3;
  std::cout<<"Exact far/near water component differences "<<different<<" / "<<far.size()<<std::endl;assert(different<far.size()/200);
+ const auto opaqueHandle=r.volumeColumns.at({0,0}).front().vao;
+ assert(setBlock(source.active,8,1,8,BlockType::WaterFlow3));
+ const std::array<GridPosition,2> edits{{{8,1,8},{8,1,8}}};
+ assert(refreshVolumeFluids(r,source,edits));
+ assert(r.volumeColumns.at({0,0}).front().vao==opaqueHandle);
+ assert(glIsVertexArray(opaqueHandle)&&glGetError()==GL_NO_ERROR);
  r.submerged=true;p=worldToRenderPoint({8,.8,8});c.position={p[0],p[1],p[2]};c.pitchDegrees=0;const auto under=frame();
  const auto at=3*(500*960+10);assert(under[at+2]>under[at]&&under[at+1]>under[at]);
  assert(glGetError()==GL_NO_ERROR);shutdownRenderer(r);std::cout<<"Exact water transparency, source height and underwater camera GPU regression passed\n";

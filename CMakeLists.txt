@@ -29,6 +29,7 @@ target_compile_options(voxel_atlas PRIVATE -Wall -Wextra -Wpedantic)
 # Shared world data: no graphics dependency
 add_library(voxel_world STATIC
     src/world/World.cpp
+    src/world/WaterSimulation.cpp
     src/player/BlockEditing.cpp
     src/player/Collision.cpp
     src/player/PlayerBody.cpp

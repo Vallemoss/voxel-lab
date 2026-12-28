@@ -120,7 +120,7 @@ EditResult applyEdit(World& world, EditAction action, const RayVector& origin, c
             result.status = EditStatus::RegionMissing;
             return result;
         }
-        if (cell.type != BlockType::Air) {
+        if (cell.type != BlockType::Air && !(isWater(cell.type)&&isOpaqueFullCube(material))) {
             result.status = EditStatus::Occupied;
             return result;
         }

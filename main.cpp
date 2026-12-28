@@ -25,6 +25,7 @@
 #include "src/render/TorchRenderer.hpp"
 #include "src/render/FlameAnimation.hpp"
 #include "src/render/LocalLighting.hpp"
+#include "src/world/WaterSimulation.hpp"
 #include "src/render/StaticLighting.hpp"
 #include "src/world/World.hpp"
 #include "src/diagnostics/Performance.hpp"
@@ -282,6 +283,7 @@ int main(int argc,char* argv[]) {
     TorchRenderer torches;
     bool torchSceneDirty=true;
     LocalLighting localLighting;
+    WaterSimulation waterSimulation;
     StaticLighting staticLighting;
     std::size_t torchStaticRevision=0;
     // Complete initial sky coverage during loading, before the first interactive frame.
@@ -423,7 +425,7 @@ int main(int argc,char* argv[]) {
             const EditResult edit = applyPlayerViewEdit(world, player, physics, input.interpolationEnabled, input.editAction,
                 {editDirection.x, editDirection.y, editDirection.z}, input.placementType);
             std::cout << formatEditResult(edit) << '\n';
-            if(edit.status==EditStatus::Applied){torchSceneDirty=true;localLighting.invalidate(edit.position,edit.before,edit.after);staticLighting.invalidate(edit.position);}
+            if(edit.status==EditStatus::Applied){waterSimulation.notify(edit.position);torchSceneDirty=true;localLighting.invalidate(edit.position,edit.before,edit.after);staticLighting.invalidate(edit.position);}
             if(edit.status==EditStatus::Applied&&edit.action==EditAction::Break)collectBrokenBlock(inventory,edit.before);
             // Reverting the last edit in a region can free a cache slot.
             if (terrain && edit.status == EditStatus::Applied) {
@@ -441,6 +443,25 @@ int main(int argc,char* argv[]) {
             }
         }
 
+        // Bound liquid ticks and coalesce changed native slices before uploading.
+        waterSimulation.observe(world);
+        const auto waterStep=waterSimulation.advance(world,input.frameSeconds);
+        if(!waterStep.changes.empty()){
+            std::vector<GridPosition> fluidEdits;
+            for(const auto& cell:waterStep.changes){
+                fluidEdits.push_back(cell.position);
+                if(isTorch(cell.before)){torchSceneDirty=true;localLighting.invalidate(cell.position,cell.before,cell.after);staticLighting.invalidate(cell.position);}
+                if(terrain){
+                    invalidateHorizon(renderer.horizon,cell.position);
+                    if(!rebaseTerrainEdit(loading,cell.position,cell.before,cell.after))loading.cancel();
+                }
+            }
+            renderer.waterEffectsDirty=true;
+            if(terrain){
+                stream.blockedTarget.reset();
+                if(!refreshVolumeFluids(renderer,stream.regions,fluidEdits)){applicationFailed=true;break;}
+            }
+        }
         MeshUpdateStats meshUpdates;
         if (!synchronizeMeshes(renderer, world, meshUpdates)) {
             std::cerr << "Failed to synchronize changed chunk meshes" << '\n';
