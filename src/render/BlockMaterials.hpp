@@ -6,6 +6,7 @@
 #include "world/Block.hpp"
 #include "Atlas.hpp"
 constexpr unsigned blockFaceLayer(BlockType type,unsigned normal) {
+ if(isWater(type))return 14;
  switch(type){
  case BlockType::Grass:return normal==2?1:normal==3?2:0;
  case BlockType::Dirt:return 2;case BlockType::Stone:return 3;case BlockType::Cobblestone:return 12;

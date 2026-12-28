@@ -36,7 +36,7 @@ Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel
 
 Runtime regression series are automated with `python tools/run_runtime_series.py benchmark-results/new-series --cases cold-day cold-night --runs 3 --no-present`. The runner requires clean matching source/build metadata, retains each run separately and records coverage completion alongside timing. Offscreen-flush and hidden-window-swap captures have distinct scopes. F3+J displays streaming readiness, bounded jobs and pending horizon work. [Performance and terrain evolution](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution) records checkpoints 3.161 onward.
 
-Current performance/terrain milestone: **3.180**. Bounded horizon reuse, generated cave-column caching, cached draw placement and torch uniforms, plus explicit streaming diagnostics. Four build configurations, OpenGL regressions and repeated controls retain their own provenance. [Results and limits](https://github.com/Vallemoss/voxel-lab/wiki/Horizon-Throughput-and-Diagnostics).
+Current performance/terrain milestone: **3.181**. A world unit has16 logical model pixels. Source water uses height0.9 independently of texture tiers. Appended source/flow/falling identities preserve existing block IDs and round-trip through the existing byte-based save format. [Contracts and validation](https://github.com/Vallemoss/voxel-lab/wiki/Water-Visibility-and-Skylight).
 
 ## Build and run on Windows
 
