@@ -11,7 +11,7 @@
 int main(int argc,char** argv){
  if(argc!=2){std::cerr<<"usage: landform_survey OUTPUT_DIRECTORY\n";return 2;}
  std::filesystem::create_directories(argv[1]);
- for(auto p:{TerrainProfile::Natural,TerrainProfile::Meadow,TerrainProfile::Crags,TerrainProfile::Geology})for(auto seed:{1337u,42u,2026u})for(int step:{4,16}){
+ for(auto p:{TerrainProfile::Natural,TerrainProfile::Meadow,TerrainProfile::Crags,TerrainProfile::Geology,TerrainProfile::GeologyV2})for(auto seed:{1337u,42u,2026u})for(int step:{4,16}){
   auto stem=std::filesystem::path(argv[1])/(std::string(terrainName(p))+"_"+std::to_string(seed)+"_"+std::to_string(step));
   std::ofstream csv(stem.string()+".csv"),ppm(stem.string()+".ppm",std::ios::binary);
   csv<<"x,z,height,slope,curvature,moisture,soil_depth,surface,highland_weight,drainage_candidate\n";

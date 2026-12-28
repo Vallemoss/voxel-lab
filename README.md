@@ -41,7 +41,8 @@ Runtime regression series are automated with `python tools/run_runtime_series.py
 
 
 
-Current performance/terrain milestone: **3.167**. Surface LOD retains existing finer meshes for two extra chunk rings, reducing boundary rebuilds and visible oscillation. It never retains coarser detail inside the nominal high-detail range. Complete native ownership, revision-certified resident coverage, water/material seam rules and visibility fog remain authoritative. [Implementation and validation](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution).
+
+Current performance/terrain milestone: **3.168**. Optional geology-v2 profile 15 broadens valley shoulders without crossing catchment divides, lowers ordinary foothill relief and retains soil on moderate slopes while exposing steep rock. Existing profile 14 and Natural remain unchanged; save profile IDs preserve old generation. Terrain surveys and scene probes accept the new profile. [Implementation and validation](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution).
 
 ## Build and run on Windows
 

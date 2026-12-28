@@ -93,6 +93,7 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
             else if(name=="plains-v2")result.world=TerrainProfile::Meadow;
             else if(name=="highlands-v2")result.world=TerrainProfile::Crags;
             else if(name=="geology")result.world=TerrainProfile::Geology;
+            else if(name=="geology-v2")result.world=TerrainProfile::GeologyV2;
             else if(name=="wilds")result.world=TerrainProfile::Wilds;
             else if(name=="plains")result.world=TerrainProfile::Plains;
             else if(name=="highlands")result.world=TerrainProfile::Highlands;

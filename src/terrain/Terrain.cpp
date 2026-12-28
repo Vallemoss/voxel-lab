@@ -126,6 +126,7 @@ const char* terrainName(TerrainProfile profile) {
         case TerrainProfile::Meadow:return "plains-v2";
         case TerrainProfile::Crags:return "highlands-v2";
         case TerrainProfile::Geology:return "geology";
+        case TerrainProfile::GeologyV2:return "geology-v2";
     }
     return "invalid";
 }
@@ -149,7 +150,7 @@ bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height
     if (settings.minimumSurfaceY==settings.maximumSurfaceY) {
         height=settings.minimumSurfaceY;return true;
     }
-    if(isGeologicalTerrain(settings.profile)) {height=std::clamp(sampleGeologyFields(settings.seed,x,z).height,settings.minimumSurfaceY,settings.maximumSurfaceY);return true;}
+    if(isGeologicalTerrain(settings.profile)) {height=std::clamp(sampleGeologyFields(settings,x,z).height,settings.minimumSurfaceY,settings.maximumSurfaceY);return true;}
     if(isLandscapeTerrain(settings.profile)) {
         height=std::clamp(sampleLandscapeFields(settings.seed,x,z,biomeMode(settings.profile)).height,settings.minimumSurfaceY,settings.maximumSurfaceY);return true;
     }
@@ -311,7 +312,7 @@ BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& posi
         const bool natural=isLandscapeTerrain(settings.profile);
         if(!insideVerticalDomain(position.y))return BlockType::Air;
         if(position.y>height){
-            const int waterHeight=isGeologicalTerrain(settings.profile)?geologyWaterHeight(sampleGeologyFields(settings.seed,position.x,position.z),height):natural?SeaLevelY:height;
+            const int waterHeight=isGeologicalTerrain(settings.profile)?geologyWaterHeight(sampleGeologyFields(settings,position.x,position.z),height):natural?SeaLevelY:height;
             return position.y<=waterHeight?BlockType::Water:BlockType::Air;
         }
         const bool surfaceEntry=!natural && isBiomeTerrain(settings.profile) &&

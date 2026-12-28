@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cstdlib>
 GeologySoil sampleGeologySoil(const TerrainSettings& s,int x,int z,int height){
- GeologySoil soil;auto f=sampleGeologyFields(s.seed,x,z);soil.lithology=f.lithology;
+ GeologySoil soil;auto f=sampleGeologyFields(s,x,z);soil.lithology=f.lithology;
  for(auto d:std::array<std::array<int,2>,4>{{{4,0},{-4,0},{0,4},{0,-4}}}){
   int xx=int(std::clamp<std::int64_t>(std::int64_t(x)+d[0],INT32_MIN,INT32_MAX)),zz=int(std::clamp<std::int64_t>(std::int64_t(z)+d[1],INT32_MIN,INT32_MAX));
   int h=height;sampleTerrainHeight(s,xx,zz,h);soil.slope=std::max(soil.slope,std::abs(h-height));soil.curvature+=h-height;
@@ -17,6 +17,7 @@ GeologySoil sampleGeologySoil(const TerrainSettings& s,int x,int z,int height){
  // surfaces lose it. No absolute elevation threshold or independent per-voxel speckle.
  soil.deposition=std::clamp(soil.curvature/3, -2,3);
  soil.depth=std::clamp(7+soil.deposition+f.moisture/100-soil.slope-soil.lithology,0,7);
+ if(isRefinedGeology(s.profile))soil.depth=std::clamp(7+soil.deposition+f.moisture/100-soil.slope*3/4-soil.lithology,0,9);
  soil.waterHeight=geologyWaterHeight(f,height);
  soil.surface=soil.depth==0?BlockType::Stone:BlockType::Grass;
  if(soil.waterHeight>height){soil.depth=std::max(2,soil.depth);soil.surface=f.lithology==0?BlockType::Sand:BlockType::Gravel;}

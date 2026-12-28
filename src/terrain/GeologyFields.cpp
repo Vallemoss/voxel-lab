@@ -24,7 +24,7 @@ WatershedNode watershedNode(std::uint32_t seed,std::int64_t cx,std::int64_t cz){
  if(!n.terminal){if(cx!=ox&&(cz==oz||(h&1)))n.parentX+=cx>ox?-1:1;else n.parentZ+=cz>oz?-1:1;}
  return n;
 }
-GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z){
+GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined){
  GeologyFields f;
  const int region=gradientNoise2D(seed^0x56193u,x,z,2048);
  f.highlandWeight=smooth((region-22000)*256/22000);
@@ -35,8 +35,8 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z){
  const int hills=(fractalNoise2D(seed^0x49311u,x,z,192,3)-32768)/2600;
  const int broad=(gradientNoise2D(seed^0x18173u,x,z,1024)-32768)/3200;
  // Continuous province blends: low rolling foothills and long folded crests, no height bands.
- const int relief=18+int(std::int64_t(ridge)*ridge*88/NoiseOne/NoiseOne);
- f.height=56+broad+hills+relief*f.highlandWeight/256;
+ const int relief=refined?8+int(std::int64_t(ridge)*ridge/NoiseOne*ridge*110/NoiseOne/NoiseOne):18+int(std::int64_t(ridge)*ridge*88/NoiseOne/NoiseOne);
+ f.height=refined?44+broad+hills*(128+f.highlandWeight)/256+relief*f.highlandWeight/256:56+broad+hills+relief*f.highlandWeight/256;
  auto cx=divide(x,256),cz=divide(z,256);
  int best=INT32_MAX,basinWaterY=0;std::int64_t bestKey=INT64_MAX,bestSquared=INT64_MAX;
  for(auto d:std::array<std::array<int,2>,5>{{{0,0},{1,0},{-1,0},{0,1},{0,-1}}}){
@@ -62,7 +62,13 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z){
  f.riverDistance=best;
  // A broad continuous valley embeds the drainage into the same height function.
  // Outer catchment edges remain untouched because nodes and links are inset >=80 blocks.
- const int valley=smooth((72-best)*256/64);
+ int valleyWidth=72;
+ if(refined){
+  const int localX=int(std::int64_t(x)-divide(x,2048)*2048),localZ=int(std::int64_t(z)-divide(z,2048)*2048);
+  const int divideDistance=std::min({localX,2047-localX,localZ,2047-localZ});
+  valleyWidth+=std::min(40,divideDistance/2);
+ }
+ const int valley=smooth((valleyWidth-best)*256/(valleyWidth-8));
  const int bed=f.waterY-3+std::max(0,best-5)/3;
  f.height-=std::max(0,f.height-bed)*valley/256;
  // The terminal basin shares its graph datum with every tributary endpoint.

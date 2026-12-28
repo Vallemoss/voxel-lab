@@ -4,6 +4,7 @@
 
 #pragma once
 #include <cstdint>
+#include "Terrain.hpp"
 // Controlled endorheic prototype: 8x8 feature cells per independent catchment.
 inline constexpr int WatershedCellSize=256,WatershedCatchmentCells=8;
 struct WatershedNode {
@@ -18,7 +19,8 @@ struct GeologyFields {
  unsigned segmentsEvaluated=0;
  bool drainageCandidate=false;
 };
-GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z);
+GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined=false);
+inline GeologyFields sampleGeologyFields(const TerrainSettings& s,int x,int z){return sampleGeologyFields(s.seed,x,z,isRefinedGeology(s.profile));}
 
 // Dry columns return their terrain height; standing water exists only in graph valleys/basins.
 int geologyWaterHeight(const GeologyFields&,int terrainHeight);

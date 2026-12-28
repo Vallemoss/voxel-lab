@@ -18,19 +18,19 @@ int run(){
  auto s=terrainPreset(TerrainProfile::Geology,1337);assert(validTerrainSettings(s));
  const char* args[]{"voxel","--world","geology"};auto cmd=parseBenchmarkArguments(3,args);assert(cmd.valid&&cmd.world==TerrainProfile::Geology);
  const char* natural[]{"voxel","--world","natural"};assert(parseBenchmarkArguments(3,natural).world==TerrainProfile::Natural);
- for(unsigned id=1;id<=14;++id){WorldSave save{terrainPreset(static_cast<TerrainProfile>(id),42),{}};auto bytes=encodeWorldSave(save);WorldSave restored;assert(bytes.size()==28&&bytes[4]==1&&bytes[8]==id&&decodeWorldSave(bytes,restored));assert(encodeWorldSave(restored)==bytes);}
+ for(unsigned id=1;id<=15;++id){WorldSave save{terrainPreset(static_cast<TerrainProfile>(id),42),{}};auto bytes=encodeWorldSave(save);WorldSave restored;assert(bytes.size()==28&&bytes[4]==1&&bytes[8]==id&&decodeWorldSave(bytes,restored));assert(encodeWorldSave(restored)==bytes);}
  WorldSave save{s,{}};auto bytes=encodeWorldSave(save);WorldSave unchanged{terrainPreset(TerrainProfile::Classic,1),{}};
- bytes[8]=15;assert(!decodeWorldSave(bytes,unchanged)&&unchanged.settings.profile==TerrainProfile::Classic);
+ bytes[8]=16;assert(!decodeWorldSave(bytes,unchanged)&&unchanged.settings.profile==TerrainProfile::Classic);
  bytes[8]=14;bytes[4]=2;assert(!decodeWorldSave(bytes,unchanged));
  // Whole-range, chunk-column and per-cell readers agree for all versioned profiles.
- for(unsigned id=1;id<=14;++id){auto settings=terrainPreset(static_cast<TerrainProfile>(id),42);
+ for(unsigned id=1;id<=15;++id){auto settings=terrainPreset(static_cast<TerrainProfile>(id),42);
   for(int z:{-2049,-257,-1,0,255,2048,100000001})for(int x:{-2049,-257,-1,0,255,2048,-100000001}){
    std::array<BlockType,513> range;assert(sampleTerrainRange(settings,x,z,-256,range));int h;assert(sampleTerrainHeight(settings,x,z,h));
    for(int y:{-256,-239,-17,0,31,128,256}){TerrainColumn column;int base=splitBlockPosition({x,y,z}).chunk.y*16;assert(sampleTerrainColumn(settings,{x,base,z},column));BlockType cell;assert(sampleTerrainBlock(settings,{x,y,z},cell));assert(range[y+256]==cell&&column[y-base]==cell&&cell==terrainLayer(settings,{x,y,z},h));}
   }
  }
 
- assert(!validTerrainSettings({1337,-200,200,static_cast<TerrainProfile>(15)}));
+ assert(!validTerrainSettings({1337,-200,200,static_cast<TerrainProfile>(16)}));
  for(auto seed:{1337u,42u,2026u}){
   std::set<int> provinces;int low=200,high=-200;
   for(int z=-4096;z<=4096;z+=67)for(int x=-4096;x<=4096;x+=71){auto f=sampleGeologyFields(seed,x,z);int h;auto settings=terrainPreset(TerrainProfile::Geology,seed);assert(sampleTerrainHeight(settings,x,z,h)&&h==f.height);provinces.insert(f.province);low=std::min(low,h);high=std::max(high,h);}

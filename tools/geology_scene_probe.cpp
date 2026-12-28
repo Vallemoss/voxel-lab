@@ -22,16 +22,17 @@
 // Fixed, fully prepared profile-14 scenes. GPU times are scoped draw observations,
 // not interactive FPS; the synchronous query readback is outside the draw scope.
 int main(int argc,char** argv){
- if(argc!=4||std::filesystem::exists(argv[1]))return 2;
+ if((argc!=4&&argc!=5)||std::filesystem::exists(argv[1]))return 2;
+ const bool refined=argc==5&&std::string_view(argv[4])=="geology-v2";if(argc==5&&!refined)return 2;
  const std::string_view scene=argv[2];int radius=0;std::string_view text=argv[3];
  auto parsed=std::from_chars(text.data(),text.data()+text.size(),radius);
  if((scene!="basin"&&scene!="ridge")||parsed.ec!=std::errc{}||parsed.ptr!=text.data()+text.size()||(radius!=12&&radius!=32))return 2;
  constexpr int width=1920,height=1080;constexpr std::uint32_t seed=1337;
- const auto settings=terrainPreset(TerrainProfile::Geology,seed);std::array<double,3> target{};
+ const auto settings=terrainPreset(refined?TerrainProfile::GeologyV2:TerrainProfile::Geology,seed);std::array<double,3> target{};
  if(scene=="basin"){
   bool found=false;for(int z=0;z<8&&!found;++z)for(int x=0;x<8;++x){auto n=watershedNode(seed,x,z);if(n.terminal){target={double(n.x),double(n.waterY)+2,double(n.z)};found=true;break;}}assert(found);
  }else{
-  int best=-1000;for(int z=-1024;z<=1024;z+=32)for(int x=-1024;x<=1024;x+=32){auto f=sampleGeologyFields(seed,x,z);if(f.height>best){best=f.height;target={double(x),double(f.height)+2,double(z)};}}
+  int best=-1000;for(int z=-1024;z<=1024;z+=32)for(int x=-1024;x<=1024;x+=32){auto f=sampleGeologyFields(settings,x,z);if(f.height>best){best=f.height;target={double(x),double(f.height)+2,double(z)};}}
  }
  std::array<double,3> eye=scene=="basin"?std::array<double,3>{target[0]+32,target[1]+128,target[2]+32}:std::array<double,3>{target[0]+88,target[1]+64,target[2]+104};
  int ground=0;assert(sampleTerrainHeight(settings,int(eye[0]),int(eye[2]),ground));eye[1]=std::max(eye[1],double(ground)+24);
@@ -54,6 +55,6 @@ int main(int argc,char** argv){
   for(int frame=0;frame<14;++frame){glBeginQuery(GL_TIME_ELAPSED,query);const auto counts=drawFrame(r,camera,{},width,height);glEndQuery(GL_TIME_ELAPSED);GLuint64 ns=0;glGetQueryObjectui64v(query,GL_QUERY_RESULT,&ns);assert(counts.drawCalls>0);if(frame>=2)csv<<label<<','<<frame-2<<','<<double(ns)/1e6<<','<<counts.drawCalls<<','<<submittedTriangles(counts)<<','<<counts.horizonCoverageChunks<<'\n';}
   std::vector<unsigned char> pixels(width*height*4);glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());std::ofstream out(root/(std::string(label)+".rgba"),std::ios::binary);out.write(reinterpret_cast<char*>(pixels.data()),pixels.size());assert(out&&glGetError()==GL_NO_ERROR);
  }
- std::ofstream meta(root/"metadata.txt");meta<<"revision="<<VoxelSourceRevisionAtConfigure<<"\nstate="<<VoxelSourceTreeAtConfigure<<"\nbuild="<<VoxelBuildConfiguration<<"\nworld=geology\nprofile=14\nseed="<<seed<<"\nscene="<<scene<<"\nradius="<<radius<<"\nwidth="<<width<<"\nheight="<<height<<"\nrender_target=offscreen_rgba8_depth24\nrow_origin=bottom_left\nrenderer="<<glGetString(GL_RENDERER)<<"\ndriver="<<glGetString(GL_VERSION)<<"\neye="<<eye[0]<<','<<eye[1]<<','<<eye[2]<<"\ntarget="<<target[0]<<','<<target[1]<<','<<target[2]<<"\nfog_policy=resident_compatible_v2\npresented="<<r.horizonCoverage.presented<<"\nscope=fully prepared static profile14 scenes; synchronous loading roof, no events or movement; existing Low artwork; GPU draw observations exclude world preparation, CPU update and readback; no hotbar, statistics or player physics\n";
+ std::ofstream meta(root/"metadata.txt");meta<<"revision="<<VoxelSourceRevisionAtConfigure<<"\nstate="<<VoxelSourceTreeAtConfigure<<"\nbuild="<<VoxelBuildConfiguration<<"\nworld="<<terrainName(settings.profile)<<"\nprofile="<<unsigned(settings.profile)<<"\nseed="<<seed<<"\nscene="<<scene<<"\nradius="<<radius<<"\nwidth="<<width<<"\nheight="<<height<<"\nrender_target=offscreen_rgba8_depth24\nrow_origin=bottom_left\nrenderer="<<glGetString(GL_RENDERER)<<"\ndriver="<<glGetString(GL_VERSION)<<"\neye="<<eye[0]<<','<<eye[1]<<','<<eye[2]<<"\ntarget="<<target[0]<<','<<target[1]<<','<<target[2]<<"\nfog_policy=resident_compatible_v2\npresented="<<r.horizonCoverage.presented<<"\nscope=fully prepared static profile14 scenes; synchronous loading roof, no events or movement; existing Low artwork; GPU draw observations exclude world preparation, CPU update and readback; no hotbar, statistics or player physics\n";
  glDeleteQueries(1,&query);light.release();shutdownRenderer(r);glDeleteFramebuffers(1,&fbo);glDeleteTextures(1,&color);glDeleteRenderbuffers(1,&depth);glfwDestroyWindow(window);glfwTerminate();std::cout<<"Profile14 "<<scene<<" radius"<<radius<<" actual1920x1080 passed\n";
 }

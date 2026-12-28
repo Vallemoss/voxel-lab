@@ -16,7 +16,7 @@ LandformSurvey surveyLandform(const TerrainSettings& s,int x,int z){
  auto mode=s.profile==TerrainProfile::Meadow?BiomeMode::Plains:s.profile==TerrainProfile::Crags?BiomeMode::Highlands:BiomeMode::Natural;
  auto fields=sampleLandscapeFields(s.seed,x,z,mode);
  f.moisture=fields.moisture;f.highlandWeight=fields.highlandWeight;f.drainageCandidate=fields.river;
- if(isGeologicalTerrain(s.profile)){auto g=sampleGeologyFields(s.seed,x,z);f.moisture=g.moisture;f.highlandWeight=g.highlandWeight;f.drainageCandidate=g.drainageCandidate;}
+ if(isGeologicalTerrain(s.profile)){auto g=sampleGeologyFields(s,x,z);f.moisture=g.moisture;f.highlandWeight=g.highlandWeight;f.drainageCandidate=g.drainageCandidate;}
  for(auto d:std::array<std::array<int,2>,4>{{{4,0},{-4,0},{0,4},{0,-4}}}){
   auto xx=std::clamp<std::int64_t>(std::int64_t(x)+d[0],INT32_MIN,INT32_MAX);
   auto zz=std::clamp<std::int64_t>(std::int64_t(z)+d[1],INT32_MIN,INT32_MAX);

@@ -55,7 +55,7 @@ bool sampleHorizonColumn(const TerrainSettings& settings,int x,int z,HorizonColu
    }
   if(hasSignedTerrain(settings.profile))top=std::min(top,WorldMaximumY);
  }
- if(isGeologicalTerrain(settings.profile))top=std::max(top,geologyWaterHeight(sampleGeologyFields(settings.seed,x,z),top));
+ if(isGeologicalTerrain(settings.profile))top=std::max(top,geologyWaterHeight(sampleGeologyFields(settings,x,z),top));
  else if(isLandscapeTerrain(settings.profile))top=std::max(top,SeaLevelY);
  int y=top;
  while(y>=bottom){

@@ -17,7 +17,7 @@ SurfaceSurvey inspectSurface(const TerrainSettings& settings,int x,int z) {
      settings.profile==TerrainProfile::Highlands?BiomeMode::Highlands:BiomeMode::Natural;
  result.fields=sampleBiomeFields(settings.seed,x,z,mode);
  if(isGeologicalTerrain(settings.profile)){
-  geology=sampleGeologyFields(settings.seed,x,z);const auto& f=geology;result.waterHeight=geologyWaterHeight(f,result.height);result.fields.height=f.height;result.fields.highlandWeight=f.highlandWeight;result.fields.moisture=f.moisture;result.fields.temperature=f.temperature;result.fields.biome=f.highlandWeight>=128?SurfaceBiome::Highlands:SurfaceBiome::Plains;result.fields.outcropHeight=0;result.fields.drySwale=false;
+  geology=sampleGeologyFields(settings,x,z);const auto& f=geology;result.waterHeight=geologyWaterHeight(f,result.height);result.fields.height=f.height;result.fields.highlandWeight=f.highlandWeight;result.fields.moisture=f.moisture;result.fields.temperature=f.temperature;result.fields.biome=f.highlandWeight>=128?SurfaceBiome::Highlands:SurfaceBiome::Plains;result.fields.outcropHeight=0;result.fields.drySwale=false;
  }else if(isLandscapeTerrain(settings.profile)){
   const auto mode2=settings.profile==TerrainProfile::Meadow?BiomeMode::Plains:settings.profile==TerrainProfile::Crags?BiomeMode::Highlands:BiomeMode::Natural;
   const auto f=sampleLandscapeFields(settings.seed,x,z,mode2);
