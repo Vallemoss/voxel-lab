@@ -30,6 +30,14 @@ class CaptureContracts(unittest.TestCase):
             self.assertEqual(capture["summary"]["gpu_ms"]["median"], 0)
             self.assertEqual(capture["summary"]["frame_ms"]["median"], 5)
             self.assertEqual(capture["summary"]["frame_ms"]["p99"], 9)
+    def test_presentation_scope_and_host_residual(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory=Path(temp);self.fixture(directory)
+            first=summary.load_capture(directory)
+            self.assertEqual(first["presentation_excluded_host_ms"]["median"],3)
+            second=summary.load_capture(directory);second["metadata"]["presentation"]="offscreen_flush"
+            with self.assertRaises(ValueError): summary.compare_configuration([first,second])
+
     def test_native_completion_retains_unfinished_work(self):
         import csv
         with tempfile.TemporaryDirectory() as temp:

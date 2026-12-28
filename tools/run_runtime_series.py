@@ -57,6 +57,7 @@ def main():
     a.add_argument("--runs", type=int, default=3)
     a.add_argument("--frames", type=int, default=600)
     a.add_argument("--radius", type=int, choices=(12,16,24,32), default=32)
+    a.add_argument("--no-present", action="store_true")
     a.add_argument("--unpaced", action="store_true")
     args = a.parse_args()
     if args.output.exists() or args.runs < 3 or not 1 <= args.frames <= 3600:
@@ -72,6 +73,7 @@ def main():
             for run in range(args.runs):
                 directory = args.output / (case + "-" + str(run+1))
                 command = [str(exe), str(directory), "--world", args.world, "--seed", "1337", "--width", "1920", "--height", "1080", "--radius", str(args.radius), "--frames", str(args.frames), *CASES[case]]
+                if args.no_present: command.append("--no-present")
                 if not args.unpaced: command.append("--pace60")
                 print(case, run+1, flush=True)
                 with (args.output / (directory.name+".log")).open("wb") as log:

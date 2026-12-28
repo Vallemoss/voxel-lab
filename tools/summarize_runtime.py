@@ -12,7 +12,7 @@ import statistics
 
 FIELDS = ("frame_ms", "loading_ms", "volume_ms", "horizon_ms", "plants_ms", "water_ms", "draw_ms", "swap_ms", "gpu_ms")
 OPTIONAL_FIELDS = ("physics_ms", "static_ms", "torch_ms")
-CONFIG = ("renderer", "build", "width", "height", "radius", "plants", "frames", "moving", "route_speed", "paced", "render_target", "events", "lighting", "seed", "fov", "async_horizon", "scope", "lighting_mode", "warm_lighting", "coverage_contract", "world", "profile", "fog_policy", "route", "physics", "texture_quality", "native_start", "clock_phase")
+CONFIG = ("renderer", "build", "width", "height", "radius", "plants", "frames", "moving", "route_speed", "paced", "render_target", "events", "lighting", "seed", "fov", "async_horizon", "scope", "lighting_mode", "warm_lighting", "coverage_contract", "world", "profile", "fog_policy", "route", "physics", "texture_quality", "native_start", "clock_phase", "presentation")
 
 def summarize(values):
     values = sorted(values)
@@ -29,6 +29,7 @@ def load_capture(directory, require_clean=False):
     for key, value in (("events", "0"), ("lighting", "excluded"), ("seed", "1337"), ("fov", "45"), ("async_horizon", "legacy_unspecified"), ("scope", "legacy_partial_camera_survey"), ("lighting_mode", "synchronous"), ("warm_lighting", "0"), ("coverage_contract", "cpu_prepared_v1"), ("world", "natural"), ("profile", "11"), ("fog_policy", "legacy_unspecified")):
         metadata.setdefault(key, value)
     metadata.setdefault("render_target", "default_window")
+    metadata.setdefault("presentation", "hidden_window_swap")
     metadata.setdefault("native_start", "prepared")
     metadata.setdefault("clock_phase", "0.45")
     metadata.setdefault("route", "legacy_unspecified")
@@ -107,11 +108,16 @@ def load_capture(directory, require_clean=False):
                 raise ValueError("Invalid worker counters")
         worker = {"build_elapsed_ms": sum(durations), "jobs": sum(int(r["worker_jobs"]) for r in rows),
                   "stale_jobs": sum(int(r["stale_jobs"]) for r in rows)}
+    without_presentation = []
+    for row in rows:
+        remainder = float(row["frame_ms"]) - float(row["swap_ms"])
+        if remainder < -.001: raise ValueError("Presentation call exceeds frame span")
+        without_presentation.append(max(0., remainder))
     readiness = None
     if "native_pending" in rows[0]:
         readiness = {"first_complete_native_frame": next((int(r["frame"]) for r in rows if int(r["columns"]) == 81 and int(r["native_pending"]) == 0), None),
                      "end_native_pending": int(rows[-1]["native_pending"]), "end_far_pending": int(rows[-1]["far_pending"])}
-    return {"readiness": readiness, "lighting": lighting, "worker": worker, "path": str(directory), "metadata": metadata, "summary": {k: summarize(v) for k, v in values.items()},
+    return {"presentation_excluded_host_ms": summarize(without_presentation), "readiness": readiness, "lighting": lighting, "worker": worker, "path": str(directory), "metadata": metadata, "summary": {k: summarize(v) for k, v in values.items()},
             "geometry": {k: {"min": min(int(r[k]) for r in rows), "max": max(int(r[k]) for r in rows)}
                          for k in ("draws", "triangles", "columns", "far_pending")}}
 

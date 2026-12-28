@@ -13,12 +13,12 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven 3D terrain streaming, safe spawn, back-face culling and frustum culling.
-- A 12Ã¢â‚¬â€œ32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
+- A 12–32 chunk visual radius with bounded distant LOD meshes and adaptive horizon fog.
 - 136 C++ regression cases across labeled subsystem suites, asset-validation and comparison suites when Python 3 is available and a separate OpenGL integration test.
 
 The opt-in geological generator uses profile 14 with contextual soil, static watersheds and sparse habitats. [Lighting, coverage and geology](https://github.com/Vallemoss/voxel-lab/wiki/Lighting-Coverage-and-Geology) records its contracts and measured limits.
 
-Checkpoints 3.158Ã¢â‚¬â€œ3.160 add collision-safe flight, predictive terrain loading, shared maximum torch level 14, lunar directional shading and bounded native preparation. [Movement and lighting regressions](https://github.com/Vallemoss/voxel-lab/wiki/Movement-and-Lighting-Regressions) retain the tests, performance tradeoffs and unresolved black-face report. Normal gameplay writes bounded schema-v3 session logs under `benchmark-results/sessions/` with raw stalls, 14 stage timings, 23 static metrics and seven motion/daylight fields.
+Checkpoints 3.158–3.160 add collision-safe flight, predictive terrain loading, shared maximum torch level 14, lunar directional shading and bounded native preparation. [Movement and lighting regressions](https://github.com/Vallemoss/voxel-lab/wiki/Movement-and-Lighting-Regressions) retain the tests, performance tradeoffs and unresolved black-face report. Normal gameplay writes bounded schema-v3 session logs under `benchmark-results/sessions/` with raw stalls, 14 stage timings, 23 static metrics and seven motion/daylight fields.
 
 Live native preparation primes at most one vertical column per update; complete GPU column ownership is retained until replacement finishes. The time budget remains soft. Terrain shifts are staged across frames and use velocity lookahead; ready candidates publish only when the real player fits. Unknown contacts preserve fall momentum.
 
@@ -37,14 +37,7 @@ Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel
 Runtime regression series are automated with `python tools/run_runtime_series.py benchmark-results/new-series --cases cold-day cold-night --runs 3`. The runner requires clean matching source/build metadata, retains each run separately and records coverage completion alongside timing. [Performance and terrain evolution](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution) records checkpoints 3.161 onward.
 
 
-
-
-
-
-
-
-
-Current performance/terrain milestone: **3.170**. Native generation and meshing run on a bounded CPU worker, light propagation avoids redundant direct-sky queue work, and surface LOD retains finer transition meshes. `--world geology-v2 --seed 1337` selects optional profile 15 with refined valleys, soil and habitat clusters; existing worlds keep their generator profiles. Native coverage completes earlier in the controlled captures; complete-frame results remain mixed. [Validation and measured tradeoffs](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution).
+Current performance/terrain milestone: **3.171**. Runtime controls can use --no-present to flush the offscreen target without swapping a hidden window. Metadata and comparisons distinguish the modes; host spans excluding the measured presentation call are reported separately and are not exclusive CPU time. README encoding was repaired. [Tests and measured scope](https://github.com/Vallemoss/voxel-lab/wiki/Horizon-Throughput-and-Diagnostics).
 
 ## Build and run on Windows
 
@@ -75,23 +68,23 @@ Click once to capture the cursor. That click does not edit the world. Gravity co
 | Shift + movement | Sprint at 10 blocks/s on the ground; either Shift key works. |
 | Double-tap Space | Toggle collision-safe flight. Space ascends, Shift descends; combined speed is 10 blocks/s. |
 | Left / right click | Break or place one block per press while captured. |
-| 1Ã¢â‚¬â€œ9 / mouse wheel | Select the nine-slot creative hotbar; slot 9 holds the torch. Names appear briefly after selection. |
+| 1–9 / mouse wheel | Select the nine-slot creative hotbar; slot 9 holds the torch. Names appear briefly after selection. |
 | Escape | Release the cursor. |
 | R | Request a safe reset to the origin. A blocked spawn or a full cache of edits can prevent a reset. |
 | F3 / F4 | Toggle the lower-right statistics panel or change its size. |
 | F3+G / F3+H / F3+C | Toggle chunk/region borders, switch spatial statistics or copy camera coordinates. |
 | F9 / F10 | Print detailed diagnostics or toggle visual interpolation. |
-| F12 / Shift-F12 | Increase or decrease view distance within 12Ã¢â‚¬â€œ32 chunks. |
+| F12 / Shift-F12 | Increase or decrease view distance within 12–32 chunks. |
 
 ## Documentation
 
 | Topic | Wiki pages |
 | --- | --- |
-| Start and test | [Home](https://github.com/Vallemoss/voxel-lab/wiki/Home) Ã‚Â· [Getting Started](https://github.com/Vallemoss/voxel-lab/wiki/Getting-Started) Ã‚Â· [Testing](https://github.com/Vallemoss/voxel-lab/wiki/Testing) |
-| Design and code | [Player and Collision](https://github.com/Vallemoss/voxel-lab/wiki/Player-and-Collision) Ã‚Â· [Architecture](https://github.com/Vallemoss/voxel-lab/wiki/Architecture) Ã‚Â· [World and Regions](https://github.com/Vallemoss/voxel-lab/wiki/World-and-Regions) Ã‚Â· [Procedural Terrain](https://github.com/Vallemoss/voxel-lab/wiki/Procedural-Terrain) Ã‚Â· [Rendering](https://github.com/Vallemoss/voxel-lab/wiki/Rendering) |
-| Controls and assets | [Controls and Editing](https://github.com/Vallemoss/voxel-lab/wiki/Controls-and-Editing) Ã‚Â· [Art Direction and Assets](https://github.com/Vallemoss/voxel-lab/wiki/Art-Direction-and-Assets) |
-| Plan and learning | [Roadmap](https://github.com/Vallemoss/voxel-lab/wiki/Roadmap) Ã‚Â· [Learning Log](https://github.com/Vallemoss/voxel-lab/wiki/Learning-Log) |
-| Performance | [Performance Diagnostics](https://github.com/Vallemoss/voxel-lab/wiki/Performance-Diagnostics) Ã‚Â· [Benchmark History](https://github.com/Vallemoss/voxel-lab/wiki/Benchmark-History) |
+| Start and test | [Home](https://github.com/Vallemoss/voxel-lab/wiki/Home) · [Getting Started](https://github.com/Vallemoss/voxel-lab/wiki/Getting-Started) · [Testing](https://github.com/Vallemoss/voxel-lab/wiki/Testing) |
+| Design and code | [Player and Collision](https://github.com/Vallemoss/voxel-lab/wiki/Player-and-Collision) · [Architecture](https://github.com/Vallemoss/voxel-lab/wiki/Architecture) · [World and Regions](https://github.com/Vallemoss/voxel-lab/wiki/World-and-Regions) · [Procedural Terrain](https://github.com/Vallemoss/voxel-lab/wiki/Procedural-Terrain) · [Rendering](https://github.com/Vallemoss/voxel-lab/wiki/Rendering) |
+| Controls and assets | [Controls and Editing](https://github.com/Vallemoss/voxel-lab/wiki/Controls-and-Editing) · [Art Direction and Assets](https://github.com/Vallemoss/voxel-lab/wiki/Art-Direction-and-Assets) |
+| Plan and learning | [Roadmap](https://github.com/Vallemoss/voxel-lab/wiki/Roadmap) · [Learning Log](https://github.com/Vallemoss/voxel-lab/wiki/Learning-Log) |
+| Performance | [Performance Diagnostics](https://github.com/Vallemoss/voxel-lab/wiki/Performance-Diagnostics) · [Benchmark History](https://github.com/Vallemoss/voxel-lab/wiki/Benchmark-History) |
 
 ## LICENSE AND AUTHORSHIP
 
