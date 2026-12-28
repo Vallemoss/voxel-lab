@@ -163,7 +163,7 @@ bool refreshVolumeEdit(RendererState& r,const TerrainRegionSet& source,GridPosit
  }catch(const std::bad_alloc&){return false;}
 }
 void releaseVolumeRenderer(RendererState& r) {
- r.nativeWorker.reset();r.nativePreparedSlices.clear();++r.nativeEpoch;
+ r.nativeWorker.reset();r.nativePreparedSlices.clear();++r.nativeEpoch;++r.volumeRevision;
  for(auto& [key,meshes]:r.volumeColumns){(void)key;release(meshes);}
  r.volumeColumns.clear();r.volumeColumnRevisions.clear();r.volumeCommittedRevisions.clear();r.volumeSource=nullptr;r.volumeSettings.reset();release(r.volumePending);r.volumePendingKey.reset();r.volumeCpuCache={};
 }

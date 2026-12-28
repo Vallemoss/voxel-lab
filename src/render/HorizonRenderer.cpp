@@ -75,10 +75,21 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
    if(!upload(it->second,c.tiles.at(key))){if(inserted)r.horizonMeshes.erase(it);return false;}
   }
  }catch(const std::bad_alloc&){return false;}
+ // Presented coverage is a certificate over ownership stamps. A static
+ // camera with unchanged CPU/GPU owners need not rescan thousands of tiles.
+ std::uint64_t nativeStamp=0;
+ for(const auto& [key,current]:r.volumeColumnRevisions){
+  const auto committed=r.volumeCommittedRevisions.find(key);
+  for(auto value:{std::uint64_t(std::uint32_t(key[0])),std::uint64_t(std::uint32_t(key[1])),current,committed==r.volumeCommittedRevisions.end()?UINT64_MAX:committed->second})nativeStamp=(nativeStamp^value)*1099511628211ull;
+ }
+ const std::array<std::uint64_t,8> inspection{c.revision,c.serial,c.cursor,c.editRevision,r.volumeRevision,nativeStamp,r.volumeColumns.size(),r.horizonMeshes.size()};
+ if(!r.horizonInspectionStamp||*r.horizonInspectionStamp!=inspection||r.inspectedHorizonSource!=c.source||r.inspectedNativeSource!=r.volumeSource){
  r.horizonCoverage=inspectHorizonCoverage(c,[&](HorizonKey key)->std::optional<HorizonUploadStamp>{
   auto it=r.horizonMeshes.find(key);if(it==r.horizonMeshes.end())return {};
   const auto& tile=it->second;return HorizonUploadStamp{tile.serial,tile.step,!tile.exteriorHeightfield,bool(tile.vao&&tile.vbo&&tile.ebo)};
  },[&](HorizonKey key){return currentVolumeColumn(r,key,settings,c.source);});
+  r.horizonInspectionStamp=inspection;r.inspectedHorizonSource=c.source;r.inspectedNativeSource=r.volumeSource;++r.horizonCoverageInspections;
+ }
  const double y0=std::max(hasSignedTerrain(settings.profile)?double(WorldMinimumY)-0.5:double(detailedCenter.y*32)-0.5,double(detailedCenter.y*32)-0.5);
  const double y1=std::min(hasSignedTerrain(settings.profile)?double(WorldMaximumY)+0.5:double((detailedCenter.y+2)*32)-0.5,double((detailedCenter.y+2)*32)-0.5);
  const auto low=worldToRenderPoint({((double(detailedCenter.x)-1.0)*32)-0.5,y0,((double(detailedCenter.z)-1.0)*32)-0.5});
@@ -111,5 +122,5 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
 void releaseHorizonRenderer(RendererState& r) {
  r.horizonWorker.reset();r.horizonDispatchRevision=0;r.horizonDispatchCursor=0;
  for(auto& [key,tile]:r.horizonMeshes){(void)key;release(tile);}
- r.horizonMeshes.clear();r.horizon={};r.horizonCoverage={};r.horizonEnabled=false;r.horizonFogEnd=0;
+ r.horizonMeshes.clear();r.horizon={};r.horizonCoverage={};r.horizonInspectionStamp.reset();r.inspectedHorizonSource=r.inspectedNativeSource=nullptr;r.horizonEnabled=false;r.horizonFogEnd=0;
 }

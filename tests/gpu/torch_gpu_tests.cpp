@@ -6,6 +6,7 @@
 #include "render/TorchRenderer.hpp"
 #include "render/LocalLighting.hpp"
 #include "render/VolumeRenderer.hpp"
+#include "render/HorizonRenderer.hpp"
 #include "render/FeatureRenderer.hpp"
 #include "render/HotbarOverlay.hpp"
 #include "render/SceneSpace.hpp"
@@ -356,6 +357,17 @@ int main(int argc,char** argv){
   glBindBuffer(GL_ARRAY_BUFFER,GLuint(binding));instances.clear();assert(uploadFeatureInstances(gpu,instances)&&gpu.instanceCount==0&&gpu.instanceCapacity==capacity);
   GLint after=0;glGetIntegerv(GL_ARRAY_BUFFER_BINDING,&after);assert(after==binding);releaseFeaturePrototype(gpu);
   std::cout<<"Instance buffers retain capacity, skip identical uploads and preserve GL binding"<<'\n';
+ }
+ {
+  TerrainRegionSet flat(TerrainSettings{1337,0,0,TerrainProfile::Classic});RendererState memo;memo.horizon.source=&flat;
+  for(int i=0;i<1000;++i){assert(updateHorizonRenderer(memo,flat.settings,{}, {0,4,0},12,64));if(memo.horizonCoverage.presented==12)break;}
+  assert(memo.horizonCoverage.presented==12);const auto inspections=memo.horizonCoverageInspections;
+  for(int i=0;i<30;++i)assert(updateHorizonRenderer(memo,flat.settings,{}, {0,4,0},12,1));
+  assert(memo.horizonCoverageInspections==inspections&&memo.horizonCoverage.presented==12);
+  invalidateHorizon(memo.horizon,{0,0,0});assert(updateHorizonRenderer(memo,flat.settings,{}, {0,4,0},12,1));
+  assert(memo.horizonCoverageInspections>inspections);
+  releaseHorizonRenderer(memo);assert(!memo.horizonInspectionStamp);
+  std::cout<<"Resident coverage certificate reused only while ownership stamps remain unchanged"<<'\n';
  }
  testLightingContinuity(renderer);testBoundedRoof();testAsyncRoof();testSignedLightCache();testScopedLightEdits();testNativeEditCoverage();testStaticLighting(argc==2?argv[1]:nullptr);
  hud.release();torch.release();light.release();shutdownRenderer(renderer);testDaylightLightingScene(argc==2?argv[1]:nullptr);testHeldTorchFrames(argc==2?argv[1]:nullptr);testTorchOrbit();testCaveReadability(argc==2?argv[1]:nullptr);glfwDestroyWindow(w);glfwTerminate();

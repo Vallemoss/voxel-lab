@@ -111,6 +111,10 @@ struct RendererState {
  bool debugMaterialOutput=false;
  HorizonCache horizon;
  HorizonCoverageState horizonCoverage;
+ std::optional<std::array<std::uint64_t,8>> horizonInspectionStamp;
+ const TerrainRegionSet* inspectedHorizonSource=nullptr;
+ const TerrainRegionSet* inspectedNativeSource=nullptr;
+ std::size_t horizonCoverageInspections=0;
  bool asyncHorizonEnabled=false;
  std::unique_ptr<HorizonWorker> horizonWorker;
  double horizonWorkerBuildMilliseconds=0;
