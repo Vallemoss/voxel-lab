@@ -44,7 +44,7 @@ Runtime regression series are automated with `python tools/run_runtime_series.py
 
 
 
-Current performance/terrain milestone: **3.170 validation**. Native generation and meshing run on a bounded CPU worker, light propagation avoids redundant direct-sky queue work, and surface LOD retains finer transition meshes. `--world geology-v2 --seed 1337` selects optional profile 15 with refined valleys, soil and habitat clusters; existing worlds keep their generator profiles. [Validation and measured tradeoffs](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution).
+Current performance/terrain milestone: **3.170**. Native generation and meshing run on a bounded CPU worker, light propagation avoids redundant direct-sky queue work, and surface LOD retains finer transition meshes. `--world geology-v2 --seed 1337` selects optional profile 15 with refined valleys, soil and habitat clusters; existing worlds keep their generator profiles. Native coverage completes earlier in the controlled captures; complete-frame results remain mixed. [Validation and measured tradeoffs](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution).
 
 ## Build and run on Windows
 
