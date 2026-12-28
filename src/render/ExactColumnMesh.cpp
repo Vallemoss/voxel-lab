@@ -11,7 +11,7 @@
 #include <climits>
 namespace {
 using Point=std::array<float,3>;
-void quad(HorizonMesh& mesh,unsigned normal,unsigned layer,float x0,float x1,float y0,float y1,float z0,float z1){
+void quad(HorizonMesh& mesh,unsigned normal,unsigned layer,float x0,float x1,float y0,float y1,float z0,float z1,unsigned sky=16){
  std::array<Point,4> points;
  switch(normal){
  case 0:points={Point{x1,y0,z1},Point{x1,y0,z0},Point{x1,y1,z0},Point{x1,y1,z1}};break;
@@ -21,9 +21,9 @@ void quad(HorizonMesh& mesh,unsigned normal,unsigned layer,float x0,float x1,flo
  case 4:points={Point{x0,y0,z1},Point{x1,y0,z1},Point{x1,y1,z1},Point{x0,y1,z1}};break;
  default:points={Point{x1,y0,z0},Point{x0,y0,z0},Point{x0,y1,z0},Point{x1,y1,z0}};break;
  }
- const float width=normal<2?z1-z0:x1-x0,height=normal==2||normal==3?z1-z0:y1-y0;
+ const float width=normal<2?z1-z0:x1-x0,height=layer==14||layer==15?1.f:normal==2||normal==3?z1-z0:y1-y0;
  const auto first=std::uint32_t(mesh.vertices.size());
- for(unsigned i=0;i<4;++i){const auto v=points[i];mesh.vertices.push_back({v[0],v[1],v[2],i==1||i==2?width:0,i>=2?height:0,normal|(layer<<3)});includePoint(mesh.bounds,{v[0],v[1],v[2]});}
+ for(unsigned i=0;i<4;++i){const auto v=points[i];mesh.vertices.push_back({v[0],v[1],v[2],i==1||i==2?width:0,i>=2?height:0,normal|(layer<<3)|(sky<16?(1u<<15)|(sky<<11):0)});includePoint(mesh.bounds,{v[0],v[1],v[2]});}
  for(unsigned i:{0u,1u,2u,2u,3u,0u})mesh.indices.push_back(first+i);
 }
 }
@@ -49,6 +49,9 @@ HorizonMesh buildExactColumnMesh(const TerrainSettings& settings,int cx,int cz,c
   for(int y=int(std::max<std::int64_t>(-256,ry));y<=int(std::min<std::int64_t>(256,ry+31));++y)
   for(int x=int(std::max(bx-1,rx)-bx);x<=int(std::min(bx+16,rx+31)-bx);++x)at(x,y,z)=getRegionBlock(region,int(bx+x),y,int(bz+z));
  }
+ std::array<int,18*18> roofs;roofs.fill(-257);
+ for(int z=-1;z<=16;++z)for(int x=-1;x<=16;++x)for(int y=256;y>=-256;--y)if(isOpaqueFullCube(at(x,y,z))){roofs[x+1+18*(z+1)]=y;break;}
+ const auto direct=[&](int x,int y,int z,unsigned normal){const auto d=std::array<std::array<int,3>,6>{{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}}[normal];return y+(normal==2?.53:normal==3?-.53:0)>roofs[x+d[0]+1+18*(z+d[2]+1)]+.49?15u:0u;};
  constexpr std::array<std::array<int,3>,6> delta{{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}};
  // Greedy rectangles merge only identical coplanar material faces. No height resampling.
  std::vector<unsigned> mask(16*513);
@@ -58,7 +61,7 @@ HorizonMesh buildExactColumnMesh(const TerrainSettings& settings,int cx,int cz,c
    for(int v=0;v<vSize;++v)for(int u=0;u<16;++u){
     const int x=normal<2?plane:u,y=normal==2||normal==3?plane-256:v-256,z=normal<2?u:normal==2||normal==3?v:plane;
     const auto type=at(x,y,z);const auto d=delta[normal];
-    mask[u+16*v]=isOpaqueFullCube(type)&&!isOpaqueFullCube(at(x+d[0],y+d[1],z+d[2]))?blockFaceLayer(type,normal)+1:0;
+    mask[u+16*v]=isOpaqueFullCube(type)&&!isOpaqueFullCube(at(x+d[0],y+d[1],z+d[2]))?(blockFaceLayer(type,normal)+1)|((direct(x,y,z,normal)+1)<<8):0;
    }
    for(int v=0;v<vSize;++v)for(int u=0;u<16;){
     const unsigned material=mask[u+16*v];if(!material){++u;continue;}int width=1,height=1;
@@ -67,7 +70,7 @@ HorizonMesh buildExactColumnMesh(const TerrainSettings& settings,int cx,int cz,c
     const float x0=normal<2?plane-.5f:u-.5f,x1=normal<2?plane+.5f:u+width-.5f;
     const float y0=normal==2||normal==3?plane-256.5f:v-256.5f,y1=normal==2||normal==3?plane-255.5f:v+height-256.5f;
     const float z0=normal<2?u-.5f:normal==2||normal==3?v-.5f:plane-.5f,z1=normal<2?u+width-.5f:normal==2||normal==3?v+height-.5f:plane+.5f;
-    quad(mesh,normal,material-1,x0,x1,y0,y1,z0,z1);
+    quad(mesh,normal,(material&255u)-1,x0,x1,y0,y1,z0,z1,(material>>8)-1);
     for(int j=0;j<height;++j)for(int i=0;i<width;++i)mask[u+i+16*(v+j)]=0;
     u+=width;
    }
@@ -77,10 +80,10 @@ HorizonMesh buildExactColumnMesh(const TerrainSettings& settings,int cx,int cz,c
   const auto type=at(x,y,z);if(!isFluid(type))continue;
   const float height=float(fluidHeight(type,at(x,y+1,z)));
   for(unsigned normal=0;normal<6;++normal){const auto d=delta[normal];const auto neighbor=at(x+d[0],y+d[1],z+d[2]);
-   if(isOpaqueFullCube(neighbor)||isWater(type)&&neighbor==BlockType::Lava)continue;
+   if(isOpaqueFullCube(neighbor)||(isWater(type)&&neighbor==BlockType::Lava))continue;
    float low=0;const bool same=isWater(type)?isWater(neighbor):neighbor==type;
    if(same){if(normal==2||normal==3||type==BlockType::Lava)continue;low=float(fluidHeight(neighbor,at(x+d[0],y+1,z+d[2])));if(low>=height)continue;}
-   quad(mesh,normal,blockFaceLayer(type,normal),x-.5f,x+.5f,y-.5f+low,y-.5f+height,z-.5f,z+.5f);
+   quad(mesh,normal,blockFaceLayer(type,normal),x-.5f,x+.5f,y-.5f+low,y-.5f+height,z-.5f,z+.5f,direct(x,y,z,normal));
   }
  }
  mesh.ready=true;return mesh;

@@ -379,6 +379,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     out vec3 worldPosition;
     flat out vec3 plantLightPoint;
     flat out uint material;
+    flat out float vertexSky;
 
     uniform mat4 model;
     uniform mat4 view;
@@ -390,7 +391,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         if(instancedMesh)position+=instancePosition;
         gl_Position = projection * view * model * vec4(position, 1.0);
         uv = (distantMesh||featureMesh) ? distantUv : vec2(float((corner>>15u)&1u),float((corner>>16u)&1u));
-        material = (distantMesh||featureMesh) ? distantFlags >> 3u : (corner>>20u)&255u;
+        vertexSky=(distantMesh&&(distantFlags&(1u<<15))!=0u)?float((distantFlags>>11)&15u)/15.:-1.;
+        material = (distantMesh||featureMesh) ? (distantFlags >> 3u)&255u : (corner>>20u)&255u;
         const vec3 normals[6]=vec3[6](vec3(1,0,0),vec3(-1,0,0),vec3(0,1,0),vec3(0,-1,0),vec3(0,0,1),vec3(0,0,-1));
         faceNormal=normals[int((distantMesh||featureMesh) ? distantFlags&7u : (corner>>17u)&7u)];
         worldPosition=vec3(model*vec4(position,1.0));
@@ -414,6 +416,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     uniform vec3 sunDirection,ambientLight,sunColor;
     uniform float caveVisibility;
     flat in uint material;
+    flat in float vertexSky;
     uniform sampler2DArray blockAtlas;
     uniform sampler3D voxelLight,previousVoxelLight;
     uniform vec3 previousLightMinimum;
@@ -456,13 +459,14 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             vec3 illumination=ambientLight+sunColor*diffuse*daylight;
             if(occlusionEnabled){
                 vec4 light=worldLight(vegetationPass>0?plantLightPoint:worldPosition+normal*.03);
+                if(vertexSky>=0)light.r=max(light.r,vertexSky);
                 illumination=voxelIllumination(light,normal,worldPosition,illumination);
             }
             linear*=illumination;
             base.rgb=mix(linear*12.92,1.055*pow(max(linear,vec3(0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),linear));
         }
         if(fogEnabled) {
-            float atmosphere=smoothstep(fogRange.x,fogRange.y,length(worldPosition-cameraEye));
+            float atmosphere=smoothstep(fogRange.x,fogRange.y,(distantMesh?length(worldPosition.xz-cameraEye.xz):length(worldPosition-cameraEye)));
             float readiness=horizonFog?smoothstep(readinessFogRange.x,readinessFogRange.y,length(worldPosition.xz-cameraEye.xz)):0.0;
             base.rgb=mix(base.rgb,fogColor,max(atmosphere,readiness));
         }
@@ -730,7 +734,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     glUniform1i(renderer.exteriorLocation,GL_FALSE);glUniform1i(renderer.distantLocation,GL_FALSE);
     const auto sun=sampleCelestialLighting(renderer.environment.clock.phase);
     auto fog=horizonFogBands(renderer.environment,renderer.horizonEnabled,
-        renderer.horizonEnabled&&renderer.horizon.volumeMode,renderer.horizonCoverage.requested,renderer.horizonFogEnd);
+        renderer.horizonEnabled&&(renderer.horizon.exactVoxels?renderer.cameraUnderground:renderer.horizon.volumeMode),renderer.horizonCoverage.requested,renderer.horizonFogEnd,renderer.horizon.exactVoxels);
     if(renderer.submerged){fog.enabled=true;fog.readinessEnabled=false;fog.atmosphere={1.5f,28.f};fog.color={.045f,.22f,.28f};glClearColor(fog.color[0],fog.color[1],fog.color[2],1);glClear(GL_COLOR_BUFFER_BIT);}
     glUniform1i(renderer.fogLocation,fog.enabled);
     glUniform1i(renderer.horizonFogLocation,fog.readinessEnabled);

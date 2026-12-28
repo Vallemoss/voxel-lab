@@ -22,10 +22,10 @@ struct HorizonWorker::State {
    std::unique_lock lock(mutex);wake.wait(lock,[&]{return stop||queued;});if(stop)return;
    auto request=std::move(*queue[head]);queue[head].reset();head=(head+1)%2;--queued;activeKey=request.key;lock.unlock();
    const auto started=std::chrono::steady_clock::now();HorizonMesh mesh;
-   try{mesh=request.volume?buildCaveHorizonMesh(request.settings,request.key[0],request.key[1],request.source.get(),&caveColumns):buildHorizonMesh(request.settings,request.key[0],request.key[1],request.step,request.source.get());}catch(...){}
+   try{mesh=request.exactVoxels?buildExactColumnMesh(request.settings,request.key[0],request.key[1],request.source.get(),&caveColumns):request.volume?buildCaveHorizonMesh(request.settings,request.key[0],request.key[1],request.source.get(),&caveColumns):buildHorizonMesh(request.settings,request.key[0],request.key[1],request.step,request.source.get());}catch(...){}
    lock.lock();activeKey.reset();
    HorizonBuildResult result{request.key,request.step,request.revision,std::move(mesh),std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count()};
-   result.settings=request.settings;result.editRevision=request.editRevision;result.owner=request.owner;result.volume=request.volume;
+   result.settings=request.settings;result.editRevision=request.editRevision;result.owner=request.owner;result.volume=request.volume;result.exactVoxels=request.exactVoxels;
    results[(resultHead+ready)%2].emplace(std::move(result));++ready;
   }
  }
@@ -33,7 +33,7 @@ struct HorizonWorker::State {
 HorizonWorker::HorizonWorker():state(std::make_unique<State>()){}
 HorizonWorker::~HorizonWorker()=default;
 bool HorizonWorker::submit(HorizonBuildRequest request){
- if(!validTerrainSettings(request.settings)||(request.step!=1&&request.step!=2&&request.step!=4)||(request.volume&&!hasSignedTerrain(request.settings.profile)))return false;
+ if(!validTerrainSettings(request.settings)||(request.step!=1&&request.step!=2&&request.step!=4)||(request.volume&&!request.exactVoxels&&!hasSignedTerrain(request.settings.profile))||(request.exactVoxels&&request.step!=1))return false;
  if(request.source){
   auto& a=request.settings;auto& b=request.source->settings;
   if(a.seed!=b.seed||a.profile!=b.profile||a.minimumSurfaceY!=b.minimumSurfaceY||a.maximumSurfaceY!=b.maximumSurfaceY)return false;
@@ -58,7 +58,7 @@ std::size_t HorizonWorker::discardBefore(std::uint64_t revision){
 }
 namespace {
 template<class T> bool compatible(const T& q,const HorizonCache& c,const TerrainRegionSet* owner){
- return q.owner==owner&&q.editRevision==c.editRevision&&q.volume==c.volumeMode&&q.settings.seed==c.settings.seed&&q.settings.profile==c.settings.profile&&q.settings.minimumSurfaceY==c.settings.minimumSurfaceY&&q.settings.maximumSurfaceY==c.settings.maximumSurfaceY;
+ return q.exactVoxels==c.exactVoxels&&q.owner==owner&&q.editRevision==c.editRevision&&q.volume==c.volumeMode&&q.settings.seed==c.settings.seed&&q.settings.profile==c.settings.profile&&q.settings.minimumSurfaceY==c.settings.minimumSurfaceY&&q.settings.maximumSurfaceY==c.settings.maximumSurfaceY;
 }
 }
 bool horizonResultCompatible(const HorizonBuildResult& q,const HorizonCache& c,const TerrainRegionSet* owner){return compatible(q,c,owner);}

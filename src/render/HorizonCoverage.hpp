@@ -24,9 +24,9 @@ template<class Lookup,class NativeOwner> HorizonCoverageState inspectHorizonCove
    const auto tile=cache.tiles.find(key);
    if(tile==cache.tiles.end()||cache.dirty.contains(key)){fallbackComplete=false;break;}
    const auto& mesh=tile->second.mesh;auto stamp=lookup(key);
-   if(!mesh.ready||mesh.chunkX!=key[0]||mesh.chunkZ!=key[1]||mesh.volumetric!=cache.volumeMode||!stamp||!stamp->resident||stamp->serial!=tile->second.serial||stamp->step!=mesh.step||stamp->volumetric!=mesh.volumetric){fallbackComplete=false;break;}
+   if(!mesh.ready||mesh.chunkX!=key[0]||mesh.chunkZ!=key[1]||mesh.volumetric!=cache.volumeMode||mesh.exactVoxels!=cache.exactVoxels||!stamp||!stamp->resident||stamp->serial!=tile->second.serial||stamp->step!=mesh.step||stamp->volumetric!=mesh.volumetric){fallbackComplete=false;break;}
    const int ring=std::max(std::abs(key[0]-cache.centerX),std::abs(key[1]-cache.centerZ));
-   const int wanted=cache.volumeMode?4:surfaceHorizonStep(ring,mesh.step);
+   const int wanted=cache.exactVoxels?1:cache.volumeMode?4:surfaceHorizonStep(ring,mesh.step);
    if(tile->second.preparedRevision!=cache.revision||mesh.step!=wanted)desiredComplete=false;
   }
   if(!fallbackComplete)break;

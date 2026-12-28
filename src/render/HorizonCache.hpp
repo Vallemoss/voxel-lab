@@ -15,7 +15,7 @@ struct HorizonCache {
  TerrainSettings settings;
  const TerrainRegionSet* source=nullptr;
  std::set<HorizonKey> dirty;
- bool initialized=false,wantVolume=false,volumeMode=false;
+ bool initialized=false,wantVolume=false,volumeMode=false,exactVoxels=false,plannedExactVoxels=false;
  int centerX=0,centerZ=0,radius=DefaultViewChunks,coverage=-1;
  std::uint64_t serial=0,revision=0,editRevision=0,plannedEditRevision=0;
  std::map<HorizonKey,HorizonTile> tiles;

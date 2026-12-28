@@ -65,7 +65,7 @@ enum class MeshProgress { Pending, Ready, Failed };
 
 struct GpuHorizonTile {
  GLuint vao=0,vbo=0,ebo=0;std::uint64_t serial=0;
- bool exteriorHeightfield=false;int step=1;
+ bool exteriorHeightfield=false,exactVoxels=false;int step=1;
  Bounds3 bounds,renderBounds;std::array<float,16> model{};bool placementReady=false;
  std::size_t count=0,bytes=0,solidCount=0,lavaCount=0,waterCount=0;bool splitRanges=false;
 };
@@ -135,7 +135,7 @@ struct RendererState {
     GLint skyInverse=-1,skyEye=-1,skySun=-1,skyTop=-1,skyHorizon=-1;
     TextureQuality textureQuality=TextureQuality::Low;
     Environment environment;
-    bool submerged=false;
+    bool submerged=false,cameraUnderground=false;
     GLint fogLocation=-1,fogColorLocation=-1,fogRangeLocation=-1,readinessFogRangeLocation=-1,eyeLocation=-1;
     GLint lightingLocation=-1,sunLocation=-1,ambientLocation=-1,sunColorLocation=-1;
     bool occlusionReady=false;

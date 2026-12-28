@@ -35,7 +35,7 @@ bool upload(GpuHorizonTile& target,const HorizonTile& tile) {
  glVertexAttribIPointer(3,1,GL_UNSIGNED_INT,sizeof(HorizonVertex),reinterpret_cast<const void*>(offsetof(HorizonVertex,flags)));glEnableVertexAttribArray(3);
  glVertexAttribI4ui(0,0,0,0,0);glBindVertexArray(0);
  if(glGetError()!=GL_NO_ERROR){release(next);return false;}
- next.exteriorHeightfield=!mesh.volumetric&&!mesh.exactVoxels;next.step=mesh.step;next.serial=tile.serial;next.bounds=mesh.bounds;next.count=mesh.indices.size();
+ next.exactVoxels=mesh.exactVoxels;next.exteriorHeightfield=!mesh.volumetric&&!mesh.exactVoxels;next.step=mesh.step;next.serial=tile.serial;next.bounds=mesh.bounds;next.count=mesh.indices.size();
  next.bytes=mesh.vertices.size()*sizeof(HorizonVertex)+mesh.indices.size()*sizeof(std::uint32_t);
  const auto translation=worldToRenderPoint({double(mesh.chunkX)*16,0,double(mesh.chunkZ)*16});
  translateBounds(mesh.bounds,translation,next.renderBounds);
@@ -52,8 +52,9 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  auto& c=r.horizon;
  int surface=0;
  if(hasSignedTerrain(settings.profile)&&sampleTerrainHeight(settings,int(std::floor(eye[0]+.5)),int(std::floor(eye[2]+.5)),surface)){
-  double depth=surface-eye[1];c.wantVolume=c.wantVolume?depth>4:depth>8;
- }else c.wantVolume=false;
+  double depth=surface-eye[1];r.cameraUnderground=r.cameraUnderground?depth>4:depth>8;
+ }else r.cameraUnderground=false;
+ c.wantVolume=c.exactVoxels||r.cameraUnderground;
  const bool changed=c.wantVolume!=c.volumeMode||!c.initialized||c.centerX!=chunk.x||c.centerZ!=chunk.z||c.radius!=radius||c.settings.seed!=settings.seed||c.settings.profile!=settings.profile||c.settings.minimumSurfaceY!=settings.minimumSurfaceY||c.settings.maximumSurfaceY!=settings.maximumSurfaceY;
  if(!requestHorizon(c,settings,chunk.x,chunk.z,radius))return false;
  if(changed)for(auto it=r.horizonMeshes.begin();it!=r.horizonMeshes.end();) {
@@ -79,7 +80,7 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
     auto request=c.queue[r.horizonDispatchCursor];
     if(r.horizonInFlight.contains(request.key)){++r.horizonDispatchCursor;continue;}
     auto snapshot=c.source?snapshotHorizonSource(*c.source,request.key,false):nullptr;
-    if(!r.horizonWorker->submit({request.key,request.step,c.volumeMode,c.revision,c.settings,std::move(snapshot),c.editRevision,c.source}))break;
+    if(!r.horizonWorker->submit({request.key,request.step,c.volumeMode,c.revision,c.settings,std::move(snapshot),c.editRevision,c.source,c.exactVoxels}))break;
     r.horizonInFlight.insert(request.key);++r.horizonDispatchCursor;++submitted;
    }
   }catch(...){return false;}
@@ -111,9 +112,9 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  const auto high=worldToRenderPoint({((double(detailedCenter.x)+1.0)*32)-0.5,y1,((double(detailedCenter.z)+1.0)*32)-0.5});
  for(int i=0;i<3;++i){r.detailedMin[i]=float(low[i]);r.detailedMax[i]=float(high[i]);}
  const double nearDistance=std::min({eye[0]-(double(detailedCenter.x)-1.0)*32+0.5,(double(detailedCenter.x)+1.0)*32-0.5-eye[0],eye[2]-(double(detailedCenter.z)-1.0)*32+0.5,(double(detailedCenter.z)+1.0)*32-0.5-eye[2]});
- const float limit=horizonFogLimit(radius,verifiedResidentHorizonCoverage(r.horizonCoverage),eye[0]-chunk.x*16.0,eye[2]-chunk.z*16.0,nearDistance);
+ const float limit=horizonFogLimit(radius,verifiedResidentHorizonCoverage(r.horizonCoverage),eye[0]-chunk.x*16.0,eye[2]-chunk.z*16.0,nearDistance,c.exactVoxels);
  r.horizonFogEnd=approachHorizonFog(r.horizonFogEnd,limit,elapsedSeconds);
- r.horizonEnabled=true;r.farPlane=float((radius+3)*16);return true;
+ r.horizonEnabled=true;r.farPlane=c.exactVoxels?float(std::hypot((radius+2)*16.*std::sqrt(2.),513.)+16):float((radius+3)*16);return true;
 }
 void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& counters) {
  const bool culling=glIsEnabled(GL_CULL_FACE)==GL_TRUE;

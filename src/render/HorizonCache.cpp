@@ -31,7 +31,8 @@ int surfaceHorizonStep(int ring,int retainedStep){
 bool requestHorizon(HorizonCache& c,const TerrainSettings& settings,int x,int z,int radius) {
  constexpr int bound=std::numeric_limits<int>::max()/16-40;
  if(!validViewDistance(radius)||!validTerrainSettings(settings)||x < -bound||x>bound||z < -bound||z>bound)return false;
- const bool changed=!c.initialized||!sameSettings(c.settings,settings)||c.wantVolume!=c.volumeMode;
+ if(c.exactVoxels)c.wantVolume=true;
+ const bool changed=c.exactVoxels!=c.plannedExactVoxels||!c.initialized||!sameSettings(c.settings,settings)||c.wantVolume!=c.volumeMode;
  if(!changed&&x==c.centerX&&z==c.centerZ&&radius==c.radius&&c.editRevision==c.plannedEditRevision)return true;
  try {
   std::vector<HorizonRequest> queue;queue.reserve((2*radius+1)*(2*radius+1));
@@ -39,7 +40,7 @@ bool requestHorizon(HorizonCache& c,const TerrainSettings& settings,int x,int z,
    const int ring=std::max(std::abs(dx),std::abs(dz));
    HorizonKey key{x+dx,z+dz};auto old=c.tiles.find(key);
    const int retained=!changed&&old!=c.tiles.end()?old->second.mesh.step:0;
-   const int step=c.wantVolume?4:surfaceHorizonStep(ring,retained);
+   const int step=c.exactVoxels?1:c.wantVolume?4:surfaceHorizonStep(ring,retained);
    if(changed||old==c.tiles.end()||old->second.mesh.step!=step||c.dirty.contains(key))queue.push_back({key,step});
   }
   std::sort(queue.begin(),queue.end(),[&](auto a,auto b){
@@ -49,9 +50,9 @@ bool requestHorizon(HorizonCache& c,const TerrainSettings& settings,int x,int z,
   if(changed){c.tiles.clear();c.dirty.clear();}
   else for(auto it=c.tiles.begin();it!=c.tiles.end();)if(!inside(it->first,x,z,radius))it=c.tiles.erase(it);else ++it;
   for(auto it=c.dirty.begin();it!=c.dirty.end();)if(!inside(*it,x,z,radius))it=c.dirty.erase(it);else ++it;
-  c.settings=settings;c.centerX=x;c.centerZ=z;c.radius=radius;c.coverage=-1;c.initialized=true;c.volumeMode=c.wantVolume;
+  c.settings=settings;c.centerX=x;c.centerZ=z;c.radius=radius;c.coverage=-1;c.initialized=true;c.volumeMode=c.wantVolume;c.plannedExactVoxels=c.exactVoxels;
   c.queue.swap(queue);c.cursor=0;++c.revision;c.plannedEditRevision=c.editRevision;
-  for(auto& [key,tile]:c.tiles)if(!c.dirty.contains(key)&&tile.mesh.ready&&tile.mesh.step==(c.volumeMode?4:surfaceHorizonStep(int(std::max(std::abs(std::int64_t(key[0])-c.centerX),std::abs(std::int64_t(key[1])-c.centerZ))),tile.mesh.step))&&tile.mesh.volumetric==c.volumeMode)tile.preparedRevision=c.revision;
+  for(auto& [key,tile]:c.tiles)if(!c.dirty.contains(key)&&tile.mesh.ready&&tile.mesh.step==(c.exactVoxels?1:c.volumeMode?4:surfaceHorizonStep(int(std::max(std::abs(std::int64_t(key[0])-c.centerX),std::abs(std::int64_t(key[1])-c.centerZ))),tile.mesh.step))&&tile.mesh.volumetric==c.volumeMode)tile.preparedRevision=c.revision;
   updateCoverage(c);
   return true;
  }catch(const std::bad_alloc&){return false;}
@@ -62,7 +63,7 @@ HorizonProgress advanceHorizon(HorizonCache& c,std::size_t budget,double cpuBudg
   const auto start=std::chrono::steady_clock::now();
   for(std::size_t done=0;done<budget&&c.cursor<c.queue.size();++done){
    if(done&&cpuBudgetMilliseconds>0&&std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count()>=cpuBudgetMilliseconds)break;
-   const auto request=c.queue[c.cursor];auto mesh=c.volumeMode?buildCaveHorizonMesh(c.settings,request.key[0],request.key[1],c.source):buildHorizonMesh(c.settings,request.key[0],request.key[1],request.step,c.source);
+   const auto request=c.queue[c.cursor];auto mesh=c.exactVoxels?buildExactColumnMesh(c.settings,request.key[0],request.key[1],c.source):c.volumeMode?buildCaveHorizonMesh(c.settings,request.key[0],request.key[1],c.source):buildHorizonMesh(c.settings,request.key[0],request.key[1],request.step,c.source);
    if(!mesh.ready)return HorizonProgress::Failed;
    HorizonTile tile{std::move(mesh),++c.serial,c.revision};c.tiles.insert_or_assign(request.key,std::move(tile));c.dirty.erase(request.key);++c.cursor;
   }
@@ -84,13 +85,13 @@ std::size_t horizonWorkBudget(const HorizonCache& c,bool foregroundBusy) {
 }
 
 bool commitHorizonMesh(HorizonCache& c,HorizonRequest request,std::uint64_t revision,HorizonMesh mesh){
- if(!c.initialized||revision!=c.revision||c.cursor>=c.queue.size()||!mesh.ready||mesh.chunkX!=request.key[0]||mesh.chunkZ!=request.key[1]||mesh.step!=request.step||mesh.volumetric!=c.volumeMode)return false;
+ if(!c.initialized||revision!=c.revision||c.cursor>=c.queue.size()||!mesh.ready||mesh.chunkX!=request.key[0]||mesh.chunkZ!=request.key[1]||mesh.step!=request.step||mesh.volumetric!=c.volumeMode||mesh.exactVoxels!=c.exactVoxels)return false;
  auto expected=c.queue[c.cursor];if(expected.key!=request.key||expected.step!=request.step)return false;
  try{c.tiles.insert_or_assign(request.key,HorizonTile{std::move(mesh),++c.serial,c.revision});c.dirty.erase(request.key);++c.cursor;updateCoverage(c);return true;}catch(const std::bad_alloc&){return false;}
 }
 
 bool commitAvailableHorizonMesh(HorizonCache& c,HorizonRequest request,std::uint64_t revision,HorizonMesh mesh){
- if(revision!=c.revision||!mesh.ready||mesh.chunkX!=request.key[0]||mesh.chunkZ!=request.key[1]||mesh.step!=request.step||mesh.volumetric!=c.volumeMode)return false;
+ if(revision!=c.revision||!mesh.ready||mesh.chunkX!=request.key[0]||mesh.chunkZ!=request.key[1]||mesh.step!=request.step||mesh.volumetric!=c.volumeMode||mesh.exactVoxels!=c.exactVoxels)return false;
  auto begin=c.queue.begin()+std::ptrdiff_t(c.cursor);
  auto found=std::find_if(begin,c.queue.end(),[&](auto q){return q.key==request.key&&q.step==request.step;});
  if(found==c.queue.end())return false;
@@ -99,12 +100,12 @@ bool commitAvailableHorizonMesh(HorizonCache& c,HorizonRequest request,std::uint
 
 int desiredHorizonStep(const HorizonCache& c,HorizonKey key){
  const auto ring=std::max(std::abs(std::int64_t(key[0])-c.centerX),std::abs(std::int64_t(key[1])-c.centerZ));
- auto old=c.tiles.find(key);return c.volumeMode?4:surfaceHorizonStep(int(ring),old!=c.tiles.end()?old->second.mesh.step:0);
+ auto old=c.tiles.find(key);return c.exactVoxels?1:c.volumeMode?4:surfaceHorizonStep(int(ring),old!=c.tiles.end()?old->second.mesh.step:0);
 }
 bool horizonTileReady(const HorizonCache& c,HorizonKey key,bool desiredLod){
  if(!c.initialized||c.dirty.contains(key))return false;
  auto found=c.tiles.find(key);if(found==c.tiles.end())return false;
  const auto& tile=found->second;const auto& mesh=tile.mesh;
- if(!mesh.ready||mesh.chunkX!=key[0]||mesh.chunkZ!=key[1]||mesh.volumetric!=c.volumeMode)return false;
- return !desiredLod||(tile.preparedRevision==c.revision&&mesh.step==(c.volumeMode?4:surfaceHorizonStep(int(std::max(std::abs(std::int64_t(key[0])-c.centerX),std::abs(std::int64_t(key[1])-c.centerZ))),mesh.step)));
+ if(!mesh.ready||mesh.chunkX!=key[0]||mesh.chunkZ!=key[1]||mesh.volumetric!=c.volumeMode||mesh.exactVoxels!=c.exactVoxels)return false;
+ return !desiredLod||(tile.preparedRevision==c.revision&&mesh.step==(c.exactVoxels?1:c.volumeMode?4:surfaceHorizonStep(int(std::max(std::abs(std::int64_t(key[0])-c.centerX),std::abs(std::int64_t(key[1])-c.centerZ))),mesh.step)));
 }

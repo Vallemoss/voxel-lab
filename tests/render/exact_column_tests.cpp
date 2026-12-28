@@ -3,6 +3,8 @@
 #include "TestHarness.hpp"
 #include "render/HorizonMesh.hpp"
 #include "render/TerrainVisual.hpp"
+#include "render/HorizonWorker.hpp"
+#include "render/HorizonFog.hpp"
 #include <cassert>
 #include <cmath>
 #include <set>
@@ -12,7 +14,7 @@ namespace {
 using Face=std::tuple<int,int,int,unsigned,unsigned>;
 void expand(std::set<Face>& faces,const std::vector<HorizonVertex>& vertices){
  for(std::size_t i=0;i<vertices.size();i+=4){
-  const auto normal=vertices[i].flags&7u,material=vertices[i].flags>>3u; if(material==14||material==15)continue;
+  const auto normal=vertices[i].flags&7u,material=(vertices[i].flags>>3u)&255u; if(material==14||material==15)continue;
   const int axis=normal<2?0:normal<4?1:2;std::array<double,3> low{1e9,1e9,1e9},high{-1e9,-1e9,-1e9};
   for(int j=0;j<4;++j){const auto v=vertices[i+j];const double p[]{v.x,v.y,v.z};for(int a=0;a<3;++a){low[a]=std::min(low[a],p[a]);high[a]=std::max(high[a],p[a]);}}
   std::array<int,3> begin,end;for(int a=0;a<3;++a)if(a==axis)begin[a]=end[a]=int(std::round(low[a]+(normal%2?.5:-.5)));else{begin[a]=int(std::round(low[a]+.5));end[a]=int(std::round(high[a]-.5));}
@@ -32,6 +34,15 @@ int run(){
  for(int y=1;y<32;++y)for(int z=0;z<16;++z)for(int x=0;x<16;++x)assert(setBlock(source.active,x,y,z,(x+y+z)%2?BlockType::Stone:BlockType::Air));
  mesh=buildExactColumnMesh(source.settings,0,0,&source);assert(mesh.ready&&mesh.vertices.size()>65535&&*std::max_element(mesh.indices.begin(),mesh.indices.end())>65535);
  assert(!buildExactColumnMesh(source.settings,INT32_MAX,0,&source).ready);
+ HorizonCache horizon;horizon.exactVoxels=true;assert(requestHorizon(horizon,source.settings,0,0,32));assert(horizon.volumeMode&&horizon.queue.size()==65*65);
+ for(const auto& request:horizon.queue)assert(request.step==1);
+ horizon.wantVolume=false;const auto revision=horizon.revision;assert(requestHorizon(horizon,source.settings,0,0,32)&&horizon.revision==revision);
+ Environment e;e.effectsEnabled=true;auto fog=horizonFogBands(e,true,false,32,512,true);assert(fog.atmosphere[0]==496&&fog.atmosphere[1]==512&&fog.readiness[0]==496);
+ assert(horizonFogLimit(32,32,7.5,7.5,30,true)==512);
+ HorizonCache complete;complete.exactVoxels=true;assert(requestHorizon(complete,source.settings,0,0,12));
+ for(const auto& request:complete.queue){HorizonMesh owner;owner.ready=true;owner.exactVoxels=true;owner.volumetric=true;owner.chunkX=request.key[0];owner.chunkZ=request.key[1];owner.step=1;complete.tiles.emplace(request.key,HorizonTile{owner,1,complete.revision});}
+ const auto coverage=inspectHorizonCoverage(complete,[&](HorizonKey){return std::optional<HorizonUploadStamp>{{1,1,true,true}};});assert(coverage.presented==12&&coverage.fallback==12);
+
  return 0;
 }const bool registered=test_harness::add("exact_column_greedy_faces_equal_native_voxels_and_support_large_indices",run);
 }
