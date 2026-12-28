@@ -37,7 +37,7 @@ Reference PC: Intel Core i5-9400F, RTX 2060 6 GB, 16 GB DDR4-3200 single-channel
 Runtime regression series are automated with `python tools/run_runtime_series.py benchmark-results/new-series --cases cold-day cold-night --runs 3`. The runner requires clean matching source/build metadata, retains each run separately and records coverage completion alongside timing. [Performance and terrain evolution](https://github.com/Vallemoss/voxel-lab/wiki/Performance-and-Terrain-Evolution) records checkpoints 3.161 onward.
 
 
-Current performance/terrain milestone: **3.174**. Obsolete queued jobs and unpublished results release their bounded worker slots immediately. An already running build finishes safely and remains subject to content validation. [Tests and measured scope](https://github.com/Vallemoss/voxel-lab/wiki/Horizon-Throughput-and-Diagnostics).
+Current performance/terrain milestone: **3.175**. View changes retain queued and completed work with matching source identity, terrain settings, edit revision and representation. Compatible results can publish out of queue order; unrelated, duplicate or obsolete results cannot replace current owners. [Tests and measured scope](https://github.com/Vallemoss/voxel-lab/wiki/Horizon-Throughput-and-Diagnostics).
 
 ## Build and run on Windows
 

@@ -53,19 +53,23 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  if(r.asyncHorizonEnabled){
   try{
    if(!r.horizonWorker)r.horizonWorker=std::make_unique<HorizonWorker>();
-   if(r.horizonDispatchRevision!=c.revision){r.horizonCancelledJobs+=r.horizonWorker->discardBefore(c.revision);r.horizonDispatchRevision=c.revision;r.horizonDispatchCursor=c.cursor;}
+   if(r.horizonDispatchRevision!=c.revision){r.horizonCancelledJobs+=r.horizonWorker->discardIncompatible(c,c.source);r.horizonDispatchRevision=c.revision;r.horizonDispatchCursor=c.cursor;r.horizonInFlight=r.horizonWorker->pendingKeys();}
    for(std::size_t polled=0;polled<budget;++polled){
     auto result=r.horizonWorker->poll();if(!result)break;
     r.horizonWorkerBuildMilliseconds+=result->buildMilliseconds;++r.horizonCompletedJobs;
-    if(result->revision!=c.revision){++r.horizonStaleJobs;continue;}
-    if(!commitHorizonMesh(c,{result->key,result->step},result->revision,std::move(result->mesh)))return false;
+    r.horizonInFlight.erase(result->key);
+    if(!horizonResultCompatible(*result,c,c.source)){++r.horizonStaleJobs;continue;}
+    if(!result->mesh.ready)return false;
+    if(!commitAvailableHorizonMesh(c,{result->key,result->step},c.revision,std::move(result->mesh))){++r.horizonStaleJobs;continue;}
+    if(result->revision!=c.revision)++r.horizonReusedJobs;
    }
-   std::size_t submitted=0;
+   std::size_t submitted=0;r.horizonDispatchCursor=c.cursor;
    while(submitted<budget&&r.horizonDispatchCursor<c.queue.size()&&r.horizonWorker->outstanding()<2){
     auto request=c.queue[r.horizonDispatchCursor];
+    if(r.horizonInFlight.contains(request.key)){++r.horizonDispatchCursor;continue;}
     auto snapshot=c.source?snapshotHorizonSource(*c.source,request.key,false):nullptr;
-    if(!r.horizonWorker->submit({request.key,request.step,c.volumeMode,c.revision,c.settings,std::move(snapshot)}))break;
-    ++r.horizonDispatchCursor;++submitted;
+    if(!r.horizonWorker->submit({request.key,request.step,c.volumeMode,c.revision,c.settings,std::move(snapshot),c.editRevision,c.source}))break;
+    r.horizonInFlight.insert(request.key);++r.horizonDispatchCursor;++submitted;
    }
   }catch(...){return false;}
  }else if(advanceHorizon(c,budget)==HorizonProgress::Failed)return false;
@@ -120,7 +124,7 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
  if(culling)glEnable(GL_CULL_FACE);
 }
 void releaseHorizonRenderer(RendererState& r) {
- r.horizonWorker.reset();r.horizonDispatchRevision=0;r.horizonDispatchCursor=0;
+ r.horizonWorker.reset();r.horizonInFlight.clear();r.horizonDispatchRevision=0;r.horizonDispatchCursor=0;
  for(auto& [key,tile]:r.horizonMeshes){(void)key;release(tile);}
  r.horizonMeshes.clear();r.horizon={};r.horizonCoverage={};r.horizonInspectionStamp.reset();r.inspectedHorizonSource=r.inspectedNativeSource=nullptr;r.horizonEnabled=false;r.horizonFogEnd=0;
 }

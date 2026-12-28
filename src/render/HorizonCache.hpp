@@ -38,3 +38,6 @@ bool horizonTileReady(const HorizonCache&,HorizonKey,bool desiredLod=true);
 
 // Retain finer surface detail for two extra rings; never retain coarser detail near the camera.
 int surfaceHorizonStep(int ring,int retainedStep=0);
+
+// Publish a finished compatible tile even if another request was ranked first.
+bool commitAvailableHorizonMesh(HorizonCache&,HorizonRequest,std::uint64_t,HorizonMesh);

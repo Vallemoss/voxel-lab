@@ -11,16 +11,20 @@ struct HorizonWorker::State {
  mutable std::mutex mutex;std::condition_variable wake;bool stop=false;
  std::array<std::optional<HorizonBuildRequest>,2> queue;
  std::array<std::optional<HorizonBuildResult>,2> results;
+ std::optional<HorizonKey> activeKey;
  std::size_t head=0,queued=0,resultHead=0,ready=0,count=0;std::thread thread;
  State():thread([this]{run();}){}
  ~State(){{std::lock_guard lock(mutex);stop=true;}wake.notify_all();thread.join();}
  void run(){
   for(;;){
    std::unique_lock lock(mutex);wake.wait(lock,[&]{return stop||queued;});if(stop)return;
-   auto request=std::move(*queue[head]);queue[head].reset();head=(head+1)%2;--queued;lock.unlock();
+   auto request=std::move(*queue[head]);queue[head].reset();head=(head+1)%2;--queued;activeKey=request.key;lock.unlock();
    const auto started=std::chrono::steady_clock::now();HorizonMesh mesh;
    try{mesh=request.volume?buildCaveHorizonMesh(request.settings,request.key[0],request.key[1],request.source.get()):buildHorizonMesh(request.settings,request.key[0],request.key[1],request.step,request.source.get());}catch(...){}
-   lock.lock();results[(resultHead+ready)%2].emplace(HorizonBuildResult{request.key,request.step,request.revision,std::move(mesh),std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count()});++ready;
+   lock.lock();activeKey.reset();
+   HorizonBuildResult result{request.key,request.step,request.revision,std::move(mesh),std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count()};
+   result.settings=request.settings;result.editRevision=request.editRevision;result.owner=request.owner;result.volume=request.volume;
+   results[(resultHead+ready)%2].emplace(std::move(result));++ready;
   }
  }
 };
@@ -49,6 +53,27 @@ std::size_t HorizonWorker::discardBefore(std::uint64_t revision){
  std::array<std::optional<HorizonBuildResult>,2> results;
  for(std::size_t i=0;i<state->ready;++i){auto& q=state->results[(state->resultHead+i)%2];if(q->revision<revision)++dropped;else results[n++]=std::move(q);}
  state->results=std::move(results);state->resultHead=0;state->ready=n;state->count-=dropped;return dropped;
+}
+namespace {
+template<class T> bool compatible(const T& q,const HorizonCache& c,const TerrainRegionSet* owner){
+ return q.owner==owner&&q.editRevision==c.editRevision&&q.volume==c.volumeMode&&q.settings.seed==c.settings.seed&&q.settings.profile==c.settings.profile&&q.settings.minimumSurfaceY==c.settings.minimumSurfaceY&&q.settings.maximumSurfaceY==c.settings.maximumSurfaceY;
+}
+}
+bool horizonResultCompatible(const HorizonBuildResult& q,const HorizonCache& c,const TerrainRegionSet* owner){return compatible(q,c,owner);}
+std::size_t HorizonWorker::discardIncompatible(const HorizonCache& c,const TerrainRegionSet* owner){
+ std::lock_guard lock(state->mutex);std::size_t dropped=0,n=0;
+ std::array<std::optional<HorizonBuildRequest>,2> queue;
+ for(std::size_t i=0;i<state->queued;++i){auto& q=state->queue[(state->head+i)%2];if(!compatible(*q,c,owner))++dropped;else queue[n++]=std::move(q);}
+ state->queue=std::move(queue);state->head=0;state->queued=n;n=0;
+ std::array<std::optional<HorizonBuildResult>,2> results;
+ for(std::size_t i=0;i<state->ready;++i){auto& q=state->results[(state->resultHead+i)%2];if(!compatible(*q,c,owner))++dropped;else results[n++]=std::move(q);}
+ state->results=std::move(results);state->resultHead=0;state->ready=n;state->count-=dropped;return dropped;
+}
+std::set<HorizonKey> HorizonWorker::pendingKeys()const{
+ std::lock_guard lock(state->mutex);std::set<HorizonKey> keys;if(state->activeKey)keys.insert(*state->activeKey);
+ for(std::size_t i=0;i<state->queued;++i)keys.insert(state->queue[(state->head+i)%2]->key);
+ for(std::size_t i=0;i<state->ready;++i)keys.insert(state->results[(state->resultHead+i)%2]->key);
+ return keys;
 }
 std::shared_ptr<const TerrainRegionSet> snapshotHorizonSource(const TerrainRegionSet& source,HorizonKey key,bool retainEmpty){
  std::shared_ptr<TerrainRegionSet> snapshot;

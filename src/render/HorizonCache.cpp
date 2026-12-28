@@ -89,6 +89,14 @@ bool commitHorizonMesh(HorizonCache& c,HorizonRequest request,std::uint64_t revi
  try{c.tiles.insert_or_assign(request.key,HorizonTile{std::move(mesh),++c.serial,c.revision});c.dirty.erase(request.key);++c.cursor;updateCoverage(c);return true;}catch(const std::bad_alloc&){return false;}
 }
 
+bool commitAvailableHorizonMesh(HorizonCache& c,HorizonRequest request,std::uint64_t revision,HorizonMesh mesh){
+ if(revision!=c.revision||!mesh.ready||mesh.chunkX!=request.key[0]||mesh.chunkZ!=request.key[1]||mesh.step!=request.step||mesh.volumetric!=c.volumeMode)return false;
+ auto begin=c.queue.begin()+std::ptrdiff_t(c.cursor);
+ auto found=std::find_if(begin,c.queue.end(),[&](auto q){return q.key==request.key&&q.step==request.step;});
+ if(found==c.queue.end())return false;
+ std::rotate(begin,found,found+1);return commitHorizonMesh(c,request,revision,std::move(mesh));
+}
+
 int desiredHorizonStep(const HorizonCache& c,HorizonKey key){
  const auto ring=std::max(std::abs(std::int64_t(key[0])-c.centerX),std::abs(std::int64_t(key[1])-c.centerZ));
  auto old=c.tiles.find(key);return c.volumeMode?4:surfaceHorizonStep(int(ring),old!=c.tiles.end()?old->second.mesh.step:0);

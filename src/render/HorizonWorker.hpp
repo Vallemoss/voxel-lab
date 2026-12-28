@@ -10,8 +10,9 @@
 struct HorizonBuildRequest {
  HorizonKey key;int step=1;bool volume=false;std::uint64_t revision=0;
  TerrainSettings settings;std::shared_ptr<const TerrainRegionSet> source;
+ std::uint64_t editRevision=0;const TerrainRegionSet* owner=nullptr;
 };
-struct HorizonBuildResult {HorizonKey key;int step;std::uint64_t revision;HorizonMesh mesh;double buildMilliseconds=0;};
+struct HorizonBuildResult {HorizonKey key;int step;std::uint64_t revision;HorizonMesh mesh;double buildMilliseconds=0;TerrainSettings settings{};std::uint64_t editRevision=0;const TerrainRegionSet* owner=nullptr;bool volume=false;};
 // One persistent CPU worker, at most two submitted/result jobs; no OpenGL calls.
 class HorizonWorker {
  struct State;std::unique_ptr<State> state;
@@ -22,5 +23,9 @@ public:
  std::optional<HorizonBuildResult> poll();
  std::size_t outstanding() const;
  std::size_t discardBefore(std::uint64_t revision);
+ std::size_t discardIncompatible(const HorizonCache&,const TerrainRegionSet*);
+ std::set<HorizonKey> pendingKeys()const;
 };
 std::shared_ptr<const TerrainRegionSet> snapshotHorizonSource(const TerrainRegionSet&,HorizonKey,bool retainEmpty=true);
+
+bool horizonResultCompatible(const HorizonBuildResult&,const HorizonCache&,const TerrainRegionSet*);
