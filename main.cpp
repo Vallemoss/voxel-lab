@@ -132,7 +132,7 @@ int main(int argc,char* argv[]) {
 
         std::cout
             << "Usage: voxel.exe [options]\n"
-            << "  --world geology-v8|geology-v7|geology-v6|geology-v5|geology-v4|geology-v3|geology-v2|geology|natural|plains-v2|highlands-v2|wilds|plains|highlands|\n"
+            << "  --world geology-v9|geology-v8|geology-v7|geology-v6|geology-v5|geology-v4|geology-v3|geology-v2|geology|natural|plains-v2|highlands-v2|wilds|plains|highlands|\n"
             << "          classic|uplands|strata|hollows|frontier|frontier-legacy|reaches\n"
             << "  --seed N                         Unsigned 32-bit seed\n"
             << "  --texture-quality low|medium|high (alias: --textures; default: low)\n"

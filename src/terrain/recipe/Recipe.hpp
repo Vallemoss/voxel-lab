@@ -32,7 +32,7 @@ struct Habitat {
 };
 struct Recipe {
     int schema = 3;
-    SpringRules springs=WatershedSprings;
+    SpringRules springs=BasinSprings;
     static constexpr const char *biomeId = "valley-of-springs";
     std::string name = "Vale das Nascentes";
     std::uint32_t seed = 1337;

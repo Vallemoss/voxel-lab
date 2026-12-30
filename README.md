@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.268](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Validate and promote the watershed profile.
+World milestone [3.269](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Model recharge catchments and elevation gradients.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

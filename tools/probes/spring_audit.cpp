@@ -34,20 +34,23 @@ int inspectBanks(TerrainProfile profile){
     const auto elapsed=std::chrono::steady_clock::now()-start;
     std::cout<<terrainName(profile)<<" "<<std::chrono::duration<double,std::milli>(elapsed).count()<<" ms ";
     std::cout<<"bank sections "<<sections<<" pairs "<<checks<<" dips "<<dips<<std::endl;
-    return checks<10000 || (profile==TerrainProfile::GeologyV8 && dips*100>checks)?16:0;
+    return checks<10000 || (profile>=TerrainProfile::GeologyV8 && dips*100>checks)?16:0;
 }
 
 int main(int argc,char** argv){
     if(argc==2 && std::string_view(argv[1])=="--banks"){
         if(int result=inspectBanks(TerrainProfile::GeologyV7))return result;
-        return inspectBanks(TerrainProfile::GeologyV8);
+        if(int result=inspectBanks(TerrainProfile::GeologyV8))return result;
+        return inspectBanks(TerrainProfile::GeologyV9);
     }
-    if(argc>2 || (argc==2 && std::string_view(argv[1])!="--legacy" && std::string_view(argv[1])!="--v7"))return 13;
-    const auto profile=argc==1?TerrainProfile::GeologyV8:
+    if(argc>2 || (argc==2 && std::string_view(argv[1])!="--legacy" && std::string_view(argv[1])!="--v7" && std::string_view(argv[1])!="--v8"))return 13;
+    const auto profile=argc==1?TerrainProfile::GeologyV9:
+        std::string_view(argv[1])=="--v8"?TerrainProfile::GeologyV8:
         std::string_view(argv[1])=="--legacy"?TerrainProfile::GeologyV6:TerrainProfile::GeologyV7;
     int lakes=0;
     int fractured=0,porous=0;
     int pools[3]{},surface[3]{};
+    int rechargeChanges=0;
     int maxDrop=0;
     int eligible=0;int kinds[5]{};
     bool shown[5]{};
@@ -60,6 +63,11 @@ int main(int argc,char** argv){
             int x=int(std::round(net.center(i,z)));
             for(unsigned j=0;j<net.rotation;++j){int t=x;x=-z;z=t;}
             auto f=sampleGeologyFields(terrainPreset(profile,seed),x,z);
+            if(profile==TerrainProfile::GeologyV9){
+                const auto h=drainage::sample(seed,x,z,true,&BasinSprings).head;
+                if(!h.nearby || h.recharge<0 || h.recharge>255 || h.basin.relief<0)return 26;
+                rechargeChanges+=h.recharge!=drainage::sample(seed,x,z,true,&WatershedSprings).head.recharge;
+            }
             if(f.springSize<0||f.height>=f.waterY)return 1;
             int dx=0,dz=-1;
             for(unsigned j=0;j<net.rotation;++j){int t=dx;dx=-dz;dz=t;}
@@ -90,7 +98,7 @@ int main(int argc,char** argv){
                 }
             }
             if(index<=1){
-                if(!lip.fallKind && profile==TerrainProfile::GeologyV8){
+                if(!lip.fallKind && profile>=TerrainProfile::GeologyV8){
                     const int radius=WatershedSprings.sizes[f.springSize].radius+2*f.springSize;
                     std::cout<<"seed "<<seed<<" pool size "<<f.springSize<<" x "<<x+(radius+1)*dx
                              <<" z "<<z+(radius+1)*dz<<" y "<<f.waterY<<std::endl;
@@ -156,7 +164,7 @@ int main(int argc,char** argv){
                     if(!sampleTerrainBlock(settings,{u,head,v},water)||!isWater(water))continue;
                     visited[a+8][b]=true;
                     reached=site.springVent;
-                    if(reached && profile==TerrainProfile::GeologyV8){
+                    if(reached && profile>=TerrainProfile::GeologyV8){
                         if(site.recharge!=lip.recharge || site.fractured!=lip.fractured)return 19;
                         if(site.aquiferTop!=site.waterY-1)return 21;
                         std::array<BlockType,3> seam;
@@ -175,7 +183,11 @@ int main(int argc,char** argv){
             ++counts[f.province][f.springSize];
         }
     }
-    if(profile==TerrainProfile::GeologyV8){
+    if(profile==TerrainProfile::GeologyV9){
+        std::cout<<"spring recharge changes "<<rechargeChanges<<std::endl;
+        if(!rechargeChanges)return 27;
+    }
+    if(profile>=TerrainProfile::GeologyV8){
         std::cout<<"lake-fed "<<lakes<<std::endl;
         if(!lakes || lakes>=eligible)return 25;
         std::cout<<"fractured "<<fractured<<" porous "<<porous<<std::endl;
@@ -184,7 +196,7 @@ int main(int argc,char** argv){
     for(int i=0;i<3;++i){
         if(!pools[i])return 17;
         std::cout<<"size "<<i<<" pools "<<pools[i]<<" mean area "<<double(surface[i])/pools[i]<<std::endl;
-        if(i && profile==TerrainProfile::GeologyV8 && surface[i]*pools[i-1]<2*surface[i-1]*pools[i])return 18;
+        if(i && profile>=TerrainProfile::GeologyV8 && surface[i]*pools[i-1]<2*surface[i-1]*pools[i])return 18;
     }
     for(int i=1;i<=4;++i){
         std::cout<<"kind "<<i<<": "<<kinds[i]<<std::endl;

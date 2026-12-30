@@ -14,6 +14,7 @@ struct SpringRules {
     bool adaptive=false;
     int lakeChance=50;
     bool groundwater=true;
+    bool catchments=false;
     int select(unsigned hash) const{
         int total=0;
         for(auto s:sizes)total+=s.weight;
@@ -27,6 +28,7 @@ struct SpringRules {
 inline constexpr SpringRules DefaultSprings{};
 inline constexpr SpringRules MountainSprings{.height=32};
 inline constexpr SpringRules WatershedSprings{.height=32,.adaptive=true};
+inline constexpr SpringRules BasinSprings{.height=32,.adaptive=true,.catchments=true};
 inline constexpr const SpringRules* springRules(int version){
-    return version==4?&WatershedSprings:version==3?&MountainSprings:version==2?&DefaultSprings:nullptr;
+    return version==5?&BasinSprings:version==4?&WatershedSprings:version==3?&MountainSprings:version==2?&DefaultSprings:nullptr;
 }

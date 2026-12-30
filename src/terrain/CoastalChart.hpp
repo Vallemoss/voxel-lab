@@ -10,6 +10,11 @@
 namespace drainage {
 // Minimum uncut relief under the crest, its shoulders and the source.
 int rockSupport(unsigned seed,int x,int z,int table);
+struct Catchment {
+    int moisture=0, relief=0, aspect=0;
+};
+int uncutHeight(unsigned seed,int x,int z);
+
 // Local coordinates relative to a source. Upstream is positive.
 struct Headwater {
     double across=0, upstream=0, phase=0;
@@ -17,6 +22,7 @@ struct Headwater {
     bool nearby=false;
     int rise=0,rock=0,support=0;
     int recharge=0, lithology=0, lakeSupport=0;
+    Catchment basin{};
 };
 int shoulderRise(const Headwater&,const SpringRules&,double bank);
 struct Sample {
@@ -32,7 +38,7 @@ struct Chart {
     static constexpr int bin=128, side=span/bin;
     struct Reach {double x,z,dx,dz,inverse,r,dr;};
     std::array<std::vector<Reach>,side*side> bins;
-    struct Spring {double x, phase; int z,rise,rock,support,recharge,lithology,lakeSupport;};
+    struct Spring {double x, phase; int z,rise,rock,support,recharge,lithology,lakeSupport; Catchment basin;};
     std::array<std::vector<Spring>,side*side> springs;
     unsigned rotation=0;
     static int cell(double p){return std::clamp(int((p+half)/bin),0,side-1);}
@@ -85,9 +91,25 @@ struct Chart {
             const auto catchment=point(32);
             const int recharge=std::clamp(gradientNoise2D(seed^0x8a615u,catchment[0],catchment[1],512)*255/NoiseOne,0,255);
             const int lithology=gradientNoise2D(seed^0x831c1u,lip[0],lip[1],768)*3/NoiseOne;
+            // Approximate local contributing terrain with a fan of uphill samples.
+            // The chart owns this work so sampling a voxel never retraces a slope.
+            Catchment basin;
+            int weight=0, highest=-1;
+            for(int up:{24,40,56})for(int offset:{-16,0,16}){
+                const auto p=point(up,offset);
+                const int relief=std::clamp(uncutHeight(seed,p[0],p[1])-cascadeLevel(c.start),0,128);
+                const int contribution=1+relief/12;
+                const int wet=gradientNoise2D(seed^0x8a615u,p[0],p[1],512)*255/NoiseOne;
+                basin.moisture+=wet*contribution;
+                weight+=contribution;
+                basin.relief+=relief;
+                if(relief>highest){highest=relief;basin.aspect=offset/16;}
+            }
+            basin.relief/=9;
+            basin.moisture=std::clamp(basin.moisture/weight+basin.relief/3-12,0,255);
             for(int j=cell(c.start-96);j<=cell(c.start+96);++j)
                 for(int k=cell(sx-96);k<=cell(sx+96);++k)
-                    springs[j*side+k].push_back({sx,c.phase,c.start,rise,rock,support,recharge,lithology,lakeSupport});
+                    springs[j*side+k].push_back({sx,c.phase,c.start,rise,rock,support,recharge,lithology,lakeSupport,basin});
             for(int z=c.start;z<c.end;z+=8){
                 int next=std::min(z+8,c.end);
                 double x=net.center(i,z), to=net.center(i,next);
@@ -120,7 +142,8 @@ struct Chart {
                 double u=x-source.x,v=source.z-z,d2=u*u+v*v;
                 if(d2>=96.*96.)continue;
                 Headwater h{u,v,source.phase,rules?cascadeLevel(source.z):level(source.z),
-                            true,source.rise,source.rock,source.support,source.recharge,source.lithology,source.lakeSupport};
+                            true,source.rise,source.rock,source.support,source.recharge,source.lithology,source.lakeSupport,source.basin};
+                if(rules && rules->catchments)h.recharge=h.basin.moisture;
                 // Only the nearest vent owns water, but every slope contributes.
                 if(rules && s.bank>0)s.shoulder=std::max(s.shoulder,shoulderRise(h,*rules,s.bank));
                 if(d2<best){best=d2;s.head=h;}

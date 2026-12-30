@@ -101,6 +101,7 @@ int run(){
             trace(net,i,terrainPreset(TerrainProfile::GeologyV6,seed));
             trace(net,i,terrainPreset(TerrainProfile::GeologyV7,seed));
             trace(net,i,terrainPreset(TerrainProfile::GeologyV8,seed));
+            trace(net,i,terrainPreset(TerrainProfile::GeologyV9,seed));
             checkSource(net,i,seed);
             ++sources;
             const auto& c=net.streams[i];

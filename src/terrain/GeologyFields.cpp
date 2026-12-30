@@ -276,6 +276,10 @@ int drainage::shoulderRise(const Headwater& h,const SpringRules& rules,double ba
  return ridge*(face*reconnect/256)*margin/65536;
 }
 
+int drainage::uncutHeight(unsigned seed,int x,int z){
+ return upland(seed,x,z,true,true).height;
+}
+
 int drainage::rockSupport(unsigned seed,int x,int z,int table){
  const auto site=upland(seed,x,z,true,true);
  if(site.height<70 || site.highlandWeight<128 ||
@@ -418,7 +422,7 @@ GeologyFields sampleGeologyFields(const TerrainSettings& s,int x,int z){
  struct Entry {std::uint32_t seed=0;int x=0,z=0;bool valid=false;int springs=0;GeologyFields fields;};
  thread_local std::array<Entry,32*32> cache;
  auto& slot=cache[(unsigned(x)&31u)+32*(unsigned(z)&31u)];
- const int springs=s.profile==TerrainProfile::GeologyV8?4:s.profile==TerrainProfile::GeologyV7?3:s.profile==TerrainProfile::GeologyV6?2:s.profile==TerrainProfile::GeologyV5?1:0;
+ const int springs=s.profile==TerrainProfile::GeologyV9?5:s.profile==TerrainProfile::GeologyV8?4:s.profile==TerrainProfile::GeologyV7?3:s.profile==TerrainProfile::GeologyV6?2:s.profile==TerrainProfile::GeologyV5?1:0;
  if(!slot.valid || slot.springs!=springs || slot.x!=x || slot.z!=z || slot.seed!=s.seed){
   slot={s.seed,x,z,true,springs,sampleGeologyFields(s.seed,x,z,true,true,true,springs!=0,springRules(springs),springs==2)};
  }

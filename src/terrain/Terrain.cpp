@@ -132,6 +132,7 @@ const char* terrainName(TerrainProfile profile) {
         case TerrainProfile::Meadow:return "plains-v2";
         case TerrainProfile::Crags:return "highlands-v2";
         case TerrainProfile::Geology:return "geology";
+        case TerrainProfile::GeologyV9:return "geology-v9";
         case TerrainProfile::GeologyV8:return "geology-v8";
         case TerrainProfile::GeologyV7:return "geology-v7";
         case TerrainProfile::GeologyV6:return "geology-v6";
@@ -351,7 +352,7 @@ BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& posi
         if(!insideVerticalDomain(position.y))return BlockType::Air;
         if(position.y>height){
             const int waterHeight=isGeologicalTerrain(settings.profile)?geologyWaterHeight(sampleGeologyFields(settings,position.x,position.z),height):natural?SeaLevelY:height;
-            if((settings.profile==TerrainProfile::GeologyV6 || settings.profile==TerrainProfile::GeologyV7 || settings.profile==TerrainProfile::GeologyV8) && position.y<waterHeight){
+            if((settings.profile==TerrainProfile::GeologyV6 || settings.profile==TerrainProfile::GeologyV7 || settings.profile==TerrainProfile::GeologyV8 || settings.profile==TerrainProfile::GeologyV9) && position.y<waterHeight){
                 const auto f=sampleGeologyFields(settings,position.x,position.z);
                 if(f.fallBase!=-300 && position.y>f.fallBase)return BlockType::WaterFalling;
             }
@@ -360,7 +361,7 @@ BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& posi
         const bool surfaceEntry=!natural && isBiomeTerrain(settings.profile) &&
             sampleBiomeFields(settings.seed,position.x,position.z,biomeMode(settings.profile)).entranceCandidate;
         bool carveDepth=!isBiomeTerrain(settings.profile) || surfaceEntry || position.y<=height-6;
-        if(carveDepth && (settings.profile==TerrainProfile::GeologyV7 || settings.profile==TerrainProfile::GeologyV8) &&
+        if(carveDepth && (settings.profile==TerrainProfile::GeologyV7 || settings.profile==TerrainProfile::GeologyV8 || settings.profile==TerrainProfile::GeologyV9) &&
            position.y>=sampleGeologyFields(settings,position.x,position.z).sealY)carveDepth=false;
         if(carveDepth && position.y>=WorldMinimumY+3 && !protectedColumn(position.x,position.z)) {
             const auto axis=splitAxis(position.y,CaveStep);
@@ -427,7 +428,7 @@ bool sampleTerrainRange(const TerrainSettings& settings,int x,int z,int firstY,s
  }
  const bool entry=!natural&&isBiomeTerrain(settings.profile)&&sampleBiomeFields(settings.seed,x,z,biomeMode(settings.profile)).entranceCandidate;
  int end=std::min(last,isBiomeTerrain(settings.profile)&&!entry?height-6:height);
- if(settings.profile==TerrainProfile::GeologyV7 || settings.profile==TerrainProfile::GeologyV8)end=std::min(end,sampleGeologyFields(settings,x,z).sealY-1);
+ if(settings.profile==TerrainProfile::GeologyV7 || settings.profile==TerrainProfile::GeologyV8 || settings.profile==TerrainProfile::GeologyV9)end=std::min(end,sampleGeologyFields(settings,x,z).sealY-1);
  int y=std::max(first,WorldMinimumY+3);
  if(y>end||protectedColumn(x,z))return true;
  const bool lava=natural&&y<=-232&&gradientNoise2D(settings.seed^0x7137u,x,z,32)>38000;
