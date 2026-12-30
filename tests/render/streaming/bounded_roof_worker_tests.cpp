@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Vallemoss
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
+#include "render/lighting/SkyColumn.hpp"
 #include "TestHarness.hpp"
 #include "render/streaming/RoofWorker.hpp"
 #include <cassert>
@@ -10,6 +11,16 @@
 namespace voxel_tests::bounded_roof_worker {
 int run(){
  auto snapshot=std::make_shared<TerrainRegionSet>();assert(ensureRegion(snapshot->active,{0,0,0}));assert(setBlock(snapshot->active,0,9,0,BlockType::Stone));
+ assert(skyExposure(INT_MAX,7)==SkyExposure::Unknown);
+ for(int x:{15,16})for(int z:{15,16}){
+  for(auto type:{BlockType::Stone,BlockType::Air,BlockType::Stone}){
+   assert(setBlock(snapshot->active,x,3,z,BlockType::Stone));
+   assert(setBlock(snapshot->active,x,11,z,type));
+   const int roof=sampleSkyRoofColumn(snapshot->active,nullptr,x,z);
+   assert(roof==(type==BlockType::Air?3:11));
+   assert(skyExposure(roof,10)==(type==BlockType::Air?SkyExposure::Direct:SkyExposure::Covered));
+  }
+ }
  RoofWorker worker;worker.cancel(7);RoofRequest request;request.snapshot=snapshot;request.revision=7;request.reset=true;
  assert(worker.submit(request));assert(!worker.submit(request));assert(worker.outstanding()==1);worker.cancel(8);
  std::optional<RoofResult> result;

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Vallemoss
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
+#include "render/lighting/SkyColumn.hpp"
 #include "RoofWorker.hpp"
 #include <atomic>
 #include <thread>
@@ -25,13 +26,7 @@ int sampleSkyRoofColumn(const World& world,const TerrainRegionSet* source,int x,
  }};
  consider(world.regions);if(source)consider(source->inactive);
  top=std::min(top,256);
- int roof=-257;
- for(int y=top;y>=-256;--y){
-  auto q=lightingCell(source,world,{x,y,z},height);
-  if(q.status!=BlockQueryStatus::Available){if(!source){roof=INT_MAX;break;}continue;}
-  if(isOpaqueFullCube(q.type)){roof=y;break;}
- }
- return roof;
+ return highestSkyBlock(top,[&](int y){return lightingCell(source,world,{x,y,z},height);});
 }
 struct RoofWorker::State {
  mutable std::mutex mutex;std::condition_variable wake;bool stop=false,busy=false;

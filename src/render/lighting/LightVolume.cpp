@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
+#include "render/lighting/SkyColumn.hpp"
 #include "LightVolume.hpp"
 #include <algorithm>
 #include <deque>
@@ -22,7 +23,7 @@ LightVolume buildLightVolume(GridPosition minimum,const LightRead& read,const Sk
  result.blocked.resize(LightCellCount);auto& solid=result.blocked;std::deque<int> queue;
  for(int z=0;z<LightSide;++z)for(int x=0;x<LightSide;++x){
   const int roof=sky(minimum.x+x,minimum.z+z);
-  bool visible=static_cast<long long>(minimum.y)+LightSide-1>roof;
+  bool visible=skyExposure(roof,minimum.y+LightSide-1)==SkyExposure::Direct;
   for(int y=LightSide-1;y>=0;--y){
    GridPosition p{minimum.x+x,minimum.y+y,minimum.z+z};const int i=index(x,y,z);const auto cell=read(p);
    solid[i]=cell.status!=BlockQueryStatus::Available||isOpaqueFullCube(cell.type)||!isKnownBlock(cell.type);

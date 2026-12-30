@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Flight milestone [3.216](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Skylight) — Camera jumps preserve valid world-space lighting.
+Flight milestone [3.217](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Skylight) — Native lighting and exact terrain share roof semantics.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

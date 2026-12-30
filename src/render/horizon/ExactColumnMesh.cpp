@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Vallemoss
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 
+#include "render/lighting/SkyColumn.hpp"
 #include "HorizonMesh.hpp"
 #include "CaveColumnCache.hpp"
 #include "render/materials/BlockMaterials.hpp"
@@ -57,8 +58,10 @@ HorizonMesh meshExactCells(HorizonMesh mesh,const std::vector<BlockType>& cells)
  if(cells.size()!=Side*Side*515||!mesh.vertices.empty()||!mesh.indices.empty())return {};
  auto at=[&](int x,int y,int z){return cells[std::size_t(x+1)+Side*(std::size_t(z+1)+Side*std::size_t(y+257))];};
  std::array<int,18*18> roofs;roofs.fill(-257);
- for(int z=-1;z<=16;++z)for(int x=-1;x<=16;++x)for(int y=256;y>=-256;--y)if(isOpaqueFullCube(at(x,y,z))){roofs[x+1+18*(z+1)]=y;break;}
- const auto direct=[&](int x,int y,int z,unsigned normal){const auto d=std::array<std::array<int,3>,6>{{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}}[normal];return y+(normal==2?.53:normal==3?-.53:0)>roofs[x+d[0]+1+18*(z+d[2]+1)]+.49?15u:0u;};
+ for(int z=-1;z<=16;++z)for(int x=-1;x<=16;++x){
+  roofs[x+1+18*(z+1)]=highestSkyBlock(256,[&](int y){return BlockQuery{BlockQueryStatus::Available,at(x,y,z)};});
+ }
+ const auto direct=[&](int x,int y,int z,unsigned normal){const auto d=std::array<std::array<int,3>,6>{{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}}[normal];return skyExposure(roofs[x+d[0]+1+18*(z+d[2]+1)],y+d[1])==SkyExposure::Direct?15u:0u;};
  constexpr std::array<std::array<int,3>,6> delta{{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}};
  // Greedy rectangles merge only identical coplanar material faces. No height resampling.
  std::vector<unsigned> mask(16*513);
