@@ -5,7 +5,7 @@
 #include "TestHarness.hpp"
 #include "terrain/TerrainStream.hpp"
 #include "player/BlockEditing.hpp"
-#include "render/PackedVertex.hpp"
+#include "render/geometry/PackedVertex.hpp"
 #include <cassert>
 namespace voxel_tests::strata {
 int run() {

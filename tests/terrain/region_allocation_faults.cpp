@@ -3,7 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "terrain/TerrainRegions.hpp"
-#include "render/Mesh.hpp"
+#include "render/geometry/Mesh.hpp"
 #include <cassert>
 #include <cstdlib>
 #include <iostream>

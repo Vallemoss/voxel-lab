@@ -4,7 +4,7 @@
 
 #include "TestHarness.hpp"
 #include "world/World.hpp"
-#include "render/Mesh.hpp"
+#include "render/geometry/Mesh.hpp"
 #include <cassert>
 #include <iostream>
 #include <limits>

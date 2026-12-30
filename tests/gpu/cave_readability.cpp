@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 #include "render/Renderer.hpp"
-#include "render/LocalLighting.hpp"
-#include "render/TorchRenderer.hpp"
-#include "render/HotbarOverlay.hpp"
+#include "render/lighting/LocalLighting.hpp"
+#include "render/torch/TorchRenderer.hpp"
+#include "render/hud/HotbarOverlay.hpp"
 #include "render/SceneSpace.hpp"
 #include "app/Camera.hpp"
 #include <glm/gtc/matrix_transform.hpp>

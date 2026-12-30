@@ -3,13 +3,13 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "render/Renderer.hpp"
-#include "render/TorchRenderer.hpp"
-#include "render/LocalLighting.hpp"
-#include "render/VolumeRenderer.hpp"
-#include "render/HorizonRenderer.hpp"
-#include "render/FeatureRenderer.hpp"
-#include "render/FluidRenderer.hpp"
-#include "render/HotbarOverlay.hpp"
+#include "render/torch/TorchRenderer.hpp"
+#include "render/lighting/LocalLighting.hpp"
+#include "render/streaming/VolumeRenderer.hpp"
+#include "render/horizon/HorizonRenderer.hpp"
+#include "render/vegetation/FeatureRenderer.hpp"
+#include "render/water/FluidRenderer.hpp"
+#include "render/hud/HotbarOverlay.hpp"
 #include "render/SceneSpace.hpp"
 #include "app/Camera.hpp"
 #include <GLFW/glfw3.h>

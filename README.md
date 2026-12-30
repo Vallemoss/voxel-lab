@@ -38,6 +38,18 @@ Runtime regression series are automated with `python tools/run_runtime_series.py
 
 Current performance/terrain milestone: **3.190**. Exact visibility and water now have integrated persistence and graphics regressions. Captures record geometry preparation time and CPU/GPU payload separately. Current README and Wiki contracts distinguish implemented behavior, progressive coverage and remaining limitations. [Contracts and validation](https://github.com/Vallemoss/voxel-lab/wiki/Water-Visibility-and-Skylight).
 
+## Project layout
+
+| Start here | Purpose |
+| --- | --- |
+| [main.cpp](main.cpp) and [src/](src/) | Application loop, simulation, persistence and diagnostics. |
+| [src/render/](src/render/) and [tests/render/](tests/render/) | Renderer modules and matching CPU tests, grouped by feature. |
+| [tests/](tests/) | Subsystem suites, [OpenGL checks](tests/gpu/) and [Python checks](tests/python/). |
+| [tools/](tools/) | Python commands, [benchmarks](tools/benchmarks/), [probes](tools/probes/) and [terrain surveys](tools/surveys/). |
+| [assets/](assets/) and [external/](external/) | Runtime assets and vendored dependencies. |
+
+[Architecture](https://github.com/Vallemoss/voxel-lab/wiki/Architecture#project-structure) maps each subsystem to its files. Generated builds, local captures, saves and editable artwork stay outside version control.
+
 ## Build and run on Windows
 
 Follow [Getting Started](https://github.com/Vallemoss/voxel-lab/wiki/Getting-Started) for the MSYS2 UCRT64 dependency setup. From PowerShell in the project root, with those tools installed:

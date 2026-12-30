@@ -5,7 +5,7 @@
 #include "TestHarness.hpp"
 #include "terrain/GeologyFields.hpp"
 #include "terrain/GeologySoil.hpp"
-#include "render/HorizonMesh.hpp"
+#include "render/horizon/HorizonMesh.hpp"
 #include <cassert>
 #include <array>
 #include <iostream>

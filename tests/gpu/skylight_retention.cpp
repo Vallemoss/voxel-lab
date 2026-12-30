@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Vallemoss
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 #include "render/Renderer.hpp"
-#include "render/LocalLighting.hpp"
+#include "render/lighting/LocalLighting.hpp"
 #include "render/SceneSpace.hpp"
 #include <cassert>
 #include <iostream>

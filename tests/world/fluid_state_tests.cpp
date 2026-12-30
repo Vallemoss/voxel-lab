@@ -3,7 +3,7 @@
 
 #include "TestHarness.hpp"
 #include "world/Fluid.hpp"
-#include "render/BlockMaterials.hpp"
+#include "render/materials/BlockMaterials.hpp"
 #include "persistence/Save.hpp"
 #include <cassert>
 #include <cmath>

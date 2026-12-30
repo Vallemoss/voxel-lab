@@ -3,9 +3,9 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "render/Renderer.hpp"
-#include "render/LocalLighting.hpp"
-#include "render/FeatureRenderer.hpp"
-#include "render/Atlas.hpp"
+#include "render/lighting/LocalLighting.hpp"
+#include "render/vegetation/FeatureRenderer.hpp"
+#include "render/materials/Atlas.hpp"
 #include "render/SceneSpace.hpp"
 #include "app/Camera.hpp"
 #include <filesystem>

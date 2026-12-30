@@ -16,6 +16,7 @@ build/
 
 # Generated local benchmark captures.
 /benchmark-results/
+
 # Local prototype worlds.
 /world-saves/
 *.vlw

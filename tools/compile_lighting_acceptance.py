@@ -6,7 +6,7 @@ import argparse,json,subprocess,hashlib,re
 from pathlib import Path
 p=argparse.ArgumentParser();p.add_argument("--engine",required=True);p.add_argument("--build",required=True);p.add_argument("--output",required=True);p.add_argument("--current",action="store_true");a=p.parse_args()
 engine=Path(a.engine).resolve();build=Path(a.build).resolve();out=Path(a.output).resolve();out.mkdir(parents=True,exist_ok=True)
-harness=Path(__file__).with_name("lighting_acceptance.cpp").resolve();obj=out/"acceptance.obj";exe=out/"lighting_acceptance.exe"
+harness=(Path(__file__).parent / "probes" / "lighting_acceptance.cpp").resolve();obj=out/"acceptance.obj";exe=out/"lighting_acceptance.exe"
 entries=json.loads((build/"compile_commands.json").read_text());entry=next(e for e in entries if e["file"].replace("\\","/").endswith("tests/gpu/torch_gpu_tests.cpp"))
 command=entry["command"];command=re.sub(r" -o .*? -c "," -o "+obj.as_posix()+" -c ",command);command=command[:command.rfind(" -c ")+4]+harness.as_posix();command+=(" -DACCEPTANCE_CURRENT" if a.current else "")
 subprocess.run(command,cwd=build,shell=True,check=True)

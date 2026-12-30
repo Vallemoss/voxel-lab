@@ -8,7 +8,7 @@
 #include "terrain/TerrainChunk.hpp"
 #include "terrain/SurfaceSurvey.hpp"
 #include "terrain/LandformSurvey.hpp"
-#include "render/HorizonMesh.hpp"
+#include "render/horizon/HorizonMesh.hpp"
 #include <cassert>
 #include <array>
 #include <cmath>

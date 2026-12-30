@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Vallemoss
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
-#include "render/HotbarOverlay.hpp"
-#include "render/StatsOverlay.hpp"
+#include "render/hud/HotbarOverlay.hpp"
+#include "render/hud/StatsOverlay.hpp"
 #include <GLFW/glfw3.h>
 #include "stb_image.h"
 #include <cassert>

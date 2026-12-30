@@ -4,7 +4,7 @@
 
 #include "TestHarness.hpp"
 #include "diagnostics/BenchmarkScene.hpp"
-#include "render/Mesh.hpp"
+#include "render/geometry/Mesh.hpp"
 #include "world/World.hpp"
 #include <cassert>
 #include <cmath>

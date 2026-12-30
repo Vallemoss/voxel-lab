@@ -4,7 +4,7 @@
 
 #include "TestHarness.hpp"
 #include "terrain/TerrainScene.hpp"
-#include "render/Mesh.hpp"
+#include "render/geometry/Mesh.hpp"
 #include "player/PlayerPhysics.hpp"
 #include <array>
 #include <cassert>

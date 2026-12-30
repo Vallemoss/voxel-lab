@@ -4,7 +4,7 @@
 
 #include "TestHarness.hpp"
 #include "terrain/TerrainStream.hpp"
-#include "render/Mesh.hpp"
+#include "render/geometry/Mesh.hpp"
 #include "player/PlayerPhysics.hpp"
 #include "player/PlayerView.hpp"
 #include "player/Raycast.hpp"

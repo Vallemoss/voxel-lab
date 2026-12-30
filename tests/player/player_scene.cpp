@@ -5,8 +5,8 @@
 #include "TestHarness.hpp"
 #include "player/PlayerTestScene.hpp"
 #include "player/PlayerPhysics.hpp"
-#include "render/Surface.hpp"
-#include "render/Mesh.hpp"
+#include "render/geometry/Surface.hpp"
+#include "render/geometry/Mesh.hpp"
 #include <cassert>
 #include <iostream>
 namespace voxel_tests::player_scene {

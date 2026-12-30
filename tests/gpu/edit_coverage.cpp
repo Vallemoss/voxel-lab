@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
-#include "render/LocalLighting.hpp"
+#include "render/lighting/LocalLighting.hpp"
 #include "render/Renderer.hpp"
-#include "render/VolumeRenderer.hpp"
-#include "render/HorizonRenderer.hpp"
-#include "render/HorizonFog.hpp"
+#include "render/streaming/VolumeRenderer.hpp"
+#include "render/horizon/HorizonRenderer.hpp"
+#include "render/horizon/HorizonFog.hpp"
 #include "render/SceneSpace.hpp"
 #include "app/Camera.hpp"
 #include <cassert>

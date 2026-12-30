@@ -7,7 +7,7 @@
 
 #include "Performance.hpp"
 #include "terrain/Terrain.hpp"
-#include "render/TextureQuality.hpp"
+#include "render/materials/TextureQuality.hpp"
 #include "BenchmarkScene.hpp"
 #include <filesystem>
 #include <optional>
