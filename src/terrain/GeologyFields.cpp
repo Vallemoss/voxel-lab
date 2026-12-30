@@ -152,6 +152,36 @@ void springPool(GeologyFields& f,const drainage::Headwater& h,SpringSize size){
  }
 }
 
+// An upland basin spills into the same feeder as a rock vent. The
+// shoulder is feathered back to the unmodified upland beyond the shore.
+void headLake(GeologyFields& f,const drainage::Headwater& h,SpringSize size,int top){
+ const double up=h.upstream;
+ const double radius=10.+size.radius;
+ const double along=up-35.;
+ const double bend=std::clamp((up-18.)/16.,0.,1.)*1.45*std::sin(.18*up+h.phase);
+ const double side=std::abs(h.across-bend);
+ const double shore=std::hypot(.94*side,along)-radius+
+     .8*std::sin(.49*h.across+.23*up+h.phase)+.5*std::cos(.49*up-h.phase);
+ const double edge=up<=35?std::min(shore,side-(1.2+.26*size.discharge)):shore;
+ if(edge>7.)return;
+ f.sourceZone=true;
+ f.sealY=top-14;
+ f.waterY=top;
+ if(edge<0){
+  f.lake=true;
+  f.drainageCandidate=true;
+  f.height=top-2-std::clamp(int(-shore*.48),0,8);
+  f.riverDistance=0;
+  f.bankDistance=int(std::floor(edge));
+  f.wetRock=shore>-.6;
+ }else{
+  const int rim=top+1+int(edge*.23);
+  f.height=std::max(rim,rim+(f.height-rim)*smooth(int(edge*256/7))/256);
+  f.wetRock=edge<1.25;
+  f.drainageCandidate=false;
+ }
+}
+
 // The local water table emerges through a short rock fissure. Blend the
 // uphill lip into the existing valley without damming another channel.
 void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules* rules,bool mountain){
@@ -167,6 +197,12 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
   const double side=std::abs(h.across);
   // Extend the seal past the downstream edge of the plunge pool.
   if(side<=12 && up>=-10 && up<=22)f.sealY=h.table-10;
+ }
+ const bool lake=mountain && rules->adaptive && chosen && h.lakeSupport>=dropHeight &&
+                 int(mix(roll^0xe3651u)%100)<rules->lakeChance;
+ if(lake && up>=18){
+  headLake(f,h,size,h.table+dropHeight);
+  return;
  }
  if(mountain && rules->adaptive && !chosen){
   if(up>0){
@@ -188,7 +224,13 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  if(f.fallKind){
   auto drop=*rules;
   if(mountain)drop.height=dropHeight;
-  if(waterfall(f,h,drop,size,mountain))return;
+  if(waterfall(f,h,drop,size,mountain)){
+   if(lake && f.springVent){
+    f.springVent=false;
+    f.height=f.waterY-2;
+   }
+   return;
+  }
  }
  const int datum=h.table+int(grade*std::clamp(up/8.,0.,1.));
 

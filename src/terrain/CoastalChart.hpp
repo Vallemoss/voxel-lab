@@ -16,7 +16,7 @@ struct Headwater {
     int table=0;
     bool nearby=false;
     int rise=0,rock=0,support=0;
-    int recharge=0, lithology=0;
+    int recharge=0, lithology=0, lakeSupport=0;
 };
 int shoulderRise(const Headwater&,const SpringRules&,double bank);
 struct Sample {
@@ -32,7 +32,7 @@ struct Chart {
     static constexpr int bin=128, side=span/bin;
     struct Reach {double x,z,dx,dz,inverse,r,dr;};
     std::array<std::vector<Reach>,side*side> bins;
-    struct Spring {double x, phase; int z,rise,rock,support,recharge,lithology;};
+    struct Spring {double x, phase; int z,rise,rock,support,recharge,lithology,lakeSupport;};
     std::array<std::vector<Spring>,side*side> springs;
     unsigned rotation=0;
     static int cell(double p){return std::clamp(int((p+half)/bin),0,side-1);}
@@ -64,12 +64,30 @@ struct Chart {
                 support=std::min(support,rockSupport(seed,p[0],p[1],cascadeLevel(c.start)));
             }
             // One recharge estimate per source, sampled on the uphill side.
+            int lakeSupport=support;
+            if(support>=24){
+                for(int up:{28,38,50})for(int sideOffset:{-14,0,14}){
+                    auto p=point(up,sideOffset);
+                    lakeSupport=std::min(lakeSupport,rockSupport(seed,p[0],p[1],cascadeLevel(c.start)));
+                }
+            }
+            // Keep the basin inside one source ownership cell. A neighbouring
+            // spring can otherwise truncate the opposite shore at the bisector.
+            if(lakeSupport>0)for(int j=0;j<net.count;++j){
+                if(j==i)continue;
+                const auto& other=net.streams[j];
+                const double centerZ=c.start-35;
+                if(std::hypot(sx-net.center(j,other.start),centerZ-other.start)<86.)lakeSupport=0;
+                for(int z=std::max(other.start,c.start-75);z<=std::min(other.end,c.start+5);z+=4){
+                    if(std::hypot(sx-net.center(j,z),centerZ-z)<32.+net.radius(j,z))lakeSupport=0;
+                }
+            }
             const auto catchment=point(32);
             const int recharge=std::clamp(gradientNoise2D(seed^0x8a615u,catchment[0],catchment[1],512)*255/NoiseOne,0,255);
             const int lithology=gradientNoise2D(seed^0x831c1u,lip[0],lip[1],768)*3/NoiseOne;
             for(int j=cell(c.start-96);j<=cell(c.start+96);++j)
                 for(int k=cell(sx-96);k<=cell(sx+96);++k)
-                    springs[j*side+k].push_back({sx,c.phase,c.start,rise,rock,support,recharge,lithology});
+                    springs[j*side+k].push_back({sx,c.phase,c.start,rise,rock,support,recharge,lithology,lakeSupport});
             for(int z=c.start;z<c.end;z+=8){
                 int next=std::min(z+8,c.end);
                 double x=net.center(i,z), to=net.center(i,next);
@@ -102,7 +120,7 @@ struct Chart {
                 double u=x-source.x,v=source.z-z,d2=u*u+v*v;
                 if(d2>=96.*96.)continue;
                 Headwater h{u,v,source.phase,rules?cascadeLevel(source.z):level(source.z),
-                            true,source.rise,source.rock,source.support,source.recharge,source.lithology};
+                            true,source.rise,source.rock,source.support,source.recharge,source.lithology,source.lakeSupport};
                 // Only the nearest vent owns water, but every slope contributes.
                 if(rules && s.bank>0)s.shoulder=std::max(s.shoulder,shoulderRise(h,*rules,s.bank));
                 if(d2<best){best=d2;s.head=h;}

@@ -41,6 +41,7 @@ int main(int argc,char** argv){
     if(argc>2 || (argc==2 && std::string_view(argv[1])!="--legacy" && std::string_view(argv[1])!="--v7"))return 13;
     const auto profile=argc==1?TerrainProfile::GeologyV8:
         std::string_view(argv[1])=="--legacy"?TerrainProfile::GeologyV6:TerrainProfile::GeologyV7;
+    int lakes=0;
     int fractured=0,porous=0;
     int pools[3]{},surface[3]{};
     int maxDrop=0;
@@ -68,7 +69,21 @@ int main(int argc,char** argv){
                 auto support=drainage::sample(seed,x,z,true).head.support;
                 if(support<24)return 14;
                 auto vent=sampleGeologyFields(terrainPreset(profile,seed),x+dx*18,z+dz*18);
-                if(!vent.springVent || vent.waterY>f.waterY+support)return 15;
+                if((!vent.springVent && !vent.lake) || vent.waterY>f.waterY+support)return 15;
+                if(vent.lake){
+                    if(!index || !lakes)std::cout<<"lake seed "<<seed<<" x "<<x+35*dx<<" z "<<z+35*dz
+                                            <<" y "<<vent.waterY<<std::endl;
+                    lakes+=index!=0;
+                    for(int b=17;b<=35;++b){
+                        BlockType water;
+                        if(!sampleTerrainBlock(terrainPreset(profile,seed),{x+b*dx,vent.waterY,z+b*dz},water) ||
+                           !isWater(water)){
+                            auto cell=sampleGeologyFields(terrainPreset(profile,seed),x+b*dx,z+b*dz);
+                            std::cerr<<"lake gap "<<seed<<" at "<<x+b*dx<<","<<z+b*dz<<" upstream "<<b<<" height "<<cell.height<<" target "<<vent.waterY<<" lake "<<cell.lake<<std::endl;
+                            return 24;
+                        }
+                    }
+                }
             }
             if(!index)continue;
             eligible+=lip.fallKind!=0;
@@ -150,6 +165,8 @@ int main(int argc,char** argv){
         }
     }
     if(profile==TerrainProfile::GeologyV8){
+        std::cout<<"lake-fed "<<lakes<<std::endl;
+        if(!lakes || lakes>=eligible)return 25;
         std::cout<<"fractured "<<fractured<<" porous "<<porous<<std::endl;
         if(!fractured || !porous)return 20;
     }
