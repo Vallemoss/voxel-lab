@@ -59,6 +59,18 @@ bool publishedVolumeColumn(const RendererState& r,HorizonKey key){
  auto current=r.volumeColumnRevisions.find(key),committed=r.volumeCommittedRevisions.find(key);
  return current!=r.volumeColumnRevisions.end()&&committed!=r.volumeCommittedRevisions.end()&&current->second==committed->second;
 }
+bool drawNativeColumn(const RendererState& r,HorizonKey key){
+ if(!publishedVolumeColumn(r,key))return false;
+ // A native copy can be ready before the lighting worker publishes its roof.
+ // Keep the exact mesh with its baked sky until an edit requires native data.
+ const auto& c=r.horizon;
+ if(!r.occlusionReady || !r.horizonEnabled || !c.exactVoxels ||
+    !c.inView(key) || c.source!=r.volumeSource || !horizonTileReady(c,key))return true;
+ const auto it=r.horizonMeshes.find(key);
+ if(it==r.horizonMeshes.end())return true;
+ const auto& gpu=it->second;
+ return !(gpu.exactVoxels && gpu.vao && gpu.vbo && gpu.ebo && gpu.serial==c.tiles.at(key).serial);
+}
 bool volumeWindowReady(const RendererState& r,GridPosition center) {
  const auto target=r.volumeTarget.value_or(VisualColumnWindow{(center.x-1)*2,(center.x+1)*2-1,(center.z-1)*2,(center.z+1)*2-1});
  for(int z=target.minZ;z<=target.maxZ;++z)for(int x=target.minX;x<=target.maxX;++x)

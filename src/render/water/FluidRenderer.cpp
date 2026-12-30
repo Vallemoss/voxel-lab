@@ -31,7 +31,7 @@ void setFluidAnimations(const RendererState& r){
  glUniform4iv(r.liquidFramesLocation,1,layers);
 }
 void drawFluids(const RendererState& r,const std::array<float,3>& eye,const Frustum& frustum,RenderCounters& counters){
- struct Entry{const GpuChunkMesh* mesh;const GpuHorizonTile* far;float distance;};
+ struct Entry{const GpuChunkMesh* mesh;const GpuHorizonTile* far;float distance;bool fullColumn=false;};
  static thread_local std::vector<Entry> entries;entries.clear();
  auto append=[&](const GpuChunkMesh& mesh){
   if(!mesh.fluid.vao)return;
@@ -40,18 +40,20 @@ void drawFluids(const RendererState& r,const std::array<float,3>& eye,const Frus
   float distance=0;for(int i=0;i<3;++i){float d=mesh.translation[i]+7.5f-eye[i];distance+=d*d;}entries.push_back({&mesh,nullptr,distance});
  };
  for(const auto& mesh:r.meshes)if(!publishedVolumeColumn(r,{mesh.chunk.x,mesh.chunk.z}))append(mesh);
- for(const auto& [key,meshes]:r.volumeColumns){if(!publishedVolumeColumn(r,key))continue;for(const auto& mesh:meshes)append(mesh);}
+ for(const auto& [key,meshes]:r.volumeColumns){if(!drawNativeColumn(r,key))continue;for(const auto& mesh:meshes)append(mesh);}
  for(const auto& [key,tile]:r.horizonMeshes){
   if(!r.horizon.inView(key))continue;
-  if(publishedVolumeColumn(r,key)||(!tile.waterCount&&!tile.lavaCount))continue;
+  if(drawNativeColumn(r,key)||(!tile.waterCount&&!tile.lavaCount))continue;
   if(r.frustumCullingEnabled&&tile.renderBounds.present&&!mayIntersectFrustum(frustum,tile.renderBounds))continue;
-  const float dx=tile.model[12]+7.5f-eye[0],dz=tile.model[14]+7.5f-eye[2];entries.push_back({nullptr,&tile,dx*dx+dz*dz});
+  const float dx=tile.model[12]+7.5f-eye[0],dz=tile.model[14]+7.5f-eye[2];entries.push_back({nullptr,&tile,dx*dx+dz*dz,publishedVolumeColumn(r,key)});
  }
  const auto entryCount=entries.size();if(entryCount==0)return;
  glUseProgram(r.shaderProgram);glUniform1i(r.featureLocation,GL_TRUE);glUniform1i(r.fluidLocation,GL_TRUE);glUniform1i(r.distantLocation,GL_FALSE);setFluidAnimations(r);
  const bool cull=glIsEnabled(GL_CULL_FACE);glDisable(GL_CULL_FACE);
  auto submit=[&](const Entry& entry,bool water){
   if(entry.far){const auto& tile=*entry.far;const auto count=water?tile.waterCount:tile.lavaCount;if(!count)return;
+   if(!r.meshes.empty())glUniform3fv(r.detailMaxLocation,1,
+       entry.fullColumn?r.detailedMin.data():r.detailedMax.data());
    glUniform1i(r.distantLocation,GL_TRUE);glUniform1i(r.exteriorLocation,tile.exteriorHeightfield);
    glUniformMatrix4fv(r.modelLocation,1,GL_FALSE,tile.model.data());glBindVertexArray(tile.vao);
    const auto first=tile.solidCount+(water?tile.lavaCount:0);glDrawElements(GL_TRIANGLES,GLsizei(count),GL_UNSIGNED_INT,reinterpret_cast<void*>(first*sizeof(std::uint32_t)));recordIndexedDraw(counters,count);++counters.horizonTilesSubmitted;counters.horizonTriangles+=count/3;return;

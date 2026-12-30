@@ -24,7 +24,7 @@ bool installStudy(const Recipe &recipe) {
             if (d >= best)
                 continue;
             auto c = column(recipe, recipe.x + x, recipe.z + z);
-            if (c.water == c.height) {
+            if (c.water == c.height && !c.oak.trunk) {
                 best = d;
                 x0 = recipe.x + x;
                 z0 = recipe.z + z;

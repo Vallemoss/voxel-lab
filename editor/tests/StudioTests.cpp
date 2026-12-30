@@ -220,7 +220,7 @@ int main() {
     for (auto &h : barren.zones)
         h.canopy = h.cover = 0;
     auto empty = generate(barren, true);
-    assert(!empty->plants && !empty->trees && empty->blocks == quick->blocks);
+    assert(!empty->plants && !empty->trees && empty->blocks != quick->blocks);
 
     assert(save("runtime.vls", r));
     assert(installStudy(r) && !installStudy(r));

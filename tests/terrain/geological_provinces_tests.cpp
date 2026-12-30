@@ -18,9 +18,9 @@ int run(){
  auto s=terrainPreset(TerrainProfile::Geology,1337);assert(validTerrainSettings(s));
  const char* args[]{"voxel","--world","geology"};auto cmd=parseBenchmarkArguments(3,args);assert(cmd.valid&&cmd.world==TerrainProfile::Geology);
  const char* natural[]{"voxel","--world","natural"};assert(parseBenchmarkArguments(3,natural).world==TerrainProfile::Natural);
- for(unsigned id=1;id<=15;++id){WorldSave save{terrainPreset(static_cast<TerrainProfile>(id),42),{}};auto bytes=encodeWorldSave(save);WorldSave restored;assert(bytes.size()==28&&bytes[4]==1&&bytes[8]==id&&decodeWorldSave(bytes,restored));assert(encodeWorldSave(restored)==bytes);}
+ for(unsigned id=1;id<=16;++id){WorldSave save{terrainPreset(static_cast<TerrainProfile>(id),42),{}};auto bytes=encodeWorldSave(save);WorldSave restored;assert(bytes.size()==28&&bytes[4]==1&&bytes[8]==id&&decodeWorldSave(bytes,restored));assert(encodeWorldSave(restored)==bytes);}
  WorldSave save{s,{}};auto bytes=encodeWorldSave(save);WorldSave unchanged{terrainPreset(TerrainProfile::Classic,1),{}};
- bytes[8]=16;assert(!decodeWorldSave(bytes,unchanged)&&unchanged.settings.profile==TerrainProfile::Classic);
+ bytes[8]=17;assert(!decodeWorldSave(bytes,unchanged)&&unchanged.settings.profile==TerrainProfile::Classic);
  bytes[8]=14;bytes[4]=2;assert(!decodeWorldSave(bytes,unchanged));
  // Whole-range, chunk-column and per-cell readers agree for all versioned profiles.
  for(unsigned id=1;id<=15;++id){auto settings=terrainPreset(static_cast<TerrainProfile>(id),42);
@@ -30,7 +30,8 @@ int run(){
   }
  }
 
- assert(!validTerrainSettings({1337,-200,200,static_cast<TerrainProfile>(16)}));
+ assert(validTerrainSettings({1337,-200,200,TerrainProfile::GeologyV3}));
+ assert(!validTerrainSettings({1337,-200,200,static_cast<TerrainProfile>(17)}));
  for(auto seed:{1337u,42u,2026u}){
   std::set<int> provinces;int low=200,high=-200;
   for(int z=-4096;z<=4096;z+=67)for(int x=-4096;x<=4096;x+=71){auto f=sampleGeologyFields(seed,x,z);int h;auto settings=terrainPreset(TerrainProfile::Geology,seed);assert(sampleTerrainHeight(settings,x,z,h)&&h==f.height);provinces.insert(f.province);low=std::min(low,h);high=std::max(high,h);}

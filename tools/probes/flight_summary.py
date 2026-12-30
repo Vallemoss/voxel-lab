@@ -37,6 +37,20 @@ def summarize(folder):
         if any(not math.isfinite(v) or v < 0 for v in data):
             raise ValueError(name)
         print(f"  {name} p99 {data[math.ceil(.99*len(data))-1]:.3f} max {data[-1]:.3f}")
+    if "ready_px" in frames[0]:
+        directions = ("ready_px", "ready_nx", "ready_pz", "ready_nz")
+        view = int(frames[0]["view_blocks"])
+        for row in frames:
+            if not all(0 < float(row[key]) <= view for key in directions):
+                raise ValueError("Invalid directional range")
+        waits = sorted(float(f["ready_batch_max_s"]) for f in frames if float(f["ready_batch_max_s"]) > 0)
+        if waits:
+            print(f"  batch wait p95 {waits[math.ceil(.95*len(waits))-1]:.3f} route seconds")
+        for key in ("oldest_s", "cancelled", "stale"):
+            print(f"  {key} max {max(float(f[key]) for f in frames):g}")
+        costs = sorted(float(f["host_ms"]) for f in frames)
+        print(f"  host p50 {costs[len(costs)//2]:.2f} p95 {costs[math.ceil(.95*len(costs))-1]:.2f} ms")
+        print(f"  over 16.67 ms {sum(v>16.67 for v in costs)}/{len(costs)}")
     if "completion_ms" in frames[0]:
         waits = sorted(float(f["completion_ms"]) for f in frames if float(f["completion_ms"]) > 0)
         if waits:

@@ -210,7 +210,7 @@ int main(int argc,char* argv[]) {
     if(command.loadWorld && !readWorldSave(*command.loadWorld,loaded)) {
         std::cerr << "Failed to read world save\n";glfwTerminate();return 1;
     }
-    auto terrainSettings = command.loadWorld ? loaded.settings : terrainPreset(command.world.value_or(TerrainProfile::Natural),
+    auto terrainSettings = command.loadWorld ? loaded.settings : terrainPreset(command.world.value_or(TerrainProfile::GeologyV3),
                                                command.seed.value_or(1337));
     World fixtureWorld;
 #ifdef VOXEL_STUDIO_RECIPES
@@ -345,7 +345,7 @@ int main(int argc,char* argv[]) {
     if(recipePath){
         const auto* study=studio::study(terrainSettings);
         sessionContext<<"# recipe="<<sessionFileSignature(recipePath)<<"; origin_x="<<study->originX
-                      <<"; origin_z="<<study->originZ<<"; recipe_schema="<<studio::Recipe::schema<<"\n";
+                      <<"; origin_z="<<study->originZ<<"; recipe_schema="<<studyRecipe.schema<<"\n";
     }
 #endif
     sessionContext<<"# format=voxel-session-v4; timings=raw host milliseconds; swap includes presentation wait\n"

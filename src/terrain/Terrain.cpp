@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "Ore.hpp"
+#include "Oak.hpp"
 #include "TerrainChunk.hpp"
 #ifdef VOXEL_STUDIO_RECIPES
 #include "terrain/recipe/Study.hpp"
@@ -258,8 +259,22 @@ BlockType materialAtDepth(const TerrainSettings& settings, int y, int height) {
 }
 }
 
-// Cache adjacent lattice planes only within this column. No state survives the call.
+// Evaluate one candidate per plot and reject roots on steep or submerged soil.
+static OakColumn woodland(const TerrainSettings& settings,int x,int z){
+    if(settings.profile!=TerrainProfile::GeologyV3)return {};
+    return sampleOak(settings.seed,x,z,[&](int rx,int rz,unsigned roll,int& root){
+        if(roll>=55 || protectedColumn(rx,rz))return false;
+        const auto field=sampleGeologyFields(settings,rx,rz);
+        const int density=std::clamp((field.moisture-36)/2-field.highlandWeight/14,0,55);
+        if(int(roll)>=density || !sampleTerrainHeight(settings,rx,rz,root))return false;
+        const auto soil=sampleGeologySoil(settings,rx,rz,root);
+        return soil.surface==BlockType::Grass && soil.slope<=5;
+    });
+}
+
 bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, TerrainColumn& column) {
+    if(settings.profile==TerrainProfile::GeologyV3)
+        return sampleTerrainRange(settings,base.x,base.z,base.y,column);
 #ifdef VOXEL_STUDIO_RECIPES
     if(studio::study(settings))return sampleTerrainRange(settings,base.x,base.z,base.y,column);
 #endif
@@ -331,7 +346,7 @@ BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& posi
         if(!insideVerticalDomain(position.y))return BlockType::Air;
         if(position.y>height){
             const int waterHeight=isGeologicalTerrain(settings.profile)?geologyWaterHeight(sampleGeologyFields(settings,position.x,position.z),height):natural?SeaLevelY:height;
-            return position.y<=waterHeight?BlockType::Water:BlockType::Air;
+            return position.y<=waterHeight?BlockType::Water:woodland(settings,position.x,position.z).at(position.y);
         }
         const bool surfaceEntry=!natural && isBiomeTerrain(settings.profile) &&
             sampleBiomeFields(settings.seed,position.x,position.z,biomeMode(settings.profile)).entranceCandidate;
@@ -390,8 +405,9 @@ bool sampleTerrainRange(const TerrainSettings& settings,int x,int z,int firstY,s
  const auto soil=isGeologicalTerrain(settings.profile)?sampleGeologySoil(settings,x,z,height):GeologySoil{};
  const int waterHeight=isGeologicalTerrain(settings.profile)?soil.waterHeight:natural?SeaLevelY:height;
  auto top=isGeologicalTerrain(settings.profile)?soil.surface:isBiomeTerrain(settings.profile)?groundSurface(settings,x,z,height):sampleClimate(settings.seed,x,z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
+ const OakColumn tree=last>waterHeight?woodland(settings,x,z):OakColumn{};
  for(int y=first;y<=last;++y){
-  if(y>height){if(y<=waterHeight)output[y-firstY]=BlockType::Water;continue;}
+  if(y>height){output[y-firstY]=y<=waterHeight?BlockType::Water:tree.at(y);continue;}
   output[y-firstY]=isGeologicalTerrain(settings.profile)?embeddedOre(geologySoilLayer(soil,y,height),settings.seed,x,y,z,height):y==height?top:y<=height-4||(natural&&top==BlockType::Stone)?BlockType::Stone:natural&&top==BlockType::Sand?BlockType::Sand:BlockType::Dirt;
  }
  const bool entry=!natural&&isBiomeTerrain(settings.profile)&&sampleBiomeFields(settings.seed,x,z,biomeMode(settings.profile)).entranceCandidate;

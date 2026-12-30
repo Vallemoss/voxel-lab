@@ -4,13 +4,13 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Flight milestone [3.230](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) — V3 drainage follows curved links with shared endpoints, variable widths and small inner bars.
+Flight milestone [3.231](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) — Geology V3 adds oak stands, graded river valleys and slope-dependent soil. Directional fog preserves ready terrain during flight.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
 - A fantasy pixel-art hotbar, faithful floor/wall torches, cached volumetric fire, bounded smoke and animated held-torch light.
 - Occluded skylight, persistent world-anchored sky observations and placed/held RGB emission; diffuse-bounce GI remains planned.
-- Eight crystal veins embedded in smooth Stone across Geology, Geology V2 and Studio recipes. [Ore distribution and art](https://github.com/Vallemoss/voxel-lab/wiki/Surface-Materials-and-Fluids#embedded-crystals).
+- Eight crystal veins embedded in smooth Stone across all Geology profiles and Studio recipes. [Ore distribution and art](https://github.com/Vallemoss/voxel-lab/wiki/Surface-Materials-and-Fluids#embedded-crystals).
 - Reference-derived 16/32/64 block textures and cached exposed-face meshes with tight spatial bounds.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
@@ -19,7 +19,7 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Exact voxel geometry throughout the requested 12–32 chunk visual radius, including caves and translucent water; edge fog follows verified resident coverage.
 - 151 assertion-enabled C++ regression cases across subsystem suites, asset/capture validation and explicit OpenGL integration probes. [Current test matrix](https://github.com/Vallemoss/voxel-lab/wiki/Testing).
 
-The opt-in geological generator uses profile 14 with contextual soil, static watersheds and sparse habitats. [Lighting, coverage and geology](https://github.com/Vallemoss/voxel-lab/wiki/Lighting-Coverage-and-Geology) records its contracts and measured limits.
+The original geological generator uses profile 14 with contextual soil, static watersheds and sparse habitats. [Lighting, coverage and geology](https://github.com/Vallemoss/voxel-lab/wiki/Lighting-Coverage-and-Geology) records its contracts and measured limits.
 
 Checkpoints 3.158–3.160 add collision-safe flight, predictive terrain loading, shared maximum torch level 14, lunar directional shading and bounded native preparation. [Movement and lighting regressions](https://github.com/Vallemoss/voxel-lab/wiki/Movement-and-Lighting-Regressions) retain the tests, performance tradeoffs and unresolved black-face report. Normal gameplay writes bounded schema-v3 session logs under `benchmark-results/sessions/` with raw stalls, 14 stage timings, 23 static metrics and seven motion/daylight fields.
 
@@ -27,7 +27,7 @@ Live native preparation primes at most one vertical column per update; complete 
 
 Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
-Launch the current natural terrain with `.\build\release\voxel.exe --world natural --texture-quality low`. Both --texture-quality and the earlier --textures spelling are accepted; `voxel.exe --help` lists the supported options and world profiles.
+Launch the current terrain with `.\build\release\voxel.exe --world geology-v3 --texture-quality low`. Both --texture-quality and the earlier --textures spelling are accepted; `voxel.exe --help` lists the supported options and world profiles.
 
 The hotbar uses an isolated PNG extracted directly from the approved concept, retaining its frame, ornaments, icons and numbers. Selection and temporary serif name plates are separate GPU sprites; editable GIMP masters stay private in art/.
 
@@ -45,7 +45,7 @@ Current performance/terrain milestone: **3.190**. Exact visibility and water now
 
 Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. The bilingual editor blends three named habitats with climate, octave, soil, river, lake, cave and vegetation controls. Drag sliders for live drafts and release to refine the terrain. Play uses permanent 2x flight with Space to ascend and Shift to descend.
 
-Save a recipe with Ctrl+S. Run `.\build\studio\voxel.exe --studio-recipe studio-projects/biome.vls` for a transient streamed world in the developer build. Tree silhouettes are editor-only placeholders.
+Save a recipe with Ctrl+S. Run `.\build\studio\voxel.exe --studio-recipe studio-projects/biome.vls` for a transient streamed world in the developer build. VLS 3 recipes use oak logs and leaf blocks in both the full preview and the streamed world. Earlier recipes keep the original terrain rules and preview silhouettes.
 
 ```powershell
 cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DVOXEL_BUILD_EDITOR=ON
@@ -90,7 +90,7 @@ Exact geometry is built progressively. Requested distance and completed resident
 
 ## World generation
 
-Use .\build\release\voxel.exe --world natural --seed 1337 to repeat the default landscape. Natural blends the current Plains and Highlands terrain. Use --world plains-v2 or --world highlands-v2 for current biome fixtures; --world reaches preserves the previous signed generator. Older profiles remain available for compatible saves. Heights span Y=-256..+256, with sea reference Y=0. Water uses scheduled source, flow and falling states, seven-block lateral reach, swimming and underwater fog. Lava remains a rendered material; lava flow and entities remain planned. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
+Use .\build\release\voxel.exe --world geology-v3 --seed 1337 --view-distance 32 to explore the default generator at its largest supported view radius. Natural blends the current Plains and Highlands terrain. Use --world plains-v2 or --world highlands-v2 for current biome fixtures; --world reaches preserves the previous signed generator. Older profiles remain available for compatible saves. Heights span Y=-256..+256, with sea reference Y=0. Water uses scheduled source, flow and falling states, seven-block lateral reach, swimming and underwater fog. Lava remains a rendered material; lava flow and entities remain planned. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
 
 Torches require a full opaque floor or wall support. Breaking the support removes its mounted torches. Native Low32 tool art is shared across environment quality tiers. [Hotbar and lighting contracts](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) document controls, limits and regression captures.
 
@@ -141,7 +141,7 @@ The full LICENSE defines the permissions and restrictions. Canonical repository:
 
 Create a local directory with `New-Item -ItemType Directory -Force world-saves`. Run `.\build\release\voxel.exe --save world-saves/first.vlw` and close normally to save. Resume with `--load world-saves/first.vlw --save world-saves/second.vlw`. Choose a new destination each time. Existing files are preserved. Loaded settings override the default profile and cannot be combined with --world or --seed. Position resets to a safe origin spawn. There is no autosave; edited-region cache limits still apply.
 
-The opt-in `--world frontier --seed 1337` profile combines climate, biome-dependent surface materials, hills and caves. New frontier worlds use generator profile 6. Profile 5 remains available to load compatible older saves. The default is now natural; saved profile IDs preserve older sampling rules.
+The opt-in `--world frontier --seed 1337` profile combines climate, biome-dependent surface materials, hills and caves. New frontier worlds use generator profile 6. Profile 5 remains available to load compatible older saves. Saved profile IDs preserve the original sampling rules.
 
 Block and furniture texture tiers are 16/32/64 pixels. Character, equipment and tool tiers are 32/64/128 pixels. Low, Medium and High environment textures are available with --texture-quality low|medium|high (--textures remains an alias). Low remains the default. Character textures are planned separately. Runtime exports use `assets/textures/{low,medium,high}/atlas.png`. GIMP XCF masters stay private under `art/`, including the seamless base materials and the expanded surface assets.
 
@@ -153,12 +153,12 @@ Environment art is packaged as one padded atlas PNG per quality. [Texture atlas 
 
 ## Wide worlds
 
-New games use natural generator profile 11 with block heights in Y=-256..256 and sea reference Y=0. Static water/lava cells and their presentation are available; fluid propagation and entity simulation remain planned. Use --view-distance 12..32, default 12. Nearby voxels retain the bounded editable/collidable window. Distant terrain uses incrementally generated 1/2/4-block heightfield meshes and adaptive horizon fog. Distant caves and overhangs are approximate, and coarse LOD can omit small edits visually. Stored edits remain available when their detailed region is restored. The finite edited-region cache can still refuse shifts when full. F3 reports visual radius, complete rings and pending work. [Contracts and measurements](https://github.com/Vallemoss/voxel-lab/wiki/Wide-Worlds) and the [geography/habitat catalog](https://github.com/Vallemoss/voxel-lab/wiki/Geography-and-Habitats) document this stage.
+New worlds default to Geology V3 (profile 16). The selectable radius is 12–32 chunks, or 192–512 horizontal blocks. Exact voxel meshes extend to the requested boundary as columns become available. F3 reports complete rings and pending work. Nearby simulation and editing use a smaller window. The renderer can retain an extra ring up to 16 MiB without drawing it. The [flight measurements](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) cover warmup, readiness and frame times.
 
 Reproduce runtime camera surveys with `build/release/runtime_benchmark.exe benchmark-results/new-route --warm-lighting --pace60 --events --radius 12 --speed 6 --frames 480`. Use a fresh output directory; `tools/summarize_runtime.py` preserves phase tails, missing GPU samples and coverage-contract differences. These surface-camera surveys include dynamic/static lighting and torch rendering and exclude player physics and HUD. Add `--shaft --world geology --seed 1337 --radius 32 --width 1920 --height 1080 --frames 1800` for the controlled production-physics fall; shaft preparation is outside the timed rows. Read the checkpoint evidence before comparing routes.
 
 Safety fog follows compatible GPU-resident coverage while F3 retains separate desired-LOD readiness; pending LOD upgrades do not hide valid resident terrain.
 
-The experimental `--world geology --seed 1337` selects saved generator profile 14; Natural 11 remains the default and earlier IDs retain their rules. It combines bounded endorheic rivers/basins, context-driven soil and existing sparse vegetation assets. Water is static; dynamic flow, global ocean connectivity and tectonic simulation are outside its scope. Runtime captures accept `--world natural|geology|geology-v2 --seed N` and record profile identity.
+Legacy profiles include Natural (11), Geology (14) and Geology V2 (15). Select them explicitly for older comparisons. Runtime captures accept `--world natural|geology|geology-v2|geology-v3 --seed N` and record the profile. The benchmark default remains Natural for baseline continuity.
 
 Use `landform_survey` for deterministic near/far diagnostic overlays and `geology_survey` for material/depth histograms. `geology_scene_probe OUTPUT basin|ridge 12|32` produces fully prepared 1920x1080 GPU readbacks and scoped draw samples; it excludes world preparation and interactive updates. Read the [checkpoint contracts](https://github.com/Vallemoss/voxel-lab/wiki/Lighting-Coverage-and-Geology) before comparing captures.

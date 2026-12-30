@@ -161,7 +161,7 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
  for(const auto& [key,tile]:r.horizonMeshes) {
   counters.horizonGpuBytes+=tile.bytes;
   if(!r.horizon.inView(key))continue;
-  if(publishedVolumeColumn(r,key))continue;
+  if(drawNativeColumn(r,key))continue;
   Bounds3 bounds=tile.renderBounds;std::array<float,16> fallback;
   const float* model=tile.model.data();
   if(!tile.placementReady){
@@ -172,6 +172,9 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
    std::copy_n(glm::value_ptr(transform),16,fallback.begin());model=fallback.data();
   }
   if(r.frustumCullingEnabled&&bounds.present&&!mayIntersectFrustum(frustum,bounds))continue;
+  // The detailed box only clips columns that still use the region fallback.
+  if(!r.meshes.empty())glUniform3fv(r.detailMaxLocation,1,
+      publishedVolumeColumn(r,key)?r.detailedMin.data():r.detailedMax.data());
   glUniformMatrix4fv(r.modelLocation,1,GL_FALSE,model);
   glUniform1i(r.exteriorLocation,tile.exteriorHeightfield);
   const auto count=tile.splitRanges?tile.solidCount:tile.count;if(!count)continue;
@@ -184,5 +187,5 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
 void releaseHorizonRenderer(RendererState& r) {
  r.horizonWorker.reset();r.horizonInFlight.clear();r.horizonDispatchRevision=0;r.horizonDispatchCursor=0;
  for(auto& [key,tile]:r.horizonMeshes){(void)key;release(tile);}
- r.horizonMeshes.clear();r.horizon={};r.horizonCoverage={};r.horizonInspectionStamp.reset();r.inspectedHorizonSource=r.inspectedNativeSource=nullptr;r.horizonEnabled=false;r.horizonFogEnd=0;
+ r.horizonMeshes.clear();r.horizon={};r.horizonCoverage={};r.horizonInspectionStamp.reset();r.inspectedHorizonSource=r.inspectedNativeSource=nullptr;r.horizonEnabled=false;r.horizonFogEnd=0;r.flight={};
 }

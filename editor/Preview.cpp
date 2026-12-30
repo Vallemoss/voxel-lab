@@ -34,7 +34,7 @@ Snapshot generate(const Recipe &r, bool draft, const std::function<bool()> &canc
                 out->columns[x + n * z] = c;
                 // During a drag the map and live section still include caves.
                 const int stride = draft ? 8 : 1;
-                for (int y = c.water; y >= -256;) {
+                for (int y = c.oak.trunk ? std::max(c.water,c.oak.root+c.oak.trunk+2) : c.water; y >= -256;) {
                     int run = y >= c.height - sampler.roof ? 1 : stride;
                     auto t = cell(sampler, c, wx, y, wz);
                     for (int dy = 0; dy < run && y - dy >= -256; dy++)

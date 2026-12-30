@@ -30,6 +30,13 @@ void box(HorizonMesh &g, float x, float y, float z, float radius, float height, 
 void addHabitatFeatures(Preview &p) {
     const auto &r = p.recipe;
     auto &g = p.geometry;
+    if(r.schema>=3){
+        for(int z=0;z<128;++z)for(int x=0;x<128;++x){
+            const int wx=r.x+x-64,wz=r.z+z-64;
+            auto c=p.step==1?p.columns[x+p.side*z]:column(r,wx,wz);
+            if(c.oak.trunk && !c.oak.dx && !c.oak.dz)++p.trees;
+        }
+    }
     // One candidate per four-block cell. Use the same world positions at both resolutions.
     for (int z = 0; z < 128; z += 4)
         for (int x = 0; x < 128; x += 4) {

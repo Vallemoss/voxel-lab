@@ -15,6 +15,9 @@ int main(int argc,char** argv){
         const int n=pair.second;
         assert(loadAtlasLayers(path.c_str(),n,layers));
         assert(layers.size()==std::size_t(AtlasActiveLayers*n*n*4));
+        int gaps=0;
+        for(int i=0;i<n*n;++i)gaps+=layers[4*(8*n*n+i)+3]==0;
+        assert(gaps>0 && gaps<n*n/4);
         for(int layer=OreLayerBase;layer<AtlasActiveLayers;++layer){
             int changed=0;
             for(int i=0;i<n*n;++i){
@@ -25,7 +28,7 @@ int main(int argc,char** argv){
                     ++changed;
                 }
             }
-            assert(changed>n*n/20&&changed<n*n/2);
+            assert(changed>n*n/2&&changed<=(n-2)*(n-2));
         }
         for(int layer=0;layer<4;++layer){
             auto pixel=[&](int x,int y,int c){return layers[((layer*n+y)*n+x)*4+c];};

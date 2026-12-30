@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cmath>
 namespace studio {
-Column column(const Recipe &r, int x, int z) {
+static Column groundColumn(const Recipe &r, int x, int z) {
     const int shift = (gradientNoise2D(r.seed ^ 0xb91u, x, z, 120) - 32768) * r.bend / 32768;
     const int cross = r.schema>=3 ? (gradientNoise2D(r.seed ^ 0x6a1u, x, z, 210) - 32768) * r.bend / 65536 : 0;
     const auto f = sampleGeologyFields(r.seed, x + cross, z + (r.schema>=3?shift/2:shift), true, r.schema>=3);
@@ -87,11 +87,27 @@ Column column(const Recipe &r, int x, int z) {
             dominant,
             weights};
 }
+Column column(const Recipe &r, int x, int z) {
+    Column c=groundColumn(r,x,z);
+    if(r.schema>=3){
+        c.oak=sampleOak(r.seed,x,z,[&](int rx,int rz,unsigned roll,int& root){
+            const auto site=groundColumn(r,rx,rz);
+            int sum=0,trees=0;
+            for(int i=0;i<3;++i){
+                trees+=site.weights[i]*r.zones[i].canopy;
+                sum+=site.weights[i];
+            }
+            root=site.height;
+            return int(roll)*sum<trees && cell(r,site,rx,root,rz)==BlockType::Grass;
+        });
+    }
+    return c;
+}
 BlockType cell(const Recipe &r, Column c, int x, int y, int z) {
     if (y > 256 || y < -256)
         return BlockType::Air;
     if (y > c.height)
-        return y <= c.water ? BlockType::Water : BlockType::Air;
+        return y <= c.water ? BlockType::Water : c.oak.at(y);
     const int d = c.height - y;
     // Let density reach the dry flanks of ridges without puncturing the surface or the river bed.
     const int reach =
@@ -136,7 +152,7 @@ int plantKind(const Recipe &r, Column c, int x, int z) {
     }
     if (!total)
         return -1;
-    if (int(hash % 500) < trees / total)
+    if (r.schema<3 && int(hash % 500) < trees / total)
         return 5;
     if (int((hash >> 10) % 100) >= ground / total)
         return -1;

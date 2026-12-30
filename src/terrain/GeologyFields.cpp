@@ -38,6 +38,10 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bo
  // Continuous province blends: low rolling foothills and long folded crests, no height bands.
  const int relief=refined?8+int(std::int64_t(ridge)*ridge/NoiseOne*ridge*110/NoiseOne/NoiseOne):18+int(std::int64_t(ridge)*ridge*88/NoiseOne/NoiseOne);
  f.height=refined?44+broad+hills*(128+f.highlandWeight)/256+relief*f.highlandWeight/256:56+broad+hills+relief*f.highlandWeight/256;
+ if(modern){
+  const int spur=(gradientNoise2D(seed^0x3741u,x,z,72)-32768)/2700;
+  f.height+=spur*f.highlandWeight/256;
+ }
  auto cx=divide(x,256),cz=divide(z,256);
  int best=INT32_MAX,basinWaterY=0;std::int64_t bestKey=INT64_MAX,bestSquared=INT64_MAX;
  constexpr int offsets[][2]={{0,0},{1,0},{-1,0},{0,1},{0,-1},{-1,-1},{1,-1},{-1,1},{1,1}};

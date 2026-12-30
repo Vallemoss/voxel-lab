@@ -3,6 +3,7 @@
 
 #pragma once
 #include "Recipe.hpp"
+#include "terrain/Oak.hpp"
 #include "world/Block.hpp"
 namespace studio {
 struct Column {
@@ -10,6 +11,7 @@ struct Column {
     int soil = 4;
     int heat = 0, humidity = 0, inland = 0, zone = 0;
     std::array<int, 3> weights{};
+    OakColumn oak{};
     bool operator==(const Column &) const = default;
 };
 Column column(const Recipe &, int x, int z);

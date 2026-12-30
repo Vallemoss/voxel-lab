@@ -40,7 +40,8 @@ int main(int argc,char** argv){
     if(nightTorch)--argc;
     if(argc<5||argc>6)return 2;
     studio::Recipe recipe;
-    if(!studio::load(argv[1],recipe)||!studio::installStudy(recipe))return 2;
+    if(!studio::load(argv[1],recipe)){std::cerr<<"Invalid recipe\n";return 2;}
+    if(!studio::installStudy(recipe)){std::cerr<<"No valid study origin\n";return 2;}
     const int radius=std::stoi(argv[3]),passes=std::stoi(argv[4]);
     if(radius<12||radius>32||passes<1||passes>50)return 2;
     std::vector<Pose> route;

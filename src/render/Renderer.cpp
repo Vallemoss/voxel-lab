@@ -532,8 +532,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             linear*=illumination;
             // Keep the host rock dark. Only rare crystal pixels have a soft sheen.
             if(material>=74u&&material<=76u){
-                vec3 rock=texture(blockAtlas,vec3(uv,3.0)).rgb;
-                if(any(notEqual(rock,base.rgb)))linear+=base.rgb*base.rgb*.012;
+                float crystal=max(base.g,base.b)-min(base.r,base.g);
+                linear+=base.rgb*base.rgb*.012*smoothstep(.06,.19,crystal);
             }
             base.rgb=mix(linear*12.92,1.055*pow(max(linear,vec3(0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),linear));
         }
@@ -858,7 +858,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
         }
         };
     for(const auto& mesh:renderer.meshes)if(!publishedVolumeColumn(renderer,{mesh.chunk.x,mesh.chunk.z}))submitMesh(mesh);
-    for(const auto& [key,meshes]:renderer.volumeColumns){if(!publishedVolumeColumn(renderer,key))continue;for(const auto& mesh:meshes)submitMesh(mesh);}
+    for(const auto& [key,meshes]:renderer.volumeColumns){if(!drawNativeColumn(renderer,key))continue;for(const auto& mesh:meshes)submitMesh(mesh);}
     if(renderer.horizonEnabled){
         counters.viewDistanceChunks=renderer.horizonCoverage.requested;counters.horizonCoverageChunks=renderer.horizonCoverage.presented;
         counters.horizonPreparedChunks=renderer.horizonCoverage.prepared;counters.horizonFallbackChunks=renderer.horizonCoverage.fallback;

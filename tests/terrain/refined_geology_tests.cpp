@@ -11,6 +11,34 @@
 #include <iostream>
 namespace {int run(){
  const char* args[]{"voxel","--world","geology-v2"};assert(parseBenchmarkArguments(3,args).world==TerrainProfile::GeologyV2);
+ const char* latest[]{"voxel","--world","geology-v3"};
+ assert(parseBenchmarkArguments(3,latest).world==TerrainProfile::GeologyV3);
+ unsigned trunks=0,leaves=0,sites=0,grassy=0;
+ auto modern=terrainPreset(TerrainProfile::GeologyV3,1337);
+ for(int z=-40;z<40;++z)for(int x=-40;x<40;++x){
+    int h=0;
+    assert(sampleTerrainHeight(modern,x,z,h));
+    TerrainColumn column;
+    assert(sampleTerrainColumn(modern,{x,h,z},column));
+    grassy+=column[0]==BlockType::Grass;
+    sites+=sampleGeologySoil(modern,x,z,h).slope<=5;
+    for(int i=1;i<16;++i){
+        const auto b=column[i];
+        if(b!=BlockType::OakLog && b!=BlockType::OakLeaves)continue;
+        trunks+=b==BlockType::OakLog;
+        leaves+=b==BlockType::OakLeaves;
+        BlockType sample;
+        assert(sampleTerrainBlock(modern,{x,h+i,z},sample)&&sample==b);
+        if((b==BlockType::OakLog?trunks:leaves)==1){
+            auto pos=splitBlockPosition({x,h+i,z});
+            Chunk chunk;
+            assert(sampleTerrainChunk(modern,pos.chunk,chunk)==TerrainChunkStatus::Ready);
+            assert(getChunkBlock(chunk,(x%16+16)%16,((h+i)%16+16)%16,(z%16+16)%16)==b);
+        }
+    }
+ }
+ std::cout<<"suitable slope "<<sites<<" grass "<<grassy<<" V3 oak logs "<<trunks<<" leaves "<<leaves<<'\n';
+ assert(sites>0 && grassy>0 && trunks>0 && leaves>trunks);
  unsigned different=0,grass=0,stone=0,wet=0;
  for(auto seed:{1337u,42u,2026u}){auto s=terrainPreset(TerrainProfile::GeologyV2,seed);
   for(int z=-2048;z<=2048;z+=61)for(int x=-2048;x<=2048;x+=67){

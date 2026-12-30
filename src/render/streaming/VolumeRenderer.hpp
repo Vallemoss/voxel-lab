@@ -13,6 +13,8 @@ bool updateVolumeRenderer(RendererState&,const TerrainRegionSet&,GridPosition ce
 bool refreshVolumeFluids(RendererState&,const TerrainRegionSet&,std::span<const GridPosition>);
 bool refreshVolumeEdit(RendererState&,const TerrainRegionSet&,GridPosition block);
 bool publishedVolumeColumn(const RendererState&,HorizonKey);
+// Draw selection is separate from native residency and edit readiness.
+bool drawNativeColumn(const RendererState&,HorizonKey);
 bool volumeWindowReady(const RendererState&,GridPosition center);
 void releaseVolumeRenderer(RendererState&);
 
