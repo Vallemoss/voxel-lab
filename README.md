@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Flight milestone [3.229](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) — V3 channels now meet dry banks at a common elevation.
+Flight milestone [3.230](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) — V3 drainage follows curved links with shared endpoints, variable widths and small inner bars.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

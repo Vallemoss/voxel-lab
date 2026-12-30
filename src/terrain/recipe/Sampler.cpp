@@ -10,7 +10,8 @@
 namespace studio {
 Column column(const Recipe &r, int x, int z) {
     const int shift = (gradientNoise2D(r.seed ^ 0xb91u, x, z, 120) - 32768) * r.bend / 32768;
-    const auto f = sampleGeologyFields(r.seed, x, z + shift, true, r.schema>=3);
+    const int cross = r.schema>=3 ? (gradientNoise2D(r.seed ^ 0x6a1u, x, z, 210) - 32768) * r.bend / 65536 : 0;
+    const auto f = sampleGeologyFields(r.seed, x + cross, z + (r.schema>=3?shift/2:shift), true, r.schema>=3);
     auto climate = [](int value) { return std::clamp(value, 0, 255); };
     const int heat = climate(f.temperature + r.temperature);
     const int humidity = climate(f.moisture + r.moisture);
@@ -59,7 +60,7 @@ Column column(const Recipe &r, int x, int z) {
         // Blend the dry shoulder into the relief with zero derivative at both ends.
         const int crest = f.waterY + 2;
         const int edge = crest;
-        const int span = std::clamp(24 + std::abs(y - crest) / 2, 24, 48);
+        const int span = std::clamp(32 + std::abs(y - crest), 32, 64);
         const int t = std::min(256, (distance - w) * 256 / span);
         const int blend = t * t * (768 - 2 * t) / 65536;
         y = edge + (y - edge) * blend / 256;

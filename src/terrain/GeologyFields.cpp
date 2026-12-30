@@ -40,7 +40,10 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bo
  f.height=refined?44+broad+hills*(128+f.highlandWeight)/256+relief*f.highlandWeight/256:56+broad+hills+relief*f.highlandWeight/256;
  auto cx=divide(x,256),cz=divide(z,256);
  int best=INT32_MAX,basinWaterY=0;std::int64_t bestKey=INT64_MAX,bestSquared=INT64_MAX;
- for(auto d:std::array<std::array<int,2>,5>{{{0,0},{1,0},{-1,0},{0,1},{0,-1}}}){
+ constexpr int offsets[][2]={{0,0},{1,0},{-1,0},{0,1},{0,-1},{-1,-1},{1,-1},{-1,1},{1,1}};
+ int innerBar=0;
+ for(int k=0;k<(modern?9:5);++k){
+  const auto& d=offsets[k];
   auto node=watershedNode(seed,cx+d[0],cz+d[1]);
   // Nodes in neighboring catchments never import a river across the dry divide.
   if(divide(node.cellX,8)!=divide(cx,8)||divide(node.cellZ,8)!=divide(cz,8))continue;
@@ -49,12 +52,29 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bo
   auto parent=watershedNode(seed,node.parentX,node.parentZ);
   const auto vx=parent.x-node.x,vz=parent.z-node.z,len=vx*vx+vz*vz;
   const auto t=len?std::clamp<std::int64_t>(((std::int64_t(x)-node.x)*vx+(std::int64_t(z)-node.z)*vz)*65536/len,0,65536):0;
-  const auto dx=(std::int64_t(x)-node.x)*65536-vx*t,dz=(std::int64_t(z)-node.z)*65536-vz*t;
+  auto dx=(std::int64_t(x)-node.x)*65536-vx*t,dz=(std::int64_t(z)-node.z)*65536-vz*t;
+  int width=modern?300:256,bar=0;
+  if(modern && len){
+   // A quartic lateral bend vanishes with zero derivative at both shared nodes.
+   const auto u=t/256;
+   const auto arch=u*(256-u);
+   const int bend=int(hash(seed^0x69da2u,node.cellX,node.cellZ)%41)-20;
+   const auto offset=bend*arch*arch/4096;
+   const auto norm=std::max(std::abs(vx),std::abs(vz));
+   dx+=vz*offset/norm;
+   dz-=vx*offset/norm;
+   const int rank=int((node.rank*(256-u)+parent.rank*u));
+   width=std::clamp(300-rank/26,224,300);
+   bar=(dx*vz-dz*vx)*bend>0 && std::abs(offset)>7*65536;
+  }
   const auto squared=dx*dx+dz*dz;
-  const int distance=int(std::sqrt(double(squared))/65536.0);
+  // Keep the regional valley unscaled outside the channel.
+  const double radial=std::sqrt(double(squared))/65536.;
+  width=256+(width-256)*smooth(int((46.-radial)*8.))/256;
+  const int distance=int(radial*256/width);
   const auto key=node.cellZ*16777216+node.cellX;
   if(squared<bestSquared||(squared==bestSquared&&key<bestKey)){
-   best=distance;bestSquared=squared;bestKey=key;
+   innerBar=bar;best=distance;bestSquared=squared;bestKey=key;
    // Rounded endpoints agree at confluences; whole-block distance ties would pick
    // incoming segments up to a block above the outgoing river near a junction.
    f.waterY=parent.waterY+int((std::int64_t(node.waterY-parent.waterY)*(65536-t)+32768)/65536);
@@ -84,6 +104,7 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bo
   const int bank=f.waterY+1;
   if(distance<=14)f.height=f.waterY-3+(4*smooth(distance*256/14)+128)/256;
   else if(distance<46)f.height=bank+(f.height-bank)*smooth((distance-14)*256/32)/256;
+  if(innerBar && distance>=6 && distance<=10)++f.height;
  }
  f.height=std::clamp(f.height,-200,200);f.drainageCandidate=best<=14||f.basinDistance<=28;
  f.temperature=std::clamp(100+gradientNoise2D(seed^0x51c17u,x,z,1024)*100/NoiseOne-f.height/2,0,255);
