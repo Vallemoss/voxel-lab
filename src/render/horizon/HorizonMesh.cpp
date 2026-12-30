@@ -3,6 +3,10 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "HorizonMesh.hpp"
+#ifdef VOXEL_STUDIO_RECIPES
+#include "terrain/recipe/Study.hpp"
+#endif
+
 #include "render/materials/BlockMaterials.hpp"
 #include "terrain/TerrainChunk.hpp"
 #include "terrain/GeologySoil.hpp"
@@ -55,6 +59,11 @@ bool sampleHorizonColumn(const TerrainSettings& settings,int x,int z,HorizonColu
    }
   if(hasSignedTerrain(settings.profile))top=std::min(top,WorldMaximumY);
  }
+
+#ifdef VOXEL_STUDIO_RECIPES
+ if(auto s=studio::study(settings))top=std::max(top,s->sample(x,z).water);
+ else
+#endif
  if(isGeologicalTerrain(settings.profile))top=std::max(top,geologyWaterHeight(sampleGeologyFields(settings,x,z),top));
  else if(isLandscapeTerrain(settings.profile))top=std::max(top,SeaLevelY);
  int y=top;

@@ -93,14 +93,42 @@ const char* obstacleLabel(CollisionStatus status) {
 
 } // namespace
 
+
+#ifdef VOXEL_STUDIO_RECIPES
+#include "terrain/recipe/Study.hpp"
+#endif
 int main(int argc,char* argv[]) {
+#ifdef VOXEL_STUDIO_RECIPES
+    const char* recipePath = nullptr;
+    bool studyProbe = false;
+    if(argc>=3 && (std::string_view(argv[1])=="--studio-recipe" || std::string_view(argv[1])=="--studio-check")){
+        studyProbe = std::string_view(argv[1])=="--studio-check";
+        recipePath = argv[2];
+        argc-=2;
+        argv+=2;
+    }
+#endif
+
     const auto command=parseBenchmarkArguments(argc,argv);
+#ifdef VOXEL_STUDIO_RECIPES
+    studio::Recipe studyRecipe;
+    if(recipePath && (!command.valid || command.world || command.loadWorld || command.saveWorld ||
+        command.seed || command.enabled || !studio::load(recipePath,studyRecipe) || !studio::installStudy(studyRecipe))){
+        std::cerr<<"Expected a valid Studio recipe with dry land and no save, world, seed or benchmark overrides.\n";
+        return 2;
+    }
+#endif
+
     if (!command.valid) {
         std::cerr << "Invalid arguments: " << command.error
                   << "\nRun voxel.exe --help for usage.\n";
         return 2;
     }
     if (command.help) {
+#ifdef VOXEL_STUDIO_RECIPES
+        std::cout<<"Developer build: --studio-recipe PATH as the first option\n";
+#endif
+
         std::cout
             << "Usage: voxel.exe [options]\n"
             << "  --world geology-v2|geology|natural|plains-v2|highlands-v2|wilds|plains|highlands|\n"
@@ -143,6 +171,10 @@ int main(int argc,char* argv[]) {
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
     glfwWindowHint(GLFW_DEPTH_BITS, 24);
+#ifdef VOXEL_STUDIO_RECIPES
+    if(studyProbe)glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
+#endif
+
     GLFWwindow* window = glfwCreateWindow(960, 540, "Voxel Lab", nullptr, nullptr);
 
     if (window == nullptr) {
@@ -177,9 +209,17 @@ int main(int argc,char* argv[]) {
     if(command.loadWorld && !readWorldSave(*command.loadWorld,loaded)) {
         std::cerr << "Failed to read world save\n";glfwTerminate();return 1;
     }
-    const auto terrainSettings = command.loadWorld ? loaded.settings : terrainPreset(command.world.value_or(TerrainProfile::Natural),
+    auto terrainSettings = command.loadWorld ? loaded.settings : terrainPreset(command.world.value_or(TerrainProfile::Natural),
                                                command.seed.value_or(1337));
     World fixtureWorld;
+#ifdef VOXEL_STUDIO_RECIPES
+    if(recipePath){
+        terrainSettings={studyRecipe.seed,-220,230,TerrainProfile::GeologyV2};
+        const auto* study=studio::study(terrainSettings);
+        std::cout<<"Study origin: "<<study->originX<<", "<<study->originZ<<'\n';
+    }
+#endif
+
     TerrainStream stream(terrainSettings);
     TerrainStream* terrain = terrainGameplay ? &stream : nullptr;
     World& world = terrain ? stream.regions.active : fixtureWorld;
@@ -280,6 +320,10 @@ int main(int argc,char* argv[]) {
     StatsOverlay overlay;
     HotbarOverlay hotbarOverlay;
     if(!hotbarOverlay.initialize()){detachInput(window,input);shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
+#ifdef VOXEL_STUDIO_RECIPES
+    if(studyProbe)glfwSetWindowShouldClose(window,GLFW_TRUE);
+#endif
+
     TorchRenderer torches;
     bool torchSceneDirty=true;
     LocalLighting localLighting;

@@ -10,6 +10,8 @@
 #error "Studio tests require assertions"
 #endif
 #include "Preview.hpp"
+#include "terrain/recipe/Study.hpp"
+#include "terrain/TerrainChunk.hpp"
 #include "Worker.hpp"
 #include "History.hpp"
 #include "Play.hpp"
@@ -218,4 +220,25 @@ int main() {
         h.canopy = h.cover = 0;
     auto empty = generate(barren, true);
     assert(!empty->plants && !empty->trees && empty->blocks == quick->blocks);
+
+    assert(save("runtime.vls", r));
+    assert(installStudy(r) && !installStudy(r));
+    TerrainSettings settings{r.seed, -220, 230, TerrainProfile::GeologyV2};
+    auto runtime = study(settings);
+    assert(runtime && !study(terrainPreset(TerrainProfile::GeologyV2, r.seed)));
+    assert(runtime->sample(0, 0).height == runtime->sample(0, 0).water);
+    for (int z = 0; z < 128; z += 7)
+        for (int x = 0; x < 128; x += 7) {
+            int rx = x - 64 + r.x - runtime->originX, rz = z - 64 + r.z - runtime->originZ;
+            std::array<BlockType, 513> blocks;
+            assert(sampleTerrainRange(settings, rx, rz, -256, blocks));
+            for (int y = -256; y <= 256; y++)
+                assert(blocks[y + 256] == full->at(x, y, z));
+            TerrainColumn slice;
+            assert(sampleTerrainColumn(settings, {rx, -5, rz}, slice));
+            for (int i = 0; i < 16; ++i)
+                assert(slice[i] == blocks[i + 251]);
+            BlockType type;
+            assert(sampleTerrainBlock(settings, {rx, 7, rz}, type) && type == blocks[263]);
+        }
 }

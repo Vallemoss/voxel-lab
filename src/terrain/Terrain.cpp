@@ -3,6 +3,10 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "TerrainChunk.hpp"
+#ifdef VOXEL_STUDIO_RECIPES
+#include "terrain/recipe/Study.hpp"
+#endif
+
 #include "Climate.hpp"
 #include "LandscapeFields.hpp"
 #include "GeologyFields.hpp"
@@ -146,6 +150,10 @@ BiomeMode biomeMode(TerrainProfile profile) {
 }
 }
 bool sampleTerrainHeight(const TerrainSettings& settings,int x,int z,int& height) {
+#ifdef VOXEL_STUDIO_RECIPES
+    if(auto s=studio::study(settings)){height=s->sample(x,z).height;return true;}
+#endif
+
     if (!validTerrainSettings(settings)) return false;
     if (settings.minimumSurfaceY==settings.maximumSurfaceY) {
         height=settings.minimumSurfaceY;return true;
@@ -250,6 +258,10 @@ BlockType materialAtDepth(const TerrainSettings& settings, int y, int height) {
 
 // Cache adjacent lattice planes only within this column. No state survives the call.
 bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, TerrainColumn& column) {
+#ifdef VOXEL_STUDIO_RECIPES
+    if(studio::study(settings))return sampleTerrainRange(settings,base.x,base.z,base.y,column);
+#endif
+
     int height = 0;
     if (!sampleTerrainHeight(settings,base.x,base.z,height)) return false;
     column.fill(BlockType::Air);
@@ -308,6 +320,10 @@ bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, Ter
 }
 
 BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& position, int height) {
+#ifdef VOXEL_STUDIO_RECIPES
+    if(auto s=studio::study(settings))return s->block(position.x,position.y,position.z);
+#endif
+
     if(hasSignedTerrain(settings.profile)) {
         const bool natural=isLandscapeTerrain(settings.profile);
         if(!insideVerticalDomain(position.y))return BlockType::Air;
@@ -351,6 +367,15 @@ bool sampleTerrainBlock(const TerrainSettings& settings,const GridPosition& posi
 bool sampleTerrainRange(const TerrainSettings& settings,int x,int z,int firstY,std::span<BlockType> output) {
  const auto lastWide=std::int64_t(firstY)+std::int64_t(output.size())-1;
  if(output.empty()||output.size()>513||lastWide>INT32_MAX||lastWide<INT32_MIN||!validTerrainSettings(settings))return false;
+#ifdef VOXEL_STUDIO_RECIPES
+ if(auto s=studio::study(settings)){
+  const auto c=s->sample(x,z);
+  const int wx=s->wx(x),wz=s->wz(z);
+  for(std::size_t i=0;i<output.size();++i)output[i]=studio::cell(s->recipe,c,wx,firstY+int(i),wz);
+  return true;
+ }
+#endif
+
  int height=0;if(!sampleTerrainHeight(settings,x,z,height))return false;
  if(!hasSignedTerrain(settings.profile)){
   for(std::size_t i=0;i<output.size();++i)output[i]=terrainLayer(settings,{x,int(std::int64_t(firstY)+i),z},height);

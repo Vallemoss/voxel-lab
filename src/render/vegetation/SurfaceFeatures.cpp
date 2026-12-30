@@ -3,6 +3,10 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "SurfaceFeatures.hpp"
+#ifdef VOXEL_STUDIO_RECIPES
+#include "terrain/recipe/Study.hpp"
+#endif
+
 #include "render/SceneSpace.hpp"
 #include "terrain/GeologyHabitat.hpp"
 #include <cmath>
@@ -54,14 +58,27 @@ std::array<std::vector<PlantInstance>,5> gatherSurfacePlants(const TerrainRegion
  const int z0=int(std::floor((cz-radius)/4.0)),z1=int(std::floor((cz+radius)/4.0));
  if(placements){for(auto it=placements->cells.begin();it!=placements->cells.end();)if(it->first[0]<x0||it->first[0]>x1||it->first[1]<z0||it->first[1]>z1)it=placements->cells.erase(it);else ++it;}
  for(int tz=z0;tz<=z1;++tz)for(int tx=x0;tx<=x1;++tx){
-  const auto hash=mix(source.settings.seed^std::uint32_t(tx)*0x9e3779b9u^std::uint32_t(tz)*0x85ebca6bu);if(hash&1)continue;
-  int x=tx*4+int((hash>>4)&3),z=tz*4+int((hash>>8)&3);if((x-cx)*(x-cx)+(z-cz)*(z-cz)>radius*radius)continue;
+  const auto hash=mix(source.settings.seed^std::uint32_t(tx)*0x9e3779b9u^std::uint32_t(tz)*0x85ebca6bu);
+#ifdef VOXEL_STUDIO_RECIPES
+  auto study=studio::study(source.settings);
+  if(!study)
+#endif
+  if(hash&1)continue;
+  int x=tx*4+int((hash>>4)&3),z=tz*4+int((hash>>8)&3);
+#ifdef VOXEL_STUDIO_RECIPES
+  if(study){x=tx*4;z=tz*4;}
+#endif
+  if((x-cx)*(x-cx)+(z-cz)*(z-cz)>radius*radius)continue;
   std::optional<PlantPlacement> placement;bool found=false;
   if(placements)if(auto it=placements->cells.find({tx,tz});it!=placements->cells.end()){placement=it->second;found=true;++placements->hits;}
   if(!found){
    int height;if(!sampleTerrainHeight(source.settings,x,z,height)||std::abs(height-eye[1])>160)continue;
-   const int habitat=isGeologicalTerrain(source.settings.profile)?geologyPlantKind(source.settings.seed,x,z,height,hash,isRefinedGeology(source.settings.profile)):0;
-   if(habitat>=0&&readTerrainVisualCell(source,{x,height,z},height)==BlockType::Grass&&readTerrainVisualCell(source,{x,height+1,z},height)==BlockType::Air&&readTerrainVisualCell(source,{x,height+2,z},height)==BlockType::Air){
+   const int habitat=
+#ifdef VOXEL_STUDIO_RECIPES
+    study?studio::plantKind(study->recipe,study->sample(x,z),study->wx(x),study->wz(z)):
+#endif
+    isGeologicalTerrain(source.settings.profile)?geologyPlantKind(source.settings.seed,x,z,height,hash,isRefinedGeology(source.settings.profile)):0;
+   if(habitat>=0&&habitat<5&&readTerrainVisualCell(source,{x,height,z},height)==BlockType::Grass&&readTerrainVisualCell(source,{x,height+1,z},height)==BlockType::Air&&readTerrainVisualCell(source,{x,height+2,z},height)==BlockType::Air){
     unsigned choice=(hash>>20)&31,kind=isGeologicalTerrain(source.settings.profile)?unsigned(habitat):choice<26?0:choice<31?1:2+(hash>>25)%3;
     auto origin=worldToRenderPoint({x+((hash>>12)&15)/64.0-.12,height+.5,z+((hash>>16)&15)/64.0-.12});
     placement=PlantPlacement{kind,height,{float(origin[0]),float(origin[1]),float(origin[2])}};
