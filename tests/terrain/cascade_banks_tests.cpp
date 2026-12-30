@@ -10,7 +10,7 @@
 #include <iostream>
 
 namespace {
-void checkBanks(unsigned seed,int centerX,int centerZ){
+void checkBanks(unsigned seed,int centerX,int centerZ,int bottom=0){
     World world;
     const auto settings=terrainPreset(TerrainProfile::GeologyV8,seed);
     for(int ry=0;ry<2;++ry)assert(ensureRegion(world,{0,ry,0}));
@@ -21,7 +21,7 @@ void checkBanks(unsigned seed,int centerX,int centerZ){
         auto f=sampleGeologyFields(settings,wx,wz);
         dry[x][z]=!f.drainageCandidate;
         std::array<BlockType,64> column;
-        assert(sampleTerrainRange(settings,wx,wz,0,column));
+        assert(sampleTerrainRange(settings,wx,wz,bottom,column));
         for(int y=0;y<64;++y){
             count+=isWater(column[y]);
             if(column[y]!=BlockType::Air)assert(setBlock(world,x,y,z,column[y]));
@@ -37,7 +37,7 @@ void checkBanks(unsigned seed,int centerX,int centerZ){
         for(auto& change:step.changes){
             const auto p=change.position;
             if(dry[p.x][p.z] && isWater(change.after)){
-                if(!spills)std::cout<<"spill in seed "<<seed<<" at "<<centerX+p.x-16<<","<<p.y<<","<<centerZ+p.z-16<<std::endl;
+                if(!spills)std::cout<<"spill in seed "<<seed<<" at "<<centerX+p.x-16<<","<<p.y+bottom<<","<<centerZ+p.z-16<<std::endl;
                 ++spills;
             }
         }
@@ -66,7 +66,8 @@ int run(){
     checkBanks(1337,-475,617);
     checkBanks(1337,527,-274);
     checkBanks(5,-506,-855);
-    int windows=0,rapids=0;
+    checkBanks(11,430,949); // A cave formerly punctured the porous seam.
+    int windows=0,rapids=0,upper=0;
     for(unsigned seed=0;seed<12;++seed){
         const drainage::Network net(seed);
         auto checkRotated=[&](int x,int z){
@@ -81,6 +82,21 @@ int run(){
             const auto& reach=net.streams[i];
             checkRotated(int(std::round(net.center(i,reach.start))),reach.start-5);
             ++windows;
+            // Include the buried seam, the upper spillway and the far shore.
+            int sx=int(std::round(net.center(i,reach.start))),sz=reach.start-35;
+            for(unsigned j=0;j<net.rotation;++j){int t=sx;sx=-sz;sz=t;}
+            const auto center=sampleGeologyFields(terrainPreset(TerrainProfile::GeologyV8,seed),sx,sz);
+            if(center.lake){
+                for(int up:{22,36,49}){
+                    int x=int(std::round(net.center(i,reach.start))),z=reach.start-up;
+                    for(unsigned j=0;j<net.rotation;++j){int t=x;x=-z;z=t;}
+                    checkBanks(seed,x,z,std::max(0,center.waterY-48));
+                    ++upper;
+                }
+            }else{
+                checkRotated(int(std::round(net.center(i,reach.start))),reach.start-20);
+                ++upper;
+            }
             if(seed>=8)continue;
             for(int z=drainage::seaReach-200;z>=reach.start;z-=204){
                 if(z>reach.end)continue;
@@ -89,7 +105,8 @@ int run(){
             }
         }
     }
-    std::cout<<windows<<" headwaters, "<<rapids<<" riffles and 7 fixed reaches passed"<<std::endl;
+    assert(upper>windows);
+    std::cout<<upper<<" upper windows, "<<windows<<" headwaters, "<<rapids<<" riffles and 8 fixed reaches passed"<<std::endl;
     return 0;
 }
 const bool registered=test_harness::add("cascade_banks",run);

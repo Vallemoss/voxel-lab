@@ -114,7 +114,8 @@ void feedSpring(GeologyFields& f,const drainage::Headwater& h,SpringSize size){
  const double width=h.lithology==0?.75:1.2+.65*size.discharge+h.recharge/96.;
  const double dist=std::hypot(side/width,(run-.6*length)/(.48*length));
  const bool neck=f.springVent || (run<=length*.65 && side<=1.05);
- if((dist>1.6 && !neck && !(run<length && side<=3)) || run>length+4)return;
+ // Cover at least one dry neighbour even at the narrow, curved tip.
+ if(side>width+3. || run>length+4)return;
  f.sealY=h.table-12;
  f.sourceZone=true;
  if(run<=1 && !f.springVent)return;
