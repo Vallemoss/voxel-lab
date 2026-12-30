@@ -61,7 +61,10 @@ static Column groundColumn(const Recipe &r, int x, int z) {
         int floor=f.height+(y-f.height)*blend/32;
         if(!f.ocean && !f.drainageCandidate && edge>=0){
             floor=std::max(floor,std::min(0,(96-f.coastDistance)/3));
-            if(!f.sourceZone && edge<4)floor=std::max(floor,f.waterY+1);
+            if(!f.sourceZone && edge<32 && r.springs.adaptive){
+                const int shelf=f.waterY+1+edge/9;
+                floor=std::max(floor,shelf-edge*edge*edge/800);
+            }else if(!f.sourceZone && edge<4)floor=std::max(floor,f.waterY+1);
         }
         if(!f.sourceZone&&!f.ocean&&!f.wetRock&&!f.springVent && edge<0)
             floor=std::min(floor,f.waterY-std::max(1,r.depth+std::min(0,-edge-3)));

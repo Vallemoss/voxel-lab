@@ -215,13 +215,14 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bo
    const int depth=std::max(2,1+std::min(6,int(-route.bank*.55)));
    f.height=std::min(f.height,f.waterY-depth);
   }else if(route.bank<96 && !f.ocean){
-   const int bank=f.waterY+int(route.bank*.17);
+   // Carry the freeboard into the valley blend so the outer bank never drops off a levee.
+   const int bank=f.waterY+(mountain && rules->adaptive?1+int(route.bank*.12):int(route.bank*.17));
    f.height=bank+(f.height-bank)*smooth(int(route.bank*256/96))/256;
   }
   if(route.shoulder>0 && !f.ocean)
    f.height=std::max(f.height,std::min(uncut,f.waterY+route.shoulder));
   // A dry shoulder must reach the upstream level even across a diagonal step.
-  if(mountain && route.bank>=0 && route.bank<4 && !f.ocean)
+  if(mountain && !rules->adaptive && route.bank>=0 && route.bank<4 && !f.ocean)
    f.height=std::max(f.height,f.waterY+1+int(route.bank*.4));
   if(mountain && !f.ocean && route.bank>=0 && route.bank<3)
    f.sealY=f.waterY-9;
@@ -312,7 +313,7 @@ GeologyFields sampleGeologyFields(const TerrainSettings& s,int x,int z){
  struct Entry {std::uint32_t seed=0;int x=0,z=0;bool valid=false;int springs=0;GeologyFields fields;};
  thread_local std::array<Entry,32*32> cache;
  auto& slot=cache[(unsigned(x)&31u)+32*(unsigned(z)&31u)];
- const int springs=s.profile==TerrainProfile::GeologyV7?3:s.profile==TerrainProfile::GeologyV6?2:s.profile==TerrainProfile::GeologyV5?1:0;
+ const int springs=s.profile==TerrainProfile::GeologyV8?4:s.profile==TerrainProfile::GeologyV7?3:s.profile==TerrainProfile::GeologyV6?2:s.profile==TerrainProfile::GeologyV5?1:0;
  if(!slot.valid || slot.springs!=springs || slot.x!=x || slot.z!=z || slot.seed!=s.seed){
   slot={s.seed,x,z,true,springs,sampleGeologyFields(s.seed,x,z,true,true,true,springs!=0,springRules(springs),springs==2)};
  }

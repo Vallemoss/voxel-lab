@@ -15,9 +15,9 @@ inline constexpr std::uint32_t TerrainAlgorithmVersion=1;
 inline constexpr int TerrainLatticeSpacing=16;
 inline constexpr int TerrainMaximumSurfaceY=31;
 
-enum class TerrainProfile : std::uint32_t { Classic = 1, Uplands = 2, Strata = 3, Hollows = 4, FrontierLegacy = 5, Frontier = 6, Reaches = 7, Wilds = 8, Plains = 9, Highlands = 10, Natural = 11, Meadow = 12, Crags = 13, Geology = 14, GeologyV2 = 15, GeologyV3 = 16, GeologyV4 = 17, GeologyV5 = 18, GeologyV6 = 19, GeologyV7 = 20 };
+enum class TerrainProfile : std::uint32_t { Classic = 1, Uplands = 2, Strata = 3, Hollows = 4, FrontierLegacy = 5, Frontier = 6, Reaches = 7, Wilds = 8, Plains = 9, Highlands = 10, Natural = 11, Meadow = 12, Crags = 13, Geology = 14, GeologyV2 = 15, GeologyV3 = 16, GeologyV4 = 17, GeologyV5 = 18, GeologyV6 = 19, GeologyV7 = 20, GeologyV8 = 21 };
 
-inline constexpr bool hasCoast(TerrainProfile p){return p==TerrainProfile::GeologyV4||p==TerrainProfile::GeologyV5||p==TerrainProfile::GeologyV6||p==TerrainProfile::GeologyV7;}
+inline constexpr bool hasCoast(TerrainProfile p){return p==TerrainProfile::GeologyV4||p==TerrainProfile::GeologyV5||p==TerrainProfile::GeologyV6||p==TerrainProfile::GeologyV7||p==TerrainProfile::GeologyV8;}
 inline constexpr bool hasOakStands(TerrainProfile p){return p==TerrainProfile::GeologyV3||hasCoast(p);}
 inline constexpr bool isRefinedGeology(TerrainProfile p){return p==TerrainProfile::GeologyV2||hasOakStands(p);}
 inline constexpr bool isGeologicalTerrain(TerrainProfile p){return p==TerrainProfile::Geology||isRefinedGeology(p);}

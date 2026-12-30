@@ -12,7 +12,7 @@
 namespace {
 void checkBanks(unsigned seed,int centerX,int centerZ){
     World world;
-    const auto settings=terrainPreset(TerrainProfile::GeologyV7,seed);
+    const auto settings=terrainPreset(TerrainProfile::GeologyV8,seed);
     for(int ry=0;ry<2;++ry)assert(ensureRegion(world,{0,ry,0}));
     bool dry[32][32]{};
     int count=0;
@@ -45,7 +45,7 @@ void checkBanks(unsigned seed,int centerX,int centerZ){
     assert(!spills && sim.queued()==0);
 }
 int run(){
-    const auto profile=terrainPreset(TerrainProfile::GeologyV7,1337);
+    const auto profile=terrainPreset(TerrainProfile::GeologyV8,1337);
     for(auto site:{GridPosition{-468,0,-926},GridPosition{-428,0,-795}}){
         const auto f=sampleGeologyFields(profile,site.x,site.z);
         assert(f.sourceZone && f.fallKind==0);

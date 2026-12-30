@@ -15,7 +15,7 @@ void trace(const drainage::Network& net,int id,const TerrainSettings& settings){
     int x=int(std::round(net.center(id,c.start)));
     int previous=INT32_MAX;
     auto visit=[&](int u,int v){
-        const int expected=settings.profile==TerrainProfile::GeologyV7?drainage::cascadeLevel(v):drainage::level(v);
+        const int expected=settings.profile>=TerrainProfile::GeologyV7?drainage::cascadeLevel(v):drainage::level(v);
         for(unsigned j=0;j<net.rotation;j++){int tmp=u;u=-v;v=tmp;}
         auto f=sampleGeologyFields(settings,u,v);
         assert(f.waterY<=previous && f.height<f.waterY);
@@ -100,6 +100,7 @@ int run(){
             trace(net,i,terrainPreset(TerrainProfile::GeologyV5,seed));
             trace(net,i,terrainPreset(TerrainProfile::GeologyV6,seed));
             trace(net,i,terrainPreset(TerrainProfile::GeologyV7,seed));
+            trace(net,i,terrainPreset(TerrainProfile::GeologyV8,seed));
             checkSource(net,i,seed);
             ++sources;
             const auto& c=net.streams[i];

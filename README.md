@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.259](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Measure dry bank reversals along six seeded rivers.
+World milestone [3.260](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Blend contained banks into valley floors in Geology V8.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

@@ -30,13 +30,17 @@ int inspectBanks(TerrainProfile profile){
         }
     }
     std::cout<<"bank sections "<<sections<<" pairs "<<checks<<" dips "<<dips<<std::endl;
-    return checks<10000?16:0;
+    return checks<10000 || (profile==TerrainProfile::GeologyV8 && dips*100>checks)?16:0;
 }
 
 int main(int argc,char** argv){
-    if(argc==2 && std::string_view(argv[1])=="--banks")return inspectBanks(TerrainProfile::GeologyV7);
-    if(argc>2 || (argc==2 && std::string_view(argv[1])!="--legacy"))return 13;
-    const auto profile=argc==2?TerrainProfile::GeologyV6:TerrainProfile::GeologyV7;
+    if(argc==2 && std::string_view(argv[1])=="--banks"){
+        if(int result=inspectBanks(TerrainProfile::GeologyV7))return result;
+        return inspectBanks(TerrainProfile::GeologyV8);
+    }
+    if(argc>2 || (argc==2 && std::string_view(argv[1])!="--legacy" && std::string_view(argv[1])!="--v7"))return 13;
+    const auto profile=argc==1?TerrainProfile::GeologyV8:
+        std::string_view(argv[1])=="--legacy"?TerrainProfile::GeologyV6:TerrainProfile::GeologyV7;
     int maxDrop=0;
     int eligible=0;int kinds[5]{};
     bool shown[5]{};
@@ -58,7 +62,7 @@ int main(int argc,char** argv){
                          <<" z "<<z+dz*6<<" base "<<f.waterY<<std::endl;
                 shown[lip.fallKind]=true;
             }
-            if(lip.fallKind && profile==TerrainProfile::GeologyV7){
+            if(lip.fallKind && profile>=TerrainProfile::GeologyV7){
                 auto support=drainage::sample(seed,x,z,true).head.support;
                 if(support<24)return 14;
                 auto vent=sampleGeologyFields(terrainPreset(profile,seed),x+dx*18,z+dz*18);
