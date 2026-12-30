@@ -51,6 +51,7 @@ int main(int argc,char** argv){
     int fractured=0,porous=0;
     int pools[3]{},surface[3]{};
     int changedShore=0, fitted=0;
+    int hanging=0;
     int seeps=0;
     int perched=0;
     int branches=0;
@@ -154,6 +155,12 @@ int main(int argc,char** argv){
                              <<" z "<<z+(radius+1)*dz<<" y "<<f.waterY<<std::endl;
                 }
                 if(!index)continue;
+            }
+            if(lip.hanging){
+                auto settings=terrainPreset(profile,seed);
+                auto pool=sampleGeologyFields(settings,x+dx*3,z+dz*3);
+                if(net.streams[i].parent<0 || pool.height>=f.waterY-BasinSprings.plunge)return 43;
+                ++hanging;
             }
             eligible+=lip.fallKind!=0;
             if(lip.drainageCandidate && lip.waterY<f.waterY)return 2;
@@ -268,6 +275,8 @@ int main(int argc,char** argv){
         if(!seeps)return 38;
         std::cout<<"lake-fed contours "<<fitted<<" changed columns "<<changedShore<<std::endl;
         if(!changedShore)return 40;
+        std::cout<<"hanging falls "<<hanging<<std::endl;
+        if(!hanging)return 44;
     }
     if(profile>=TerrainProfile::GeologyV8){
         std::cout<<"lake-fed "<<lakes<<std::endl;

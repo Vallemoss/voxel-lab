@@ -140,6 +140,9 @@ int run(){
     checkBanks(1337,-475,617);
     checkBanks(1337,527,-274);
     checkBanks(5,-506,-855);
+    checkBanks(1,497,834); // Roof over a perched outlet.
+    checkBanks(3,553,880); // Contact between two source catchments.
+    checkBanks(1,604,772); // Outer edge of a shallow seep.
     checkBanks(11,430,949); // A cave formerly punctured the porous seam.
     int windows=0,rapids=0,upper=0;
     for(unsigned seed=0;seed<12;++seed){
@@ -180,7 +183,7 @@ int run(){
         }
     }
     assert(upper>windows);
-    std::cout<<upper<<" upper windows, "<<windows<<" headwaters, "<<rapids<<" riffles and 8 fixed reaches passed"<<std::endl;
+    std::cout<<upper<<" upper windows, "<<windows<<" headwaters, "<<rapids<<" riffles and 11 fixed reaches passed"<<std::endl;
     return 0;
 }
 const bool registered=test_harness::add("cascade_banks",run);

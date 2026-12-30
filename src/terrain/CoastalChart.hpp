@@ -12,6 +12,7 @@ namespace drainage {
 int rockSupport(unsigned seed,int x,int z,int table);
 struct Catchment {
     int moisture=0, relief=0, aspect=0, lakeFloor=0, inlet=0, saddle=0;
+    bool tributary=false;
 };
 int uncutHeight(unsigned seed,int x,int z);
 
@@ -23,6 +24,7 @@ struct Headwater {
     int rise=0,rock=0,support=0;
     int recharge=0, lithology=0, lakeSupport=0;
     Catchment basin{};
+    bool contactSafe=true;
 };
 int shoulderRise(const Headwater&,const SpringRules&,double bank);
 struct Sample {
@@ -94,6 +96,7 @@ struct Chart {
             // Approximate local contributing terrain with a fan of uphill samples.
             // The chart owns this work so sampling a voxel never retraces a slope.
             Catchment basin;
+            basin.tributary=c.parent>=0;
             if(lakeSupport>0){
                 const auto p=point(35);
                 basin.lakeFloor=uncutHeight(seed,p[0],p[1]);
@@ -155,6 +158,7 @@ struct Chart {
         }
         if(headwaters){
             double best=rules && rules->adaptive?64.*64.:32.*32.;
+            double second=96.*96.;
             for(const auto& source:springs[cell(z)*side+cell(x)]){
                 double u=x-source.x,v=source.z-z,d2=u*u+v*v;
                 if(d2>=96.*96.)continue;
@@ -163,8 +167,12 @@ struct Chart {
                 if(rules && rules->catchments)h.recharge=h.basin.moisture;
                 // Only the nearest vent owns water, but every slope contributes.
                 if(rules && s.bank>0)s.shoulder=std::max(s.shoulder,shoulderRise(h,*rules,s.bank));
-                if(d2<best){best=d2;s.head=h;}
+                if(d2<best){second=best;best=d2;s.head=h;}
+                else second=std::min(second,d2);
             }
+            // Leave a solid wall at the bisector between neighbouring sources.
+            if(rules && rules->catchments && second<64.*64.)
+                s.head.contactSafe=std::sqrt(second)-std::sqrt(best)>3.;
         }
         return s;
     }

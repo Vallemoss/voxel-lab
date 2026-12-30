@@ -61,13 +61,19 @@ bool waterfall(GeologyFields& f,const drainage::Headwater& h,const SpringRules& 
  const bool inlet=up>crest && up<=17 && (channel ||
      (steps && stage<2 && std::hypot(side,double(up-crest-3))<std::min(3,size.radius)));
  const bool spring=up>=17 && up<=19 && channel;
- const bool basin=up<crest && (pool<size.radius || side<1.4 || (broad && lane<=span && up>=3));
+ // Incise a short hanging valley into an existing high tributary.
+ // The first landing widens and deepens with discharge and drop.
+ f.hanging=r.catchments && h.basin.tributary && r.height>=24;
+ const int scour=f.hanging?std::min(3,(r.height+size.discharge*6)/16):0;
+ const bool basin=up<crest && (pool<size.radius+scour || side<1.4 || (broad && lane<=span && up>=3));
  if(curtain||inlet||basin||spring){
   f.drainageCandidate=true;
   f.riverDistance=0;
   f.wetRock=true;
   f.waterY=basin?base:top;
   f.height=(basin||curtain)?landing-r.plunge:top-(steps&&stage<2?r.plunge:2);
+  if((basin || curtain) && stage==0 && pool<size.radius)
+   f.height-=scour;
   f.springVent=spring;
   if(spring)f.height=top+3;
   if(curtain)f.fallBase=landing;
@@ -82,6 +88,13 @@ bool waterfall(GeologyFields& f,const drainage::Headwater& h,const SpringRules& 
   const int freeboard=1+int(std::round(1.5+.75*shoulder));
   const int lip=up>=crest ? top+freeboard+(up>=17?2:0) : base+1;
   if(side<=span+1 || (steps && side<=4.) || side<=width+2.5)f.height=std::max(f.height,lip);
+  if(f.hanging && up>crest && up<17){
+   const double sideRise=std::max(0.,side-width);
+   const int bench=top+2+int(.22*sideRise*sideRise);
+   const double blend=std::clamp((11.-side)/4.,0.,1.)*
+                      std::clamp((up-crest)/3.,0.,1.)*std::clamp((17.-up)/3.,0.,1.);
+   f.height-=int(blend*std::max(0,f.height-std::max(lip,bench)));
+  }
   f.drainageCandidate=false;
   f.wetRock=side<=width+size.damp+.7*shoulder;
   return true;
@@ -129,6 +142,7 @@ void feedSpring(GeologyFields& f,const drainage::Headwater& h,SpringSize size,bo
  f.sealY=h.table-12;
  f.sourceZone=true;
  if(run<=1 && !f.springVent)return;
+ if(catchments && !h.contactSafe && !f.springVent)return;
  if(!neck && dist>1. && !joint)return;
  f.branch=joint && dist>1.;
  f.aquiferTop=h.table-(run<=1?1:2);
@@ -147,12 +161,18 @@ void feedSpring(GeologyFields& f,const drainage::Headwater& h,SpringSize size,bo
 // Only extend beneath cover. The existing open vent supplies the outlet.
 void perchedSpring(GeologyFields& f,const drainage::Headwater& h,int top){
  const double run=h.upstream-19;
- if(run< -2 || run>17)return;
+ if(run< -2 || run>18)return;
  const double span=1.4+h.recharge/110.;
  const double offset=h.across-h.basin.aspect*.12*std::max(0.,run);
- if(std::abs(offset)>span+3.)return;
+ if(std::abs(offset)>span+7.)return;
  f.sealY=std::min(f.sealY,top-7);
- if(!f.springVent && (run<1 || std::hypot(offset/span,(run-5.)/7.)>1.))return;
+ // Keep the low-permeability roof intact where the uphill face recedes.
+ if(run>=0 && !f.springVent && !f.drainageCandidate){
+  const double apron=std::min(18.-run,span+7.-std::abs(offset));
+  const int cover=top+2-int(std::max(0.,5.-apron)*std::max(0.,5.-apron)*1.6);
+  f.height=std::max(f.height,cover);
+ }
+ if(!f.springVent && (!h.contactSafe || run<1 || std::hypot(offset/span,(run-5.)/7.)>1.))return;
  if(f.height<top+2 || (f.drainageCandidate && !f.springVent))return;
  f.sourceZone=true;
  f.perched=true;
@@ -171,6 +191,8 @@ void springPool(GeologyFields& f,const drainage::Headwater& h,SpringSize size,in
  const double shore=std::hypot(side,(up-radius-1)*.92)-radius
                     +.36*std::sin(h.phase+h.across*.74+.38*up);
  const double edge=up<=vent+1?std::min(shore,side-(1.+.25*size.discharge)):shore;
+ // Guard the outer edge of a damp finger against adjacent cave carving.
+ if(seeps && edge<9. && up<vent)f.sealY=std::min(f.sealY,h.table-10);
  if(edge>6)return;
  f.sourceZone=true;
  f.waterY=h.table;

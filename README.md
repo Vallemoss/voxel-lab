@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.276](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Trace inlet streams and overflow saddles.
+World milestone [3.277](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Generate hanging tributary valleys and larger plunge pools.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
