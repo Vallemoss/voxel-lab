@@ -24,3 +24,4 @@ build/
 # Python tool caches.
 __pycache__/
 *.py[cod]
+/studio-projects/

@@ -264,3 +264,8 @@ if(BUILD_TESTING)
         include(tests/gpu/Targets.cmake)
     endif()
 endif()
+
+option(VOXEL_BUILD_EDITOR "Build the developer-only Voxel Lab World Studio" OFF)
+if(VOXEL_BUILD_EDITOR)
+    add_subdirectory(editor)
+endif()

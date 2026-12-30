@@ -38,6 +38,12 @@ Runtime regression series are automated with `python tools/run_runtime_series.py
 
 Current performance/terrain milestone: **3.190**. Exact visibility and water now have integrated persistence and graphics regressions. Captures record geometry preparation time and CPU/GPU payload separately. Current README and Wiki contracts distinguish implemented behavior, progressive coverage and remaining limitations. [Contracts and validation](https://github.com/Vallemoss/voxel-lab/wiki/Water-Visibility-and-Skylight).
 
+## World Studio
+
+Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. Enable `VOXEL_BUILD_EDITOR` to build the recipe tests.
+
+[World Studio documentation](https://github.com/Vallemoss/voxel-lab/wiki/World-Studio)
+
 ## Project layout
 
 | Start here | Purpose |
