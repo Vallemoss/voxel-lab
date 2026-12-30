@@ -4,6 +4,7 @@
 
 #include "GeologySoil.hpp"
 #include "GeologyFields.hpp"
+#include "NoiseFields.hpp"
 #include <array>
 #include <algorithm>
 #include <cstdlib>
@@ -26,6 +27,23 @@ GeologySoil sampleGeologySoil(const TerrainSettings& s,int x,int z,int height){
   soil.surface=soil.depth==0?BlockType::Stone:soil.depth==1?BlockType::Gravel:BlockType::Grass;
  }
  if(soil.waterHeight>height){soil.depth=std::max(2,soil.depth);soil.surface=f.lithology==0?BlockType::Sand:BlockType::Gravel;}
+ if(s.profile==TerrainProfile::GeologyV4){
+  // Transported gravel collects on shallow bars. Colluvium occupies a few
+  // concave slope toes, not every transition from bare rock to turf.
+  const int sediment=gradientNoise2D(s.seed^0xe3175u,x,z,36);
+  const bool submerged=soil.waterHeight>height;
+  const bool beach=height<=1 && f.waterY==0;
+  const bool bar=!f.ocean && f.bankDistance<=5 && height<=f.waterY+1;
+  const bool apron=soil.slope>=3 && soil.slope<=7 && soil.curvature>=4 &&
+                   soil.depth<=3 && sediment>40700;
+  const bool gravel=(bar && sediment>(submerged?26100:33100)) || apron;
+  if(gravel || submerged || beach){
+   soil.depth=gravel?2:3;
+   soil.surface=gravel?BlockType::Gravel:BlockType::Sand;
+  }else{
+   soil.surface=soil.depth==0?BlockType::Stone:BlockType::Grass;
+  }
+ }
  return soil;
 }
 BlockType geologySoilLayer(const GeologySoil& soil,int y,int height){

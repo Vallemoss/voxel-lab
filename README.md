@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Watershed milestone [3.239](https://github.com/Vallemoss/voxel-lab/wiki/Coastal-Drainage) - Connect Geology V4 springs to a shared ocean at sea level.
+Watershed milestone [3.240](https://github.com/Vallemoss/voxel-lab/wiki/Coastal-Drainage) - Concentrate gravel in streambeds, bars and concave slope toes.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
@@ -159,6 +159,6 @@ Reproduce runtime camera surveys with `build/release/runtime_benchmark.exe bench
 
 Safety fog follows compatible GPU-resident coverage while F3 retains separate desired-LOD readiness; pending LOD upgrades do not hide valid resident terrain.
 
-Legacy profiles include Natural (11), Geology (14) Geology V2 (15) and Geology V3 (16). Select them explicitly for older comparisons. Runtime captures accept `--world natural|geology|geology-v2|geology-v3|geology-v4 --seed N` and record the profile. The benchmark default remains Natural for baseline continuity.
+Legacy profiles include Natural (11), Geology (14), Geology V2 (15) and Geology V3 (16). Select them explicitly for older comparisons. Runtime captures accept `--world natural|geology|geology-v2|geology-v3|geology-v4 --seed N` and record the profile. The benchmark default remains Natural for baseline continuity.
 
 Use `landform_survey` for deterministic near/far diagnostic overlays and `geology_survey` for material/depth histograms. `geology_scene_probe OUTPUT basin|ridge 12|32` produces fully prepared 1920x1080 GPU readbacks and scoped draw samples; it excludes world preparation and interactive updates. Read the [checkpoint contracts](https://github.com/Vallemoss/voxel-lab/wiki/Lighting-Coverage-and-Geology) before comparing captures.

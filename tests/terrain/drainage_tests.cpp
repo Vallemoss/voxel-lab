@@ -4,6 +4,9 @@
 #include "TestHarness.hpp"
 #include "terrain/CoastalChart.hpp"
 #include <cassert>
+#include <iostream>
+#include "terrain/GeologySoil.hpp"
+#include "terrain/GeologyFields.hpp"
 namespace voxel_tests::drainage_routes {
 int run(){
     for(unsigned seed:{0u,42u,1337u,2026u,UINT32_MAX}){
@@ -32,6 +35,29 @@ int run(){
             assert(net.center(i,c.end)==net.center(c.parent,c.end));
             assert(std::abs(net.center(i,c.end-1)-net.center(c.parent,c.end-1))<.04);
         }
+    }
+    for(auto profile:{TerrainProfile::GeologyV3,TerrainProfile::GeologyV4}){
+        int dry=0,gravel=0,wetGravel=0,wet=0;
+        for(unsigned seed:{42u,1337u,2026u}){
+            auto settings=terrainPreset(profile,seed);
+            for(int z=-1300;z<=1300;z+=19)for(int x=-1120;x<=1120;x+=17){
+                auto f=sampleGeologyFields(settings,x,z);
+                auto s=sampleGeologySoil(settings,x,z,f.height);
+                if(s.waterHeight>f.height){
+                    ++wet;
+                    wetGravel+=s.surface==BlockType::Gravel;
+                    continue;
+                }
+                ++dry;
+                if(s.surface!=BlockType::Gravel)continue;
+                ++gravel;
+                if(profile==TerrainProfile::GeologyV4)
+                    assert(f.bankDistance<=5 || (s.curvature>=4 && s.slope>=3 && s.slope<=7));
+            }
+        }
+        std::cout<<terrainName(profile)<<" dry gravel "<<gravel<<"/"<<dry
+                 <<" wet gravel "<<wetGravel<<"/"<<wet<<std::endl;
+        if(profile==TerrainProfile::GeologyV4)assert(gravel*50<dry && wetGravel>0);
     }
     return 0;
 }

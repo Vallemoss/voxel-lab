@@ -37,7 +37,7 @@ SurfaceSurvey inspectSurface(const TerrainSettings& settings,int x,int z) {
      result.surface==BlockType::Stone?SurfaceFeature::RockySlope:
      result.fields.drySwale?SurfaceFeature::DrySwale:
      result.slope>=3?SurfaceFeature::Hillside:SurfaceFeature::Grassland;
- if(isGeologicalTerrain(settings.profile)&&result.waterHeight>result.height)result.feature=geology.basinDistance<=28?SurfaceFeature::TerminalBasin:SurfaceFeature::RiverChannel;
+ if(isGeologicalTerrain(settings.profile)&&result.waterHeight>result.height)result.feature=geology.ocean?SurfaceFeature::Ocean:geology.basinDistance<=28?SurfaceFeature::TerminalBasin:SurfaceFeature::RiverChannel;
  result.supported=true;return result;
 }
 const char* surfaceFeatureName(SurfaceFeature feature) {
@@ -49,6 +49,7 @@ const char* surfaceFeatureName(SurfaceFeature feature) {
  case SurfaceFeature::RockySlope:return "rocky-slope";
  case SurfaceFeature::CaveEntrance:return "cave-entrance";
  case SurfaceFeature::RiverChannel:return "river-channel";
+ case SurfaceFeature::Ocean:return "ocean";
  case SurfaceFeature::TerminalBasin:return "terminal-basin";
  }
  return "invalid";

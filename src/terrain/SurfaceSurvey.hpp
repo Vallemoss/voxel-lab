@@ -6,7 +6,7 @@
 #include "Terrain.hpp"
 #include "BiomeFields.hpp"
 
-enum class SurfaceFeature {Grassland,Hillside,DrySwale,RockOutcrop,RockySlope,CaveEntrance,RiverChannel,TerminalBasin};
+enum class SurfaceFeature {Grassland,Hillside,DrySwale,RockOutcrop,RockySlope,CaveEntrance,RiverChannel,TerminalBasin,Ocean};
 struct SurfaceSurvey {
  bool supported=false;
  BiomeFields fields{};
