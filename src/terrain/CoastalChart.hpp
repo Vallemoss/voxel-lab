@@ -7,7 +7,14 @@
 #include <vector>
 
 namespace drainage {
+// Local coordinates relative to a source. Upstream is positive.
+struct Headwater {
+    double across=0, upstream=0, phase=0;
+    int table=0;
+    bool nearby=false;
+};
 struct Sample {
+    Headwater head;
     double bank=128, center=128;
     int seaDistance=0, water=0;
     unsigned tested=0;
@@ -19,14 +26,21 @@ struct Chart {
     static constexpr int bin=128, side=span/bin;
     struct Reach {double x,z,dx,dz,inverse,r,dr;};
     std::array<std::vector<Reach>,side*side> bins;
+    struct Spring {double x, phase; int z;};
+    std::array<std::vector<Spring>,side*side> springs;
     unsigned rotation=0;
     static int cell(double p){return std::clamp(int((p+half)/bin),0,side-1);}
 
     void build(const Network& net) {
         rotation=net.rotation;
         for(auto& list:bins)list.clear();
+        for(auto& list:springs)list.clear();
         for(int i=0;i<net.count;i++){
             auto c=net.streams[i];
+            const double sx=net.center(i,c.start);
+            for(int j=cell(c.start-32);j<=cell(c.start+32);++j)
+                for(int k=cell(sx-32);k<=cell(sx+32);++k)
+                    springs[j*side+k].push_back({sx,c.phase,c.start});
             for(int z=c.start;z<c.end;z+=8){
                 int next=std::min(z+8,c.end);
                 double x=net.center(i,z), to=net.center(i,next);
@@ -39,9 +53,18 @@ struct Chart {
         }
     }
 
-    Sample evaluate(int x,int z) const {
+    Sample evaluate(int x,int z,bool headwaters=false) const {
         Sample s;
         s.water=level(z);
+        if(headwaters){
+            double best=32.*32.;
+            for(const auto& source:springs[cell(z)*side+cell(x)]){
+                double u=x-source.x,v=source.z-z,d2=u*u+v*v;
+                if(d2>=best)continue;
+                best=d2;
+                s.head={u,v,source.phase,level(source.z),true};
+            }
+        }
         for(const auto& a:bins[cell(z)*side+cell(x)]){
             ++s.tested;
             double u=x-a.x,v=z-a.z;
@@ -57,7 +80,7 @@ struct Chart {
     }
 };
 
-inline Sample sample(unsigned seed,int x,int z){
+inline Sample sample(unsigned seed,int x,int z,bool headwaters=false){
     auto tile=[](int a){return int(std::floor((double(a)+half)/span));};
     int tx=tile(x),tz=tile(z);
     int u=int(x-std::int64_t(tx)*span),v=int(z-std::int64_t(tz)*span);
@@ -71,7 +94,7 @@ inline Sample sample(unsigned seed,int x,int z){
         e.seed=seed;e.x=tx;e.z=tz;e.valid=true;
     }
     for(unsigned i=0;i<e.chart.rotation;++i){int tmp=u;u=v;v=-tmp;}
-    auto result=e.chart.evaluate(u,v);
+    auto result=e.chart.evaluate(u,v,headwaters);
     int coast=(gradientNoise2D(seed^0x71dd1u,x,z,512)-32768)/174
              +(gradientNoise2D(seed^0x2ab76u,x,z,112)-32768)/850;
     // The open shelf wraps every island. All tile edges meet in deep water.

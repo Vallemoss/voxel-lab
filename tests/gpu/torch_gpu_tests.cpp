@@ -208,6 +208,33 @@ void testDaylightLightingScene(const char* destination);
 void testCaveReadability(const char* destination);
 // Removing one cutout cube must leave the two adjoining crowns unchanged,
 // including the first frame after a light invalidation.
+// A distant crown must carry its own sky channel even without a local light volume.
+void testCrownSkylight(){
+    TerrainRegionSet source(TerrainSettings{1337,0,0});
+    assert(activateTerrainRegion(source,{0,0,0})==TerrainRegionStatus::Generated);
+    for(int y=9;y<=11;++y)for(int x=7;x<=9;++x)
+        assert(setBlock(source.active,x,y,8,BlockType::OakLeaves));
+    RendererState r;
+    assert(initializeRenderer(r,source.active));
+    for(auto& mesh:r.meshes)releaseChunkMesh(mesh);
+    r.meshes.clear();
+    r.horizon.source=&source;
+    r.horizon.exactVoxels=true;
+    assert(updateHorizonRenderer(r,source.settings,{}, {8,10,14},12,1));
+    r.detailedMin={10000,10000,10000};
+    r.detailedMax={10001,10001,10001};
+    r.diagnosticPass=2;
+    CameraState c;
+    const auto p=worldToRenderPoint({8,10,14});
+    c.position={p[0],p[1],p[2]};
+    c.yawDegrees=-90;
+    c.pitchDegrees=0;
+    drawFrame(r,c,{},960,540);
+    std::array<unsigned char,3> rgb{};
+    glReadPixels(498,288,1,1,GL_RGB,GL_UNSIGNED_BYTE,rgb.data());
+    assert(glGetError()==GL_NO_ERROR && rgb[2]==255);
+    shutdownRenderer(r);
+}
 void testCanopyEdit() {
     World world;
     assert(ensureRegion(world,{0,0,0}));
@@ -264,7 +291,7 @@ int main(int argc,char** argv){
  assert(glfwInit());glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR,3);glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR,3);
  glfwWindowHint(GLFW_OPENGL_PROFILE,GLFW_OPENGL_CORE_PROFILE);glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
  auto* w=glfwCreateWindow(960,540,"Torch regression",nullptr,nullptr);assert(w);glfwMakeContextCurrent(w);assert(gladLoadGL(glfwGetProcAddress));if(argc==2&&std::string_view(argv[1])=="--sky-only"){testRetainedSkylight();glfwDestroyWindow(w);glfwTerminate();return 0;}if(argc==2&&std::string_view(argv[1])=="--water-only"){testExactWaterVisibility();glfwDestroyWindow(w);glfwTerminate();return 0;}glfwSwapInterval(0);
- if(argc==1)testCanopyEdit();
+ if(argc==1){testCanopyEdit();testCrownSkylight();}
  TerrainRegionSet fixture;World& world=fixture.active;assert(ensureRegion(world,{0,0,0}));
  for(int y=2;y<=10;++y)for(int z=4;z<=12;++z)for(int x=4;x<=12;++x)
   if(y==2||y==10||x==4||x==12||z==4||z==12)assert(setBlock(world,x,y,z,BlockType::Stone));

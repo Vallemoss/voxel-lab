@@ -7,6 +7,7 @@
 struct GeologySoil {
  int waterHeight=0;
  int slope=0,curvature=0,lithology=0,deposition=0,depth=0;
+ bool springVent=false;
  BlockType surface=BlockType::Stone;
 };
 // Total loose-layer depth includes the surface; grass is assigned only to the upper envelope.

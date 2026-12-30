@@ -35,7 +35,59 @@ void trace(const drainage::Network& net,int id,const TerrainSettings& settings){
         while(x!=next){x+=x<next?1:-1;visit(x,z);}
     }
 }
+// Search the generated voxels rather than following the generator's formula.
+// The vent must connect to the channel by face contacts at water level.
+void checkSource(const drainage::Network& net,int id,unsigned seed,int tx=0,int tz=0){
+    const auto s=terrainPreset(TerrainProfile::GeologyV5,seed);
+    auto old=terrainPreset(TerrainProfile::GeologyV4,seed);
+    const int start=net.streams[id].start;
+    const int x=int(std::round(net.center(id,start))),y=drainage::level(start);
+    using Offset=std::array<int,2>;
+    std::vector<Offset> open{{0,0}};
+    bool seen[17][17]{};
+    int underground=0,exposed=0,wetMoss=0;
+    for(std::size_t i=0;i<open.size();++i){
+        auto [across,up]=open[i];
+        if(std::abs(across)>8 || up<0 || up>16 || seen[across+8][up])continue;
+        seen[across+8][up]=true;
+        int u=x+across,v=start-up;
+        for(unsigned j=0;j<net.rotation;j++){int tmp=u;u=-v;v=tmp;}
+        u+=tx*drainage::span;
+        v+=tz*drainage::span;
+        auto field=sampleGeologyFields(s,u,v);
+        auto legacy=sampleGeologyFields(old,u,v);
+        assert(!legacy.springVent && !legacy.wetRock);
+        assert(sampleGeologyFields(s,u,v).height==field.height);
+        std::array<BlockType,7> cells;
+        assert(sampleTerrainRange(s,u,v,y-2,cells));
+        if(!isWater(cells[2])){
+            wetMoss+=field.wetRock && sampleGeologySoil(s,u,v,field.height).surface==BlockType::MossyStone;
+            continue;
+        }
+        assert(isWater(cells[1]));
+        for(int k=0;k<7;k++){
+            BlockType b;
+            assert(sampleTerrainBlock(s,{u,y+k-2,v},b)&&b==cells[k]);
+        }
+        if(field.springVent){
+            ++underground;
+            assert(cells[0]==BlockType::MossyStone && cells[3]==BlockType::Air);
+            assert(cells[4]==BlockType::MossyStone && isCollidableBlock(cells[5]));
+        }else if(cells[3]==BlockType::Air)++exposed;
+        for(Offset d:{Offset{1,0},{-1,0},{0,1},{0,-1}})
+            open.push_back({across+d[0],up+d[1]});
+    }
+    assert(underground>=3 && exposed>=12);
+    if(!id && seed==1337 && !tx && !tz){
+        assert(wetMoss>0);
+        std::cout<<"Headwater 1337: "<<underground<<" vent and "<<exposed<<" open cells"<<std::endl;
+    }
+}
 int run(){
+    int sources=0;
+    const drainage::Network neighbour(1337,-1,2);
+    checkSource(neighbour,0,1337,-1,2);
+
     for(unsigned seed:{0u,42u,1337u,2026u,UINT32_MAX}){
         drainage::Network net(seed);
         for(int x:{-2049,-2048,2047,2048})
@@ -45,6 +97,9 @@ int run(){
         assert(net.count>=9 && net.count<=17);
         for(int i=0;i<net.count;i++){
             trace(net,i,terrainPreset(TerrainProfile::GeologyV4,seed));
+            trace(net,i,terrainPreset(TerrainProfile::GeologyV5,seed));
+            checkSource(net,i,seed);
+            ++sources;
             const auto& c=net.streams[i];
             for(int z=c.start;z<=c.end;z++){
                 int x=int(std::round(net.center(i,z))),v=z;
@@ -64,6 +119,7 @@ int run(){
             assert(std::abs(net.center(i,c.end-1)-net.center(c.parent,c.end-1))<.04);
         }
     }
+    std::cout<<sources<<" spring routes checked"<<std::endl;
     for(int x:{0,32,-32,0})for(unsigned seed:{42u,1337u,42u}){
         auto s=terrainPreset(TerrainProfile::GeologyV4,seed);
         auto cached=sampleGeologyFields(s,x,-42),direct=sampleGeologyFields(seed,x,-42,true,true,true);

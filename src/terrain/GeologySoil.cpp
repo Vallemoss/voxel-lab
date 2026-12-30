@@ -27,7 +27,7 @@ GeologySoil sampleGeologySoil(const TerrainSettings& s,int x,int z,int height){
   soil.surface=soil.depth==0?BlockType::Stone:soil.depth==1?BlockType::Gravel:BlockType::Grass;
  }
  if(soil.waterHeight>height){soil.depth=std::max(2,soil.depth);soil.surface=f.lithology==0?BlockType::Sand:BlockType::Gravel;}
- if(s.profile==TerrainProfile::GeologyV4){
+ if(hasCoast(s.profile)){
   // Transported gravel collects on shallow bars. Colluvium occupies a few
   // concave slope toes, not every transition from bare rock to turf.
   const int sediment=gradientNoise2D(s.seed^0xe3175u,x,z,36);
@@ -44,10 +44,22 @@ GeologySoil sampleGeologySoil(const TerrainSettings& s,int x,int z,int height){
    soil.surface=soil.depth==0?BlockType::Stone:BlockType::Grass;
   }
  }
+ if(f.wetRock){
+  soil.depth=0;
+  soil.surface=BlockType::Stone;
+  soil.springVent=f.springVent && height==f.waterY+3;
+  if(gradientNoise2D(s.seed^0x71a5u,x,z,4)>29400)soil.surface=BlockType::MossyStone;
+ }
  return soil;
 }
 BlockType geologySoilLayer(const GeologySoil& soil,int y,int height){
  if(y>height)return BlockType::Air;
  if(y==height)return soil.surface;
+ if(soil.springVent){
+  // Keep a solid roof, one air cell, two wet cells and a sealed floor.
+  if(y==height-2)return BlockType::Air;
+  if(y==height-3 || y==height-4)return BlockType::Water;
+  if(y==height-1 || y==height-5)return BlockType::MossyStone;
+ }
  return height-y<soil.depth?(soil.surface==BlockType::Sand?BlockType::Sand:soil.surface==BlockType::Gravel?BlockType::Gravel:BlockType::Dirt):BlockType::Stone;
 }

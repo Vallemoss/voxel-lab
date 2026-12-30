@@ -14,6 +14,7 @@
 #include <limits>
 namespace voxel_tests::expanded_material_registry {
 int run(){
+ static_assert(blockFaceLayer(BlockType::MossyStone,2)==11 && blocksDaylight(BlockType::MossyStone));
  static_assert(sizeof(PackedVertex)==4&&sizeof(BlockType)==1);
  for(unsigned material=0;material<AtlasActiveLayers;++material)for(unsigned normal=0;normal<6;++normal){
   MeshVertex v{-.5f,15.5f,.5f,1,0};v.material=std::uint8_t(material);v.normal=std::uint8_t(normal);
