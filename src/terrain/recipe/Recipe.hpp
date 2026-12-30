@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <vector>
 #include <array>
+#include "terrain/Springs.hpp"
 namespace studio {
 struct Octave {
     int id, spacing, amplitude;
@@ -31,6 +32,7 @@ struct Habitat {
 };
 struct Recipe {
     int schema = 3;
+    SpringRules springs;
     static constexpr const char *biomeId = "valley-of-springs";
     std::string name = "Vale das Nascentes";
     std::uint32_t seed = 1337;

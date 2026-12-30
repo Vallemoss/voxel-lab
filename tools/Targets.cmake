@@ -10,6 +10,9 @@ target_compile_options(water_comparison PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(water_lab EXCLUDE_FROM_ALL tools/probes/water_lab.cpp)
 target_link_libraries(water_lab PRIVATE voxel_world)
 
+add_executable(spring_audit EXCLUDE_FROM_ALL tools/probes/spring_audit.cpp)
+target_link_libraries(spring_audit PRIVATE voxel_terrain)
+
 # CPU benchmarks
 
 # Headless meshing benchmark. Wall time is observational, never a test threshold.

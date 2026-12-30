@@ -98,6 +98,7 @@ int run(){
         for(int i=0;i<net.count;i++){
             trace(net,i,terrainPreset(TerrainProfile::GeologyV4,seed));
             trace(net,i,terrainPreset(TerrainProfile::GeologyV5,seed));
+            trace(net,i,terrainPreset(TerrainProfile::GeologyV6,seed));
             checkSource(net,i,seed);
             ++sources;
             const auto& c=net.streams[i];

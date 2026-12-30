@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+
+#pragma once
+#include <array>
+struct SpringSize {
+    int weight, discharge, radius, damp;
+    bool operator==(const SpringSize&) const = default;
+};
+struct SpringRules {
+    std::array<SpringSize,3> sizes={{{1,1,3,2},{1,2,4,3},{1,3,6,4}}};
+    int select(unsigned hash) const{
+        int total=0;
+        for(auto s:sizes)total+=s.weight;
+        if(!total)return -1;
+        int n=int(hash%unsigned(total));
+        for(int i=0;i<3;++i)if((n-=sizes[i].weight)<0)return i;
+        return -1;
+    }
+    bool operator==(const SpringRules&) const = default;
+};
+inline constexpr SpringRules DefaultSprings{};

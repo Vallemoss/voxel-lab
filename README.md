@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.251](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Configure ore deposits per habitat and inspect realised height bands.
+World milestone [3.252](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Introduce weighted headwaters in Geology V6.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
@@ -28,7 +28,7 @@ Live native preparation primes at most one vertical column per update; complete 
 
 Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
-Launch the current terrain with `.\build\release\voxel.exe --world geology-v5 --texture-quality low`. Both --texture-quality and the earlier --textures spelling are accepted; `voxel.exe --help` lists the supported options and world profiles.
+Launch the current terrain with `.\build\release\voxel.exe --world geology-v6 --texture-quality low`. Both --texture-quality and the earlier --textures spelling are accepted; `voxel.exe --help` lists the supported options and world profiles.
 
 The hotbar uses an isolated PNG extracted directly from the approved concept, retaining its frame, ornaments, icons and numbers. Selection and temporary serif name plates are separate GPU sprites; editable GIMP masters stay private in art/.
 
@@ -46,7 +46,7 @@ Current performance/terrain milestone: **3.190**. Exact visibility and water now
 
 Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. The bilingual editor blends three named habitats with climate, octave, soil, river, lake, cave and vegetation controls. Drag sliders for live drafts and release to refine the terrain. Play uses permanent 2x flight with Space to ascend and Shift to descend.
 
-Save a recipe with Ctrl+S. Run `.\build\studio\voxel.exe --studio-recipe studio-projects/biome.vls` for a transient streamed world in the developer build. VLS 3 recipes use oak logs and leaf blocks in both the full preview and the streamed world. Earlier recipes keep the original terrain rules and preview silhouettes.
+Save a recipe with Ctrl+S. Run `.\build\studio\voxel.exe --studio-recipe studio-projects/biome.vls` for a transient streamed world in the developer build. Select Upgrade to coastal drainage for VLS 4 spring and ore controls. VLS 3 recipes use oak logs and leaf blocks in both the full preview and the streamed world. Earlier recipes keep the original terrain rules and preview silhouettes.
 
 ```powershell
 cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DVOXEL_BUILD_EDITOR=ON
@@ -91,7 +91,7 @@ Exact geometry is built progressively. Requested distance and completed resident
 
 ## World generation
 
-Use .\build\release\voxel.exe --world geology-v5 --seed 1337 --view-distance 32 to explore the default generator at its largest supported view radius. Natural blends the current Plains and Highlands terrain. Use --world plains-v2 or --world highlands-v2 for current biome fixtures; --world reaches preserves the previous signed generator. Older profiles remain available for compatible saves. Heights span Y=-256..+256, with sea reference Y=0. Water uses scheduled source, flow and falling states, seven-block lateral reach, swimming and underwater fog. Lava remains a rendered material; lava flow and entities remain planned. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
+Use .\build\release\voxel.exe --world geology-v6 --seed 1337 --view-distance 32 to explore the default generator at its largest supported view radius. Natural blends the current Plains and Highlands terrain. Use --world plains-v2 or --world highlands-v2 for current biome fixtures; --world reaches preserves the previous signed generator. Older profiles remain available for compatible saves. Heights span Y=-256..+256, with sea reference Y=0. Water uses scheduled source, flow and falling states, seven-block lateral reach, swimming and underwater fog. Lava remains a rendered material; lava flow and entities remain planned. Seeds are unsigned decimal integers in 0..4294967295. The fixed benchmark scenes and mesh demo reject world options.
 
 Torches require a full opaque floor or wall support. Breaking the support removes its mounted torches. Native Low32 tool art is shared across environment quality tiers. [Hotbar and lighting contracts](https://github.com/Vallemoss/voxel-lab/wiki/Hotbar-and-Torches) document controls, limits and regression captures.
 
@@ -165,6 +165,6 @@ Reproduce runtime camera surveys with `build/release/runtime_benchmark.exe bench
 
 Safety fog follows compatible GPU-resident coverage while F3 retains separate desired-LOD readiness; pending LOD upgrades do not hide valid resident terrain.
 
-Legacy profiles include Natural (11), Geology (14), Geology V2 (15), Geology V3 (16) and Geology V4 (17). Select them explicitly for older comparisons. Runtime captures accept `--world natural|geology|geology-v2|geology-v3|geology-v4|geology-v5 --seed N` and record the profile. The benchmark default remains Natural for baseline continuity.
+Legacy profiles include Natural (11), Geology (14), Geology V2 (15), Geology V3 (16), Geology V4 (17) and Geology V5 (18). Select them explicitly for older comparisons. Runtime captures accept `--world natural|geology|geology-v2|geology-v3|geology-v4|geology-v5|geology-v6 --seed N` and record the profile. The benchmark default remains Natural for baseline continuity.
 
 Use `geology_scene_probe OUTPUT spring 12` for a fixed view of the Geology V5 spring. Use `landform_survey` for deterministic near/far diagnostic overlays and `geology_survey` for material/depth histograms. `geology_scene_probe OUTPUT basin|ridge 12|32` produces fully prepared 1920x1080 GPU readbacks and scoped draw samples; it excludes world preparation and interactive updates. Read the [checkpoint contracts](https://github.com/Vallemoss/voxel-lab/wiki/Lighting-Coverage-and-Geology) before comparing captures.

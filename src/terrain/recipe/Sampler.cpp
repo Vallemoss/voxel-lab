@@ -11,7 +11,7 @@ namespace studio {
 static Column groundColumn(const Recipe &r, int x, int z) {
     const int shift = (gradientNoise2D(r.seed ^ 0xb91u, x, z, 120) - 32768) * r.bend / 32768;
     const int cross = r.schema>=3 ? (gradientNoise2D(r.seed ^ 0x6a1u, x, z, 210) - 32768) * r.bend / 65536 : 0;
-    const auto f = sampleGeologyFields(r.seed, x + cross, z + (r.schema>=3?shift/2:shift), true, r.schema>=3, r.schema>=4, r.schema>=4);
+    const auto f = sampleGeologyFields(r.seed, x + cross, z + (r.schema>=3?shift/2:shift), true, r.schema>=3, r.schema>=4, r.schema>=4, r.schema>=4?&r.springs:nullptr);
     auto climate = [](int value) { return std::clamp(value, 0, 255); };
     const int heat = climate(f.temperature + r.temperature);
     const int humidity = climate(f.moisture + r.moisture);

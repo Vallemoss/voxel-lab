@@ -17,13 +17,17 @@ int smooth(int t){t=std::clamp(t,0,256);return t*t*(768-2*t)/(256*256);}
 
 // The local water table emerges through a short rock fissure. Blend the
 // uphill lip into the existing valley without damming another channel.
-void shapeSpring(GeologyFields& f,const drainage::Headwater& h){
+void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules* rules){
+ const auto roll=mix(unsigned(std::round(h.phase*100))+0xf127u);
+ f.springSize=rules?rules->select(roll):-1;
+ if(rules && f.springSize<0)return;
+ const SpringSize size=rules?rules->sizes[f.springSize]:SpringSize{1,2,4,2};
  const double up=h.upstream;
  const double run=9.+std::round(2.*std::sin(h.phase));
  const double bend=2.*std::sin(h.phase)*std::sin(.22*std::clamp(up,0.,run));
  const double lateral=std::abs(h.across-bend);
- const double pool=std::hypot(lateral,(up-2.)*.85)-(3.6+.6*std::cos(h.phase));
- const double bank=up>=0 && up<=run+2 ? std::min(pool,lateral-1.22) : pool;
+ const double pool=std::hypot(lateral,(up-2.)*.85)-((rules?size.radius:3.6)+.6*std::cos(h.phase));
+ const double bank=up>=0 && up<=run+2 ? std::min(pool,lateral-(rules?.8+.32*size.discharge:1.22)) : pool;
  const double distance=std::hypot(lateral,up-run);
  const double rim=std::max(0.,1.-distance/18.);
  if(f.drainageCandidate && up<=0 && bank>=0)return;
@@ -39,7 +43,7 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h){
   const double rise=std::clamp((up-run+6.)/6.,0.,1.);
   const int lip=int(std::round(rim*rim*(2.+5.*rise+std::sin(h.phase+h.across*.7))));
   f.height=std::max(f.height,h.table+lip);
-  f.wetRock=(bank<2.5 && up>0) || distance<5;
+  f.wetRock=(bank<(rules?size.damp:2.5) && up>0) || distance<5;
  }
 }
 }
@@ -53,7 +57,7 @@ WatershedNode watershedNode(std::uint32_t seed,std::int64_t cx,std::int64_t cz){
  if(!n.terminal){if(cx!=ox&&(cz==oz||(h&1)))n.parentX+=cx>ox?-1:1;else n.parentZ+=cz>oz?-1:1;}
  return n;
 }
-GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bool modern,bool coastal,bool springs){
+GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bool modern,bool coastal,bool springs,const SpringRules* rules){
 
  GeologyFields f;
  const int region=gradientNoise2D(seed^0x56193u,x,z,2048);
@@ -95,7 +99,7 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bo
    const int bank=f.waterY+int(route.bank*.17);
    f.height=bank+(f.height-bank)*smooth(int(route.bank*256/96))/256;
   }
-  if(route.head.nearby && !f.ocean)shapeSpring(f,route.head);
+  if(route.head.nearby && !f.ocean)shapeSpring(f,route.head,rules);
   f.height=std::clamp(f.height,-200,200);
   f.temperature=std::clamp(100+gradientNoise2D(seed^0x51c17u,x,z,1024)*100/NoiseOne-f.height/2,0,255);
   return f;
@@ -179,12 +183,12 @@ GeologyFields sampleGeologyFields(const TerrainSettings& s,int x,int z){
 
  // Soil stencils, tree roots and column readers revisit the same coordinates.
  // Cache only immutable fields. Never cache player edits or clamped heights.
- struct Entry {std::uint32_t seed=0;int x=0,z=0;bool valid=false,springs=false;GeologyFields fields;};
+ struct Entry {std::uint32_t seed=0;int x=0,z=0;bool valid=false;int springs=0;GeologyFields fields;};
  thread_local std::array<Entry,32*32> cache;
  auto& slot=cache[(unsigned(x)&31u)+32*(unsigned(z)&31u)];
- const bool springs=s.profile==TerrainProfile::GeologyV5;
+ const int springs=s.profile==TerrainProfile::GeologyV6?2:s.profile==TerrainProfile::GeologyV5?1:0;
  if(!slot.valid || slot.springs!=springs || slot.x!=x || slot.z!=z || slot.seed!=s.seed){
-  slot={s.seed,x,z,true,springs,sampleGeologyFields(s.seed,x,z,true,true,true,springs)};
+  slot={s.seed,x,z,true,springs,sampleGeologyFields(s.seed,x,z,true,true,true,springs!=0,springs==2?&DefaultSprings:nullptr)};
  }
  return slot.fields;
 }

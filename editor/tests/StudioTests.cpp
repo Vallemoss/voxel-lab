@@ -31,6 +31,11 @@ int main() {
         for(int y=-20;y<80;++y)
             assert(preview->at(64+x,y,64+z)==coastalStudy.block(x,y,z));
     assert(column(coast,2047,0).water==0);
+    Recipe springs=coast;
+    springs.springs.sizes[0].weight=0;
+    springs.springs.sizes[1].weight=0;
+    assert(springs.springs.select(12)==2);
+    assert(save("springs.vls",springs)&&load("springs.vls",restored)&&restored==springs);
     Recipe gold=coast;
     gold.caves.clear();
     for(auto& zone:gold.zones){

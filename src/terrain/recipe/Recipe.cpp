@@ -53,6 +53,11 @@ bool save(const std::filesystem::path &path, const Recipe &r) {
                 out<<d.enabled<<' '<<d.low<<' '<<d.high<<' '<<d.veins<<' '<<d.size<<' '<<d.fill<<'\n';
         }
     }
+    if(r.schema>=4){
+        out<<"SPRINGS1\n";
+        for(auto s:r.springs.sizes)
+            out<<s.weight<<' '<<s.discharge<<' '<<s.radius<<' '<<s.damp<<'\n';
+    }
     out.close();
     if (!out)
         return false;
@@ -109,6 +114,12 @@ bool load(const std::filesystem::path &path, Recipe &dst) {
                 if(!(in>>d.enabled>>d.low>>d.high>>d.veins>>d.size>>d.fill))return false;
         }
     }
+    if(version>=4 && !(in>>std::ws).eof()){
+        std::string tag;
+        if(!(in>>tag)||tag!="SPRINGS1")return false;
+        for(auto& s:r.springs.sizes)
+            if(!(in>>s.weight>>s.discharge>>s.radius>>s.damp))return false;
+    }
     if (!(in >> std::ws).eof() || !valid(r))
         return false;
     dst = std::move(r);
@@ -125,6 +136,9 @@ static bool labelValid(const std::string &s) {
     return std::none_of(s.begin(), s.end(), [](unsigned char c) { return c < 32 || c == 127; });
 }
 bool valid(const Recipe &r) {
+    for(auto s:r.springs.sizes)
+        if(s.weight<0||s.weight>100||s.discharge<1||s.discharge>6||
+           s.radius<2||s.radius>7||s.damp<1||s.damp>8)return false;
     bool active = false;
     for (const auto &h : r.zones) {
         if (!labelValid(h.label) || h.lift < -50 || h.lift > 50 || h.soil < 1 || h.soil > 12 ||

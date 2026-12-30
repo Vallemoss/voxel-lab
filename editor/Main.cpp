@@ -204,6 +204,19 @@ void controls(Recipe &r) {
     if(r.schema<4){
         if(ui::Button(tr("Upgrade to coastal drainage (VLS 4)", "Ativar drenagem costeira (VLS 4)")))r.schema=4;
     }else ui::TextDisabled("VLS 4 / Coastal drainage");
+    if(r.schema>=4 && ui::CollapsingHeader("Springs / Nascentes")){
+        int index=0;
+        for(auto name:{"Small / Pequena","Medium / Media","Large / Grande"}){
+            auto& s=r.springs.sizes[index++];
+            if(ui::TreeNode(name)){
+                slider("Weight / Peso",s.weight,0,100);
+                slider("Discharge / Vazao",s.discharge,1,6);
+                slider("Radius / Raio",s.radius,2,7);
+                slider("Damp bank / Margem",s.damp,1,8);
+                ui::TreePop();
+            }
+        }
+    }
     habitats(r);
     if (ui::CollapsingHeader(tr("Elevation curve", "Curva de altitude"))) {
         slider(tr("Lowlands   Y 0", "Baixadas   Y 0"), r.curve[0], -50, 50);
