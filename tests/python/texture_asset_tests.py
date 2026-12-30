@@ -7,7 +7,14 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[2]
 spec=json.loads((root/'assets/textures/quality.json').read_text())
 atlas=json.loads((root/'assets/textures/atlas.json').read_text())
-assert len(atlas['tiles'])==77 and atlas['active_layers']==77
+assert len(atlas['tiles'])==atlas['active_layers']==83
+assert atlas['rows']==21
+assert atlas['tiles'][8]['alpha']=='cutout'
+assert [tile['name'] for tile in atlas['tiles'][77:]]==[
+    'spruce_leaves','basalt','sandstone','granite','gneiss','red_sandstone']
+for index,tile in enumerate(atlas['tiles']):
+    assert tile['id']==index
+    assert (tile['row'],tile['column'])==divmod(index,atlas['columns'])
 assert len({t['name'] for t in atlas['tiles']})==atlas['active_layers']
 assert [x['name'] for x in atlas['tiles'][:4]]==['grass_side','grass_top','dirt','stone']
 for tier,size in spec['environment'].items():

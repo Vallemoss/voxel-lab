@@ -21,7 +21,7 @@ struct GeologyFields {
  int bankDistance=10000;
 };
 GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined=false,bool modern=false,bool coastal=false);
-inline GeologyFields sampleGeologyFields(const TerrainSettings& s,int x,int z){return sampleGeologyFields(s.seed,x,z,isRefinedGeology(s.profile),hasOakStands(s.profile),s.profile==TerrainProfile::GeologyV4);}
+GeologyFields sampleGeologyFields(const TerrainSettings& s,int x,int z);
 
 // Dry columns return their terrain height; standing water exists only in graph valleys/basins.
 int geologyWaterHeight(const GeologyFields&,int terrainHeight);

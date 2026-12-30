@@ -60,7 +60,8 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bo
    f.height=beach+(f.height-beach)*smooth(shelf*256/180)/256;
   }
   if(route.bank<0){
-   const int depth=1+std::min(6,int(-route.bank*.55));
+   // Overlap water across a one-block drop, even in a narrow spring.
+   const int depth=std::max(2,1+std::min(6,int(-route.bank*.55)));
    f.height=std::min(f.height,f.waterY-depth);
   }else if(route.bank<96 && !f.ocean){
    const int bank=f.waterY+int(route.bank*.17);
@@ -141,6 +142,21 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bo
  f.height=std::clamp(f.height,-200,200);f.drainageCandidate=best<=14||f.basinDistance<=28;
  f.temperature=std::clamp(100+gradientNoise2D(seed^0x51c17u,x,z,1024)*100/NoiseOne-f.height/2,0,255);
  return f;
+}
+
+GeologyFields sampleGeologyFields(const TerrainSettings& s,int x,int z){
+ if(s.profile!=TerrainProfile::GeologyV4)
+  return sampleGeologyFields(s.seed,x,z,isRefinedGeology(s.profile),hasOakStands(s.profile));
+
+ // Soil stencils, tree roots and column readers revisit the same coordinates.
+ // Cache only immutable fields. Never cache player edits or clamped heights.
+ struct Entry {std::uint32_t seed=0;int x=0,z=0;bool valid=false;GeologyFields fields;};
+ thread_local std::array<Entry,32*32> cache;
+ auto& slot=cache[(unsigned(x)&31u)+32*(unsigned(z)&31u)];
+ if(!slot.valid || slot.x!=x || slot.z!=z || slot.seed!=s.seed){
+  slot={s.seed,x,z,true,sampleGeologyFields(s.seed,x,z,true,true,true)};
+ }
+ return slot.fields;
 }
 
 int geologyWaterHeight(const GeologyFields& fields,int height){

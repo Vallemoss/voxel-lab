@@ -4,12 +4,13 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Watershed milestone [3.240](https://github.com/Vallemoss/voxel-lab/wiki/Coastal-Drainage) - Concentrate gravel in streambeds, bars and concave slope toes.
+Watershed milestone [3.241](https://github.com/Vallemoss/voxel-lab/wiki/Coastal-Drainage) - Cache coastal fields and validate water and foliage continuity.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
 - A fantasy pixel-art hotbar, faithful floor/wall torches, cached volumetric fire, bounded smoke and animated held-torch light.
 - Occluded skylight, persistent world-anchored sky observations and placed/held RGB emission; diffuse-bounce GI remains planned.
+- Geology V4 generates branching rivers from springs to an open ocean. [Map and measurements](https://github.com/Vallemoss/voxel-lab/wiki/Coastal-Drainage).
 - Eight crystal veins embedded in smooth Stone across all Geology profiles and Studio recipes. [Ore distribution and art](https://github.com/Vallemoss/voxel-lab/wiki/Surface-Materials-and-Fluids#embedded-crystals).
 - Reference-derived 16/32/64 block textures and cached exposed-face meshes with tight spatial bounds.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.

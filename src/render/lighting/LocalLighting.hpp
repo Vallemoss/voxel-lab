@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Vallemoss
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
-#include "render/lighting/SkyColumn.hpp"
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #pragma once
+#include "SkyColumn.hpp"
 #include "LightVolume.hpp"
 #include "SkylightCache.hpp"
 #include "render/streaming/TerrainVisual.hpp"

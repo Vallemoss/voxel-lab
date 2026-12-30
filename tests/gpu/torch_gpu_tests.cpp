@@ -14,6 +14,7 @@
 #include "app/Camera.hpp"
 #include <GLFW/glfw3.h>
 #include <cassert>
+#include <cstring>
 #include <chrono>
 #include <fstream>
 #include <filesystem>
@@ -205,10 +206,55 @@ void testNativeEditCoverage();
 void testStaticLighting(const char*);
 void testDaylightLightingScene(const char* destination);
 void testCaveReadability(const char* destination);
+// Removing one cutout cube must leave the two adjoining crowns unchanged,
+// including the first frame after a light invalidation.
+void testCanopyEdit() {
+    World world;
+    assert(ensureRegion(world,{0,0,0}));
+    for (int x=14;x<=18;++x)
+        assert(setBlock(world,x,12,10,BlockType::OakLeaves));
+    RendererState renderer;
+    assert(initializeRenderer(renderer,world));
+    renderer.environment.effectsEnabled=true;
+    CameraState camera;
+    const std::array<double,3> eye{16,12,16};
+    const auto p=worldToRenderPoint(eye);
+    camera.position={float(p[0]),float(p[1]),float(p[2])};
+    camera.yawDegrees=-90;
+    camera.pitchDegrees=0;
+    LocalLighting light;
+    assert(light.update(renderer,world,nullptr,eye,false,true));
+    const auto intact=frame(renderer,camera);
+    for(auto to:{BlockType::Air,BlockType::OakLeaves}){
+        const auto from=to==BlockType::Air?BlockType::OakLeaves:BlockType::Air;
+        assert(setBlock(world,16,12,10,to));
+        MeshUpdateStats stats;
+        assert(synchronizeMeshes(renderer,world,stats));
+        light.invalidate({16,12,10},from,to);
+        for(int index=0;index<3;++index){
+            assert(light.update(renderer,world,nullptr,eye,false,index==0,.016));
+            const auto pixels=frame(renderer,camera);
+            int changed=0;
+            for(int y=0;y<540;++y)for(int x=0;x<960;++x){
+                const auto at=3*(960*y+x);
+                if(!std::memcmp(&pixels[at],&intact[at],3))continue;
+                assert(x>=408 && x<552);
+                ++changed;
+            }
+            if(to==BlockType::Air)assert(changed>100);
+            else assert(!changed);
+        }
+    }
+    light.release();
+    shutdownRenderer(renderer);
+    std::cout<<"Canopy edit pixels stable across a chunk boundary\n";
+}
+
 int main(int argc,char** argv){
  assert(glfwInit());glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR,3);glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR,3);
  glfwWindowHint(GLFW_OPENGL_PROFILE,GLFW_OPENGL_CORE_PROFILE);glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
  auto* w=glfwCreateWindow(960,540,"Torch regression",nullptr,nullptr);assert(w);glfwMakeContextCurrent(w);assert(gladLoadGL(glfwGetProcAddress));if(argc==2&&std::string_view(argv[1])=="--sky-only"){testRetainedSkylight();glfwDestroyWindow(w);glfwTerminate();return 0;}if(argc==2&&std::string_view(argv[1])=="--water-only"){testExactWaterVisibility();glfwDestroyWindow(w);glfwTerminate();return 0;}glfwSwapInterval(0);
+ if(argc==1)testCanopyEdit();
  TerrainRegionSet fixture;World& world=fixture.active;assert(ensureRegion(world,{0,0,0}));
  for(int y=2;y<=10;++y)for(int z=4;z<=12;++z)for(int x=4;x<=12;++x)
   if(y==2||y==10||x==4||x==12||z==4||z==12)assert(setBlock(world,x,y,z,BlockType::Stone));
