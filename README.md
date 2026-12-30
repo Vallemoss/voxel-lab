@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.247](https://github.com/Vallemoss/voxel-lab/wiki/Canopies-and-Springs) - Toggle a compact swimming pose with Ctrl.
+World milestone [3.248](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Compare scheduled and finite flow in a branching 3D basin.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

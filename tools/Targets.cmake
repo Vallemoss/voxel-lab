@@ -7,6 +7,9 @@ add_executable(water_comparison EXCLUDE_FROM_ALL tools/probes/water_comparison.c
 target_link_libraries(water_comparison PRIVATE voxel_world)
 target_compile_options(water_comparison PRIVATE -Wall -Wextra -Wpedantic)
 
+add_executable(water_lab EXCLUDE_FROM_ALL tools/probes/water_lab.cpp)
+target_link_libraries(water_lab PRIVATE voxel_world)
+
 # CPU benchmarks
 
 # Headless meshing benchmark. Wall time is observational, never a test threshold.
