@@ -40,7 +40,7 @@ Current performance/terrain milestone: **3.190**. Exact visibility and water now
 
 ## World Studio
 
-Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. Schema 1 stores the display name, seed, location and noise layers in `.vls` files.
+Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. Recipes combine 2D relief, river displacement and 3D cave fields.
 
 [World Studio documentation](https://github.com/Vallemoss/voxel-lab/wiki/World-Studio)
 

@@ -1,8 +1,9 @@
-#include <fstream>
 // SPDX-FileCopyrightText: 2026 Vallemoss
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 
 #include "terrain/recipe/Recipe.hpp"
+#include <fstream>
+#include "terrain/recipe/Sampler.hpp"
 #include <cassert>
 #include <string_view>
 #ifdef NDEBUG
@@ -35,4 +36,26 @@ int main() {
     std::ofstream("test.vls", std::ios::app) << "garbage";
     assert(!load("test.vls", copy) && copy == r);
     r = Recipe{};
+
+    auto renamed = r;
+    renamed.name = "Sunvale";
+    auto flat = r;
+    flat.surface.clear();
+    flat.caves.clear();
+    int changed = 0, holes = 0;
+    for (int x = -32; x < 32; x++)
+        for (int z = -12; z <= 12; z++) {
+            auto c = column(r, x, z);
+            assert(c == column(renamed, x, z));
+            changed += c.height != column(flat, x, z).height;
+            assert(cell(r, c, x, -256, z) == BlockType::Stone);
+            for (int y = c.height - 32; y < c.height; ++y) {
+                assert(isOpaqueFullCube(cell(flat, c, x, y, z)));
+                if (cell(r, c, x, y, z) == BlockType::Air) {
+                    ++holes;
+                    assert(y <= c.height - r.roof);
+                }
+            }
+        }
+    assert(changed && holes);
 }
