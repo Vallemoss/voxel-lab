@@ -78,6 +78,8 @@ bool View::init() {
     return glGetError() == GL_NO_ERROR;
 }
 void View::upload(Snapshot next) {
+    const bool resetFocus =
+        !shown || shown->recipe.x != next->recipe.x || shown->recipe.z != next->recipe.z;
     shown = std::move(next);
     const auto &g = shown->geometry;
     glBindVertexArray(vao);
@@ -92,7 +94,8 @@ void View::upload(Snapshot next) {
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sorted.size() * sizeof(std::uint32_t), sorted.data(),
                  GL_STATIC_DRAW);
     glBindVertexArray(0);
-    focus.y = (shown->low + shown->high) * .5f;
+    if (resetFocus)
+        focus.y = (shown->low + shown->high) * .5f;
 }
 bool View::draw(int width, int height) {
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);

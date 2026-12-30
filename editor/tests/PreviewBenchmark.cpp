@@ -11,7 +11,7 @@ int main() {
     for (int i = 0; i < 6; i++)
         for (int j = 0; j < 3; j++) {
             int mode = i % 2 ? 2 - j : j;
-            unsigned workers = mode == 2 ? 3 : 1;
+            unsigned workers = mode == 1 ? 1 : 3;
             auto p = generate(Recipe{}, mode == 0, {}, workers);
             if (!p || !p->geometry.ready)
                 return 1;

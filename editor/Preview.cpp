@@ -61,27 +61,59 @@ Snapshot generate(const Recipe &r, bool draft, const std::function<bool()> &canc
     auto sampled = Clock::now();
     out->sampleMs = std::chrono::duration<double, std::milli>(sampled - start).count();
     auto &g = out->geometry;
-    std::vector<BlockType> chunk(18 * 18 * 515);
-    for (int z = 0; z < n; z += 16)
-        for (int x = 0; x < n; x += 16) {
-            if (cancel && cancel())
-                return {};
-            for (int j = -256; j <= 256; j++)
-                for (int k = -1; k <= 16; k++)
-                    for (int i = -1; i <= 16; i++)
-                        chunk[i + 1 + 18 * (k + 1 + 18 * (j + 257))] = out->at(x + i, j, z + k);
-            auto m = meshExactCells({}, chunk);
-            if (!m.ready || m.vertices.size() + g.vertices.size() > 4'000'000)
-                return {};
-            const auto base = std::uint32_t(g.vertices.size());
-            for (auto v : m.vertices) {
-                v.x = (v.x + x + .5f) * step - .5f;
-                v.z = (v.z + z + .5f) * step - .5f;
-                g.vertices.push_back(v);
+    // Build into disjoint slots. Merge in row-major order regardless of completion order.
+    const int tiles = n / 16;
+    std::vector<HorizonMesh> parts(tiles * tiles);
+    std::atomic<std::size_t> vertexCount{0};
+    std::atomic<int> next{0};
+    auto meshPart = [&] {
+        try {
+            std::vector<BlockType> chunk(18 * 18 * 515);
+            for (int slot = next++; slot < tiles * tiles; slot = next++) {
+                if (aborted || (cancel && cancel())) {
+                    aborted = true;
+                    return;
+                }
+                const int x = slot % tiles * 16, z = slot / tiles * 16;
+                for (int j = -256; j <= 256; j++)
+                    for (int k = -1; k <= 16; k++)
+                        for (int i = -1; i <= 16; i++)
+                            chunk[i + 1 + 18 * (k + 1 + 18 * (j + 257))] = out->at(x + i, j, z + k);
+                auto m = meshExactCells({}, chunk);
+                if (!m.ready || (vertexCount += m.vertices.size()) > 4'000'000) {
+                    aborted = true;
+                    return;
+                }
+                parts[slot] = std::move(m);
             }
-            for (auto i : m.indices)
-                g.indices.push_back(base + i);
+        } catch (const std::exception &) {
+            aborted = true;
         }
+    };
+    {
+        std::vector<std::jthread> helpers;
+        for (unsigned i = 1; i < count; ++i)
+            helpers.emplace_back(meshPart);
+        meshPart();
+    }
+    if (aborted)
+        return {};
+    g.vertices.reserve(vertexCount + 16384);
+    g.indices.reserve(vertexCount * 3 / 2 + 24576);
+    for (int slot = 0; slot < tiles * tiles; ++slot) {
+        if (cancel && cancel())
+            return {};
+        const int x = slot % tiles * 16, z = slot / tiles * 16;
+        auto m = std::move(parts[slot]);
+        const auto base = std::uint32_t(g.vertices.size());
+        for (auto v : m.vertices) {
+            v.x = (v.x + x + .5f) * step - .5f;
+            v.z = (v.z + z + .5f) * step - .5f;
+            g.vertices.push_back(v);
+        }
+        for (auto i : m.indices)
+            g.indices.push_back(base + i);
+    }
     addHabitatFeatures(*out);
     out->meshMs = std::chrono::duration<double, std::milli>(Clock::now() - sampled).count();
     g.ready = true;

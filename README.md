@@ -40,7 +40,9 @@ Current performance/terrain milestone: **3.190**. Exact visibility and water now
 
 ## World Studio
 
-Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. Three named habitats blend using climate and drainage. A three-point curve, erosion, soil depth, vegetation density, rock exposure, overhangs, river width, lake extent and per-octave controls update the live preview. Play always starts in collision-aware flight at 20 blocks/s. Space ascends, Shift descends and Esc returns to editing. In an editor-enabled build, use `.\build\studio\voxel.exe --studio-recipe studio-projects/biome.vls` to explore a saved recipe in a transient streamed world.
+Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. The bilingual editor blends three named habitats with climate, octave, soil, river, lake, cave and vegetation controls. Drag sliders for live drafts and release to refine the terrain. Play uses permanent 2x flight with Space to ascend and Shift to descend.
+
+Save a recipe with Ctrl+S. Run `.\build\studio\voxel.exe --studio-recipe studio-projects/biome.vls` for a transient streamed world in the developer build. Tree silhouettes are editor-only placeholders.
 
 ```powershell
 cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DVOXEL_BUILD_EDITOR=ON

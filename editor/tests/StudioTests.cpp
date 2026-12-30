@@ -5,6 +5,7 @@
 #include <fstream>
 #include "terrain/recipe/Sampler.hpp"
 #include <cassert>
+#include <cstring>
 #include <string_view>
 #ifdef NDEBUG
 #error "Studio tests require assertions"
@@ -241,4 +242,14 @@ int main() {
             BlockType type;
             assert(sampleTerrainBlock(settings, {rx, 7, rz}, type) && type == blocks[263]);
         }
+
+    for (bool draft : {true, false}) {
+        auto serial = generate(r, draft, {}, 1), parallel = draft ? quick : full;
+        assert(serial && serial->blocks == parallel->blocks);
+        const auto &g = serial->geometry;
+        const auto &p = parallel->geometry;
+        assert(g.indices == p.indices && g.vertices.size() == p.vertices.size());
+        assert(
+            !std::memcmp(g.vertices.data(), p.vertices.data(), p.vertices.size() * sizeof(HorizonVertex)));
+    }
 }

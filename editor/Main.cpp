@@ -9,6 +9,7 @@
 #include <imgui_impl_opengl3.h>
 #include "terrain/recipe/Recipe.hpp"
 #include "View.hpp"
+#include "tests/DragCheck.hpp"
 #include "Worker.hpp"
 #include "Maps.hpp"
 #include "History.hpp"
@@ -19,6 +20,7 @@
 using namespace studio;
 namespace ui = ImGui;
 namespace {
+DragCheck dragCheck;
 bool pt = true;
 const char *tr(const char *en, const char *br) { return pt ? br : en; }
 void theme() {
@@ -200,6 +202,7 @@ void controls(Recipe &r) {
         slider(tr("River half-width", "Meia largura do rio"), r.width, 4, 30);
         slider(tr("Basin extension", "Extensão dos lagos"), r.lake, 0, 40);
         slider(tr("Bed depth", "Profundidade do leito"), r.depth, 0, 20);
+        dragCheck.target();
         slider(tr("Rock line", "Início da rocha"), r.rock, 20, 220);
         slider(tr("Rock overhangs", "Saliências rochosas"), r.arch, 0, 100);
         slider(tr("Cave threshold", "Limiar das cavernas"), r.threshold, 0, 75);
@@ -367,6 +370,7 @@ int run(bool smoke, GLFWwindow *window) {
         glfwPollEvents();
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
+        dragCheck.feed(playTested);
         ui::NewFrame();
         if (view.walking) {
             if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS ||
@@ -455,6 +459,7 @@ int run(bool smoke, GLFWwindow *window) {
                         << result->step << ',' << result->sampleMs << ',' << result->meshMs << ','
                         << result->geometry.indices.size() / 3 << '\n';
                 }
+                dragCheck.received(*result);
                 view.upload(std::move(result));
             }
             if (smoke && now - started > 40)
@@ -507,7 +512,11 @@ int run(bool smoke, GLFWwindow *window) {
         ++frame;
         if (smoke && !view.shown)
             glfwWaitEventsTimeout(.01);
-        if (smoke && smokeFrames >= 3 && playTested) {
+        if (dragCheck.enabled) {
+            if (dragCheck.done(view.shown, r))
+                return glGetError() == GL_NO_ERROR ? dragCheck.report(r) : 3;
+            glfwWaitEventsTimeout(.016);
+        } else if (smoke && smokeFrames >= 3 && playTested) {
             if (glGetError() != GL_NO_ERROR || w <= 0 || h <= 0)
                 return 3;
             std::vector<unsigned char> pixels(w * h * 3);
@@ -527,7 +536,8 @@ int run(bool smoke, GLFWwindow *window) {
 }
 } // namespace
 int main(int argc, char **argv) {
-    bool smoke = argc == 2 && std::string_view(argv[1]) == "--smoke";
+    dragCheck.enabled = argc == 2 && std::string_view(argv[1]) == "--drag-check";
+    bool smoke = dragCheck.enabled || (argc == 2 && std::string_view(argv[1]) == "--smoke");
     if (argc > 1 && !smoke)
         return 1;
     if (!glfwInit())
