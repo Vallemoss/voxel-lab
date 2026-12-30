@@ -9,6 +9,7 @@
 #include <imgui_impl_opengl3.h>
 #include "terrain/recipe/Recipe.hpp"
 #include "View.hpp"
+#include "Worker.hpp"
 #include <iostream>
 #include <fstream>
 #include <algorithm>
@@ -31,7 +32,8 @@ void theme() {
     c[ImGuiCol_WindowBg] = {.075, .115, .12, 1};
     c[ImGuiCol_MenuBarBg] = {.05, .085, .09, 1};
     c[ImGuiCol_Border] = {.22, .3, .29, 1};
-    for (auto i : {ImGuiCol_FrameBg, ImGuiCol_Tab, ImGuiCol_TabDimmed, ImGuiCol_Button, ImGuiCol_Header})
+    for (auto i : {ImGuiCol_TitleBgActive, ImGuiCol_FrameBg, ImGuiCol_Tab, ImGuiCol_TabDimmed,
+                   ImGuiCol_Button, ImGuiCol_Header})
         c[i] = {.13, .22, .22, 1};
     for (auto i : {ImGuiCol_TabSelected, ImGuiCol_TabDimmedSelected, ImGuiCol_FrameBgHovered,
                    ImGuiCol_ButtonHovered, ImGuiCol_HeaderHovered, ImGuiCol_TabHovered})
@@ -156,20 +158,25 @@ int run(bool smoke, GLFWwindow *window) {
     View view;
     if (!view.init())
         return 5;
-    view.upload(generate(r));
+    Worker worker;
+    worker.request(r, false);
+    Recipe requested = r;
+    bool manual = false, wasDraft = false;
+    double lastDraft = -1;
+    double started = glfwGetTime();
     int frame = 0;
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ui::NewFrame();
-        bool reset = false;
+        bool reset = false, force = false;
         if (ui::BeginMainMenuBar()) {
             ui::TextColored({1, .76, .43, 1}, "VOXEL LAB    /    WORLD STUDIO     ");
             if (ui::Button(pt ? "EN" : "PT"))
                 pt = !pt;
-            if (ui::Button(tr("Generate", "Gerar")) && valid(r))
-                view.upload(generate(r));
+            force = ui::Button(tr("Generate", "Gerar"));
+            ui::Checkbox("Manual", &manual);
             reset = ui::Button(tr("Layout", "Painéis"));
             ui::EndMainMenuBar();
         }
@@ -177,8 +184,41 @@ int run(bool smoke, GLFWwindow *window) {
         if (ui::Begin(tr("Biome###layers", "Bioma###layers")))
             controls(r);
         ui::End();
-        if (ui::Begin(tr("Terrain###view", "Terreno###view")))
-            viewport(view);
+        const bool drag = ui::IsMouseDown(0) && ui::IsAnyItemActive();
+        const auto now = glfwGetTime();
+        if (valid(r) && (force || (!manual && (requested != r || (wasDraft && !drag))))) {
+            bool draft = drag && !force;
+            if (!draft || now - lastDraft > .095) {
+                worker.request(r, draft);
+                requested = r;
+                wasDraft = draft;
+                lastDraft = now;
+            }
+        }
+        if (auto result = worker.take()) {
+            if (!smoke) {
+                std::ofstream log("studio-projects/timings.csv", std::ios::app);
+                if (log.tellp() == 0)
+                    log << "seed,x,z,stride,sample_ms,mesh_ms,triangles\n";
+                log << result->recipe.seed << ',' << result->recipe.x << ',' << result->recipe.z << ','
+                    << result->step << ',' << result->sampleMs << ',' << result->meshMs << ','
+                    << result->geometry.indices.size() / 3 << '\n';
+            }
+            view.upload(std::move(result));
+        }
+        if (smoke && now - started > 40)
+            return 6;
+        if (ui::Begin(tr("Terrain###view", "Terreno###view"))) {
+            if (!view.shown)
+                ui::TextUnformatted(tr("Generating terrain...", "Gerando terreno..."));
+            else {
+                if (view.shown->recipe != r || view.shown->step > 1)
+                    ui::TextColored({1, .76, .42, 1}, "%s",
+                                    manual ? tr("Pending changes", "Alterações pendentes")
+                                           : tr("Draft   /   Updating", "Rascunho   /   Atualizando"));
+                viewport(view);
+            }
+        }
         ui::End();
         ui::Render();
         int w, h;
@@ -188,7 +228,9 @@ int run(bool smoke, GLFWwindow *window) {
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ui::GetDrawData());
         ++frame;
-        if (smoke && frame >= 6) {
+        if (smoke && !view.shown)
+            glfwWaitEventsTimeout(.01);
+        if (smoke && frame >= 6 && view.shown) {
             if (glGetError() != GL_NO_ERROR || w <= 0 || h <= 0)
                 return 3;
             std::vector<unsigned char> pixels(w * h * 3);

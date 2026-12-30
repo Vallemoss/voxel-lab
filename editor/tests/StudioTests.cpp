@@ -10,6 +10,7 @@
 #error "Studio tests require assertions"
 #endif
 #include "Preview.hpp"
+#include "Worker.hpp"
 using namespace studio;
 int main() {
     Recipe r;
@@ -63,4 +64,17 @@ int main() {
     auto quick = generate(r, true);
     assert(quick && quick->side == 32 && quick->geometry.indices.size() > 0);
     assert(quick->wet > 0 && quick->high > quick->low);
+    assert(!generate(r, false, [] { return true; }));
+    Worker worker;
+    for (int i = 0; i < 35; ++i) {
+        Recipe update = r;
+        update.bend = i;
+        worker.request(update, i != 0);
+    }
+    Snapshot latest;
+    for (int i = 0; i < 500 && !latest; i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        latest = worker.take();
+    }
+    assert(latest && latest->recipe.bend == 34 && latest->step == 4);
 }
