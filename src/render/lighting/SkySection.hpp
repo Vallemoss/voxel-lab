@@ -28,7 +28,7 @@ SkySection solveSkySection(ChunkKey key,ReadColumn column){
         const int roof=column(key[0]*16+x-pad,bottom,key[2]*16+z-pad,std::span<BlockType>(cells));
         if(roof==INT_MAX)continue;
         for(int y=0;y<n;++y){
-            if(!isKnownBlock(cells[y])||isOpaqueFullCube(cells[y]))continue;
+            if(!isKnownBlock(cells[y])||blocksDaylight(cells[y]))continue;
             const int i=x+n*(y+n*z);
             grid[i]=skyExposure(roof,bottom+y)==SkyExposure::Direct?15:0;
             if(grid[i])queue.push_back(i);

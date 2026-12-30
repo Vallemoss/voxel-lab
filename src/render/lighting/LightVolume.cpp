@@ -26,7 +26,7 @@ LightVolume buildLightVolume(GridPosition minimum,const LightRead& read,const Sk
   bool visible=skyExposure(roof,minimum.y+LightSide-1)==SkyExposure::Direct;
   for(int y=LightSide-1;y>=0;--y){
    GridPosition p{minimum.x+x,minimum.y+y,minimum.z+z};const int i=index(x,y,z);const auto cell=read(p);
-   solid[i]=cell.status!=BlockQueryStatus::Available||isOpaqueFullCube(cell.type)||!isKnownBlock(cell.type);
+   solid[i]=cell.status!=BlockQueryStatus::Available||blocksDaylight(cell.type)||!isKnownBlock(cell.type);
    if(solid[i])visible=false;
    auto& v=result.cells[i];if(visible)v[0]=15;
    if(isTorch(cell.type))v={v[0],TorchEmission[0],TorchEmission[1],TorchEmission[2]};

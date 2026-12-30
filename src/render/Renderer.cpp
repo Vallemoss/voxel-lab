@@ -417,6 +417,11 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         const vec3 normals[6]=vec3[6](vec3(1,0,0),vec3(-1,0,0),vec3(0,1,0),vec3(0,-1,0),vec3(0,0,1),vec3(0,0,-1));
         faceNormal=normals[int((distantMesh||featureMesh) ? distantFlags&7u : (corner>>17u)&7u)];
         worldPosition=vec3(model*vec4(position,1.0));
+        if(material==8u){
+            vec3 p=worldPosition+vec3(.5);
+            uv=abs(faceNormal.y)>.5?p.xz:abs(faceNormal.x)>.5?p.zy:p.xy;
+            vertexSky=-1.;
+        }
         plantLightPoint=vec3(model*vec4(instancePosition+vec3(0,.03,0),1.0));
     }
     )GLSL";
@@ -495,6 +500,9 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             if(vegetationPass==2&&threshold>=farWeight)discard;
             if(vegetationPass==3&&threshold<farWeight)discard;
         }
+        // Exact tiles have culling disabled for caves. Through a leaf hole,
+        // the rear shell must not appear only while the exact tile owns it.
+        if(material==8u&&!gl_FrontFacing)discard;
         uint layer=material;
         if(material==14u)layer=uint(abs(faceNormal.y)>.5?liquidFrames.x:liquidFrames.z);
         if(material==15u)layer=uint(abs(faceNormal.y)>.5?liquidFrames.y:liquidFrames.w);

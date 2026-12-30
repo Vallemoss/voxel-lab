@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Vallemoss
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+#include "render/lighting/SkyColumn.hpp"
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #pragma once
@@ -55,10 +56,10 @@ public:
  bool updateBounded(RendererState&,const World&,const TerrainRegionSet*,std::array<double,3> eye,bool held,bool dirty,double activeSeconds=.15,std::size_t columnBudget=512,double milliseconds=1);
  bool update(RendererState&,const World&,const TerrainRegionSet*,std::array<double,3> eye,bool held,bool dirty,double activeSeconds=.15);
  void invalidate(GridPosition p,BlockType before,BlockType after){
-  const bool opacityChanged=isOpaqueFullCube(before)!=isOpaqueFullCube(after);
+  const bool opacityChanged=blocksDaylight(before)!=blocksDaylight(after);
   bool roofChanged=true;
   if(isKnownBlock(before)&&isKnownBlock(after)){
-   const bool wasOpaque=isOpaqueFullCube(before),isOpaque=isOpaqueFullCube(after);
+   const bool wasOpaque=blocksDaylight(before),isOpaque=blocksDaylight(after);
    if(wasOpaque==isOpaque)roofChanged=false;
    else{
     auto found=roofs.find({p.x,p.z});int roof=INT_MAX;

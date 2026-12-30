@@ -9,6 +9,7 @@
 #include "player/BlockInventory.hpp"
 #include "persistence/Save.hpp"
 #include <cassert>
+#include "render/lighting/SkyColumn.hpp"
 #include "render/horizon/HorizonMesh.hpp"
 #include <limits>
 namespace voxel_tests::expanded_material_registry {
@@ -40,6 +41,14 @@ int run(){
   ++faces[layer-OreLayerBase];
  }
  for(auto count:faces)assert(count==24);
+ World oak;
+ assert(ensureRegion(oak,{0,0,0}));
+ assert(setBlock(oak,1,1,1,BlockType::OakLog));
+ assert(setBlock(oak,1,2,1,BlockType::OakLeaves));
+ assert(buildChunkMesh(oak,{0,0,0}).indices.size()==11*6);
+ assert(highestSkyBlock(3,[&](int y){return queryBlock(oak,1,y,1);})==1);
+ assert(setBlock(oak,1,2,1,BlockType::Air));
+ assert(highestSkyBlock(3,[&](int y){return queryBlock(oak,1,y,1);})==1);
  BlockInventory inventory;assert(collectBrokenBlock(inventory,BlockType::Stone));assert(inventory.counts[4]==1);
  assert(!craftOakPlanks(inventory));assert(collectBrokenBlock(inventory,BlockType::OakLog)&&craftOakPlanks(inventory));assert(inventory.counts[5]==4&&inventory.counts[6]==0);
  inventory.counts[6]=1;inventory.counts[5]=std::numeric_limits<std::uint32_t>::max();auto previous=inventory.counts;assert(!craftOakPlanks(inventory)&&inventory.counts==previous);

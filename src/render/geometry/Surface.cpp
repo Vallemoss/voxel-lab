@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "Surface.hpp"
+#include "render/lighting/SkyColumn.hpp"
 #include "world/World.hpp"
 
 #include <array>
@@ -46,12 +47,16 @@ ChunkSurface buildChunkSurface(const Chunk& target,const std::array<const Chunk*
     using Row = std::uint32_t;
     static_assert(ChunkSize < std::numeric_limits<Row>::digits);
     Row rows[ChunkSize + 2][ChunkSize + 2]{};
+    Row opaque[ChunkSize + 2][ChunkSize + 2]{};
     std::size_t cell = 0;
     for (int y = 1; y <= ChunkSize; ++y) {
         for (int z = 1; z <= ChunkSize; ++z) {
             Row bits = 0;
-            for (int x = 0; x < ChunkSize; ++x)
-                bits |= Row(isOpaqueFullCube(chunk->blocks[cell++])) << x;
+            for (int x = 0; x < ChunkSize; ++x) {
+                const auto type=chunk->blocks[cell++];
+                bits |= Row(isOpaqueFullCube(type)) << x;
+                opaque[y][z] |= Row(blocksDaylight(type)) << x;
+            }
             rows[y][z] = bits;
             result.solidBlocks += std::popcount(bits);
         }
@@ -63,8 +68,9 @@ ChunkSurface buildChunkSurface(const Chunk& target,const std::array<const Chunk*
     for (int y = 0; y < ChunkSize; ++y) {
         for (int z = 0; z < ChunkSize; ++z) {
             const Row bits = rows[y+1][z+1];
-            const Row enclosed = (bits << 1) & (bits >> 1) & rows[y][z+1] & rows[y+2][z+1]
-                               & rows[y+1][z] & rows[y+1][z+2];
+            const Row solid = opaque[y+1][z+1];
+            const Row enclosed = (solid << 1) & (solid >> 1) & opaque[y][z+1] & opaque[y+2][z+1]
+                               & opaque[y+1][z] & opaque[y+1][z+2];
             // Visit candidates in the original increasing X order.
             for (Row remaining = bits & ~enclosed; remaining; remaining &= remaining - 1) {
                 const int x = std::countr_zero(remaining);
@@ -79,7 +85,7 @@ ChunkSurface buildChunkSurface(const Chunk& target,const std::array<const Chunk*
                     const int ly = y + step.offset.y;
                     const int lz = z + step.offset.z;
                     if (isInsideChunk(lx, ly, lz)) {
-                        if (isOpaqueFullCube(getChunkBlock(*chunk, lx, ly, lz))) continue;
+                        if (hidesFace(owner,getChunkBlock(*chunk, lx, ly, lz))) continue;
                     } else if (!fitsBlockCoordinate(nx) || !fitsBlockCoordinate(ny) || !fitsBlockCoordinate(nz)) {
                         // Close the edge of the current int-addressable domain
                         ++result.coordinateBoundaryFaces;
@@ -90,7 +96,7 @@ ChunkSurface buildChunkSurface(const Chunk& target,const std::array<const Chunk*
                         } else {
                             // Only a single axis wraps, by exactly one cell.
                             const auto wrap = [](int a) { return (a + ChunkSize) % ChunkSize; };
-                            if (isOpaqueFullCube(getChunkBlock(*neighbor, wrap(lx), wrap(ly), wrap(lz)))) continue;
+                            if (hidesFace(owner,getChunkBlock(*neighbor, wrap(lx), wrap(ly), wrap(lz)))) continue;
                         }
                     }
                     result.faces.push_back({position, step.direction, owner});

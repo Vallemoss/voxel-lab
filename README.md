@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Watershed milestone [3.235](https://github.com/Vallemoss/voxel-lab/wiki/Coastal-Drainage) - Open the oak canopy with explicit pixel cutouts.
+Watershed milestone [3.236](https://github.com/Vallemoss/voxel-lab/wiki/Coastal-Drainage) - Keep cutout lighting and face visibility stable across mesh handoffs.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

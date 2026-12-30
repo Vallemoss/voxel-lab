@@ -6,6 +6,15 @@
 #include "world/World.hpp"
 #include <climits>
 
+// A collidable crown is not an opaque roof.
+constexpr bool blocksDaylight(BlockType type){
+    return type!=BlockType::OakLeaves && isOpaqueFullCube(type);
+}
+constexpr bool hidesFace(BlockType owner, BlockType neighbor){
+    return blocksDaylight(neighbor) ||
+        (owner==BlockType::OakLeaves && neighbor==BlockType::OakLeaves);
+}
+
 enum class SkyExposure { Unknown, Covered, Direct };
 constexpr SkyExposure skyExposure(int roof,int y){
     if(roof==INT_MAX)return SkyExposure::Unknown;
@@ -18,7 +27,7 @@ int highestSkyBlock(int top,Read read){
     for(int y=top;y>=-256;--y){
         auto q=read(y);
         if(q.status!=BlockQueryStatus::Available||!isKnownBlock(q.type))return INT_MAX;
-        if(isOpaqueFullCube(q.type))return y;
+        if(blocksDaylight(q.type))return y;
     }
     return -257;
 }

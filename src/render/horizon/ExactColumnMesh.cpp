@@ -68,13 +68,13 @@ HorizonMesh meshExactCells(HorizonMesh mesh,const std::vector<BlockType>& cells)
   x+=offsets[normal][0];y+=offsets[normal][1];z+=offsets[normal][2];
   auto exposed=[&](int i,int j){return skyExposure(roofs[i+1+18*(j+1)],y)==SkyExposure::Direct;};
   if(exposed(x,z))return 15u;
-  if(y<-256 || y>256 || isOpaqueFullCube(at(x,y,z)))return 0u;
+  if(y<-256 || y>256 || blocksDaylight(at(x,y,z)))return 0u;
   unsigned best=0;
   for(int axis:{0,1,4,5}){
    int i=x,j=z;
    for(int distance=1;distance<15-int(best);++distance){
     i+=offsets[axis][0];j+=offsets[axis][2];
-    if(i< -1||i>16||j< -1||j>16||isOpaqueFullCube(at(i,y,j)))break;
+    if(i< -1||i>16||j< -1||j>16||blocksDaylight(at(i,y,j)))break;
     if(exposed(i,j)){best=15-distance;break;}
    }
   }
@@ -89,7 +89,7 @@ HorizonMesh meshExactCells(HorizonMesh mesh,const std::vector<BlockType>& cells)
    for(int v=0;v<vSize;++v)for(int u=0;u<16;++u){
     const int x=normal<2?plane:u,y=normal==2||normal==3?plane-256:v-256,z=normal<2?u:normal==2||normal==3?v:plane;
     const auto type=at(x,y,z);const auto d=delta[normal];
-    mask[u+16*v]=isOpaqueFullCube(type)&&!isOpaqueFullCube(at(x+d[0],y+d[1],z+d[2]))?(blockFaceLayer(type,normal)+1)|((direct(x,y,z,normal)+1)<<8):0;
+    mask[u+16*v]=isOpaqueFullCube(type)&&!hidesFace(type,at(x+d[0],y+d[1],z+d[2]))?(blockFaceLayer(type,normal)+1)|((direct(x,y,z,normal)+1)<<8):0;
    }
    for(int v=0;v<vSize;++v)for(int u=0;u<16;){
     const unsigned material=mask[u+16*v];if(!material){++u;continue;}int width=1,height=1;
