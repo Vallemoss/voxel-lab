@@ -37,6 +37,16 @@ void SkylightCache::publish(const LightVolume& field){
   if(changed)dirty.insert(key);
  }
 }
+bool SkylightCache::publishSection(const SkySection& result){
+ auto it=pages.find(result.key);
+ if(it==pages.end()||(result.levels.size()!=1&&result.levels.size()!=4096))return false;
+ auto& page=it->second;
+ if(result.levels.size()==1)page.cells.fill(result.levels.front());
+ else std::copy(result.levels.begin(),result.levels.end(),page.cells.begin());
+ page.used=++clock;
+ dirty.insert(result.key);
+ return true;
+}
 void SkylightCache::invalidate(GridPosition p,bool shaft){
  for(auto& [key,page]:pages){
   if(std::abs(static_cast<long long>(key[0])*16+7-p.x)>23||std::abs(static_cast<long long>(key[2])*16+7-p.z)>23||static_cast<long long>(key[1])*16>static_cast<long long>(p.y)+15)continue;

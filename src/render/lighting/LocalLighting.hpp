@@ -17,6 +17,7 @@ inline constexpr int RoofSide=RoofWorkerSide;
 // Main-thread owner. Caches column visibility independently from dynamic emission.
 class LocalLighting {
  SkylightCache skylight;
+ std::optional<ChunkKey> solvedSection;
  GLuint skyPages=0,skyIndex=0;
  std::optional<ChunkKey> skyEyeChunk;
  std::uint64_t skyMapping=UINT64_MAX;
@@ -81,6 +82,6 @@ public:
    const auto c=splitBlockPosition({int(x),int(y),int(z)}).chunk;cellChunks.erase({c.x,c.y,c.z});
   }
  }
- void invalidateAll(){skylight.clear();invalidateWorker(true);roofs.clear();cellChunks.clear();columnsDirty=true;conservativeNeeded=true;roofPublicationNeeded=true;workAnchor.reset();localAnchor.reset();}
+ void invalidateAll(){solvedSection.reset();skylight.clear();invalidateWorker(true);roofs.clear();cellChunks.clear();columnsDirty=true;conservativeNeeded=true;roofPublicationNeeded=true;workAnchor.reset();localAnchor.reset();}
  void release();
 };

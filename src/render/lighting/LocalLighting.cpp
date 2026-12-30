@@ -208,7 +208,7 @@ bool LocalLighting::updateBounded(RendererState& r,const World& world,const Terr
  lastBuildMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();return true;
 }
 void LocalLighting::invalidateWorker(bool all){
- ++contentRevision;roofSnapshot.reset();snapshotKeys.clear();snapshotCursor=0;workerReset|=all;
+ solvedSection.reset();++contentRevision;roofSnapshot.reset();snapshotKeys.clear();snapshotCursor=0;workerReset|=all;
  if(roofWorker)roofWorker->cancel(contentRevision);
 }
 bool LocalLighting::updateAsync(RendererState& r,const World& world,const TerrainRegionSet* source,std::array<double,3> eye,bool held,bool dirty,double activeSeconds,std::size_t regionBudget,double milliseconds){
@@ -238,6 +238,10 @@ bool LocalLighting::updateAsync(RendererState& r,const World& world,const Terrai
    if(!roofAllocated){glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,RoofSide,RoofSide,0,GL_RED,GL_FLOAT,nullptr);roofAllocated=true;}glTexSubImage2D(GL_TEXTURE_2D,0,0,0,RoofSide,RoofSide,GL_RED,GL_FLOAT,data.data());lastUploadMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-upload).count();
    lastRoofMinimum={result->anchor.x-RoofSide/2,0,result->anchor.z-RoofSide/2};const auto min=worldToRenderPoint({double(lastRoofMinimum.x),0.,double(lastRoofMinimum.z)});
    r.skyRoofMinimum={float(min[0]),float(min[2])};publishedRoofs=std::move(result->heights);roofReady=true;roofCoverageRetained=true;roofPublicationNeeded=false;
+   if(result->section&&skylight.publishSection(*result->section)){
+    solvedSection=result->section->key;
+    if(!uploadSkylight(r,anchor))return false;
+   }
    completionSeconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-asyncStarted).count();glActiveTexture(GL_TEXTURE0);
   }
  }
@@ -245,7 +249,11 @@ bool LocalLighting::updateAsync(RendererState& r,const World& world,const Terrai
  // only the quantized four-cell request anchor. Retention is reported separately.
  roofReady=roofCoverageRetained&&!roofPublicationNeeded&&std::abs(eye[0]-lastRoofMinimum.x-RoofSide/2)<=8&&std::abs(eye[2]-lastRoofMinimum.z-RoofSide/2)<=8;
  const auto prep=std::chrono::steady_clock::now();
- const bool roofNeeded=!roofReady||roofPublicationNeeded||lastRoofMinimum.x!=anchor.x-RoofSide/2||lastRoofMinimum.z!=anchor.z-RoofSide/2;
+ const auto c=splitBlockPosition(anchor).chunk;
+ const ChunkKey pageKey{c.x,c.y,c.z};
+ const bool missingPage=source&&hasSignedTerrain(settings.profile)&&c.y>=-16&&c.y<=16&&
+     (solvedSection!=pageKey||!skylight.pages.contains(pageKey));
+ const bool roofNeeded=missingPage||!roofReady||roofPublicationNeeded||lastRoofMinimum.x!=anchor.x-RoofSide/2||lastRoofMinimum.z!=anchor.z-RoofSide/2;
  if(!roofWorker->outstanding()&&!roofSnapshot&&roofNeeded){
   roofSnapshot=std::make_shared<TerrainRegionSet>(source?source->settings:TerrainSettings{});roofSnapshot->active.minimumY=world.minimumY;roofSnapshot->active.maximumY=world.maximumY;
   snapshotKeys.clear();snapshotCursor=0;snapshotAnchor=anchor;asyncStarted=prep;
@@ -265,7 +273,7 @@ bool LocalLighting::updateAsync(RendererState& r,const World& world,const Terrai
   lastSnapshotRegions=copied;
   snapshotBytes=roofSnapshot->active.regions.size()*sizeof(Region)+snapshotKeys.size()*sizeof(RegionKey);
   if(snapshotCursor==snapshotKeys.size()){
-   RoofRequest request;request.anchor=snapshotAnchor;request.revision=contentRevision;request.snapshot=roofSnapshot;request.procedural=source!=nullptr;request.reset=workerReset;request.edits=workerEdits;
+   RoofRequest request;request.anchor=snapshotAnchor;request.revision=contentRevision;request.snapshot=roofSnapshot;request.procedural=source!=nullptr;request.solveSection=missingPage;request.reset=workerReset;request.edits=workerEdits;
    if(!workerSeeded&&roofCoverageRetained){snapshotBytes+=publishedRoofs.size()*sizeof(int);request.seed=publishedRoofs;request.seedMinimum=lastRoofMinimum;}
    if(!roofWorker->submit(std::move(request)))return false;
    workerSeeded=true;workerReset=false;workerEdits.clear();roofSnapshot.reset();snapshotKeys.clear();

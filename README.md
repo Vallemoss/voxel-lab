@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Flight milestone [3.219](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Skylight) — Opacity changes distinguish shaft edits from underground changes.
+Flight milestone [3.220](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Skylight) — The roof worker also prepares static skylight for the current procedural section.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

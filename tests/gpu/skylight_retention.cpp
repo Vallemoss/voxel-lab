@@ -30,6 +30,10 @@ void testRetainedSkylight(){
   std::array<unsigned char,3> rgb{};glReadPixels(16,16,1,1,GL_RGB,GL_UNSIGNED_BYTE,rgb.data());assert(glGetError()==GL_NO_ERROR);return int(rgb[0]);
  };
  assert(light.update(r,world,nullptr,{0,2,0},false,true));const int near=sample();
+ for(double x:{4.,16.,32.,64.,128.,64.,32.,16.,4.,0.}){
+  assert(light.update(r,world,nullptr,{x,2,0},false,false,.15));
+  assert(std::abs(near-sample())<=2);
+ }
  assert(light.update(r,world,nullptr,{32,2,0},false,false,.15));const int far=sample();
  assert(near>20&&std::abs(near-far)<=2);
  assert(setBlock(world,0,4,0,BlockType::Stone));light.invalidate({0,4,0},BlockType::Air,BlockType::Stone);

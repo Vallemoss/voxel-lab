@@ -50,6 +50,23 @@ struct RoofWorker::State {
     auto found=roofs.find(key);if(found==roofs.end()){const int h=sampleSkyRoofColumn(job.snapshot->active,job.procedural?job.snapshot.get():nullptr,xx,zz);found=roofs.emplace(key,h).first;++next.reads;}
     next.heights[x+RoofWorkerSide*z]=found->second;--remaining;
    }
+   if(job.solveSection&&!next.cancelled&&job.procedural){
+    const auto c=splitBlockPosition(job.anchor).chunk;
+    bool complete=true;
+    auto page=solveSkySection({c.x,c.y,c.z},[&](int x,int y,int z,std::span<BlockType> out){
+     if(!complete||revision.load()!=job.revision){complete=false;return INT_MAX;}
+     const int roof=next.heights[(x-job.anchor.x+RoofWorkerSide/2)+RoofWorkerSide*(z-job.anchor.z+RoofWorkerSide/2)];
+     if(roof==INT_MAX){complete=false;return INT_MAX;}
+     if(roof<y){std::fill(out.begin(),out.end(),BlockType::Air);return roof;}
+     if(!sampleTerrainRange(job.snapshot->settings,x,z,y,out)){complete=false;return INT_MAX;}
+     if(!job.snapshot->active.regions.empty())for(auto& cell:out){
+      auto q=queryBlock(job.snapshot->active,x,y++,z);
+      if(q.status==BlockQueryStatus::Available)cell=q.type;
+     }
+     return roof;
+    });
+    if(complete&&!page.levels.empty())next.section=std::move(page);
+   }
    // Bound retained columns even after cancellation, without copying the cache.
    const int x0=job.anchor.x-RoofWorkerSide/2,z0=job.anchor.z-RoofWorkerSide/2;
    for(auto it=roofs.begin();it!=roofs.end();)if(it->first[0]<x0||it->first[0]>=x0+RoofWorkerSide||it->first[1]<z0||it->first[1]>=z0+RoofWorkerSide)it=roofs.erase(it);else ++it;

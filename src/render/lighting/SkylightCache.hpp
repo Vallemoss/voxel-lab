@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 
 #pragma once
-#include "LightVolume.hpp"
+#include "SkySection.hpp"
 #include <map>
 #include <algorithm>
 #include <set>
@@ -22,6 +22,7 @@ public:
  std::uint64_t mappingRevision=0;
  explicit SkylightCache(std::size_t limit=PageLimit):capacity(std::min(limit,PageLimit)){}
  void publish(const LightVolume&);
+ bool publishSection(const SkySection&);
  void invalidate(GridPosition,bool shaft=true);
  void clear(){pages.clear();dirty.clear();++mappingRevision;}
  std::optional<unsigned> sample(GridPosition)const;
