@@ -50,6 +50,7 @@ int main(int argc,char** argv){
     int lakes=0;
     int fractured=0,porous=0;
     int pools[3]{},surface[3]{};
+    int changedShore=0, fitted=0;
     int seeps=0;
     int perched=0;
     int branches=0;
@@ -98,6 +99,20 @@ int main(int argc,char** argv){
                     if(!index || !lakes)std::cout<<"lake seed "<<seed<<" x "<<x+35*dx<<" z "<<z+35*dz
                                             <<" y "<<vent.waterY<<std::endl;
                     lakes+=index!=0;
+                    if(profile==TerrainProfile::GeologyV9 && index){
+                        int changes=0;
+                        auto settings=terrainPreset(profile,seed);
+                        auto reference=terrainPreset(TerrainProfile::GeologyV8,seed);
+                        for(int b=18;b<=56;++b)for(int offset=-22;offset<=22;++offset){
+                            int u=x+b*dx+offset*dz,v=z+b*dz-offset*dx;
+                            auto site=sampleGeologyFields(settings,u,v);
+                            auto old=sampleGeologyFields(reference,u,v);
+                            changes+=site.lake!=old.lake;
+                            if(site.lake && site.waterY!=vent.waterY)return 39;
+                        }
+                        changedShore+=changes;
+                        fitted+=changes!=0;
+                    }
                     for(int b=17;b<=35;++b){
                         BlockType water;
                         if(!sampleTerrainBlock(terrainPreset(profile,seed),{x+b*dx,vent.waterY,z+b*dz},water) ||
@@ -228,6 +243,8 @@ int main(int argc,char** argv){
         if(!perched || perched+lakes!=eligible)return 36;
         std::cout<<"wetland seep columns "<<seeps<<std::endl;
         if(!seeps)return 38;
+        std::cout<<"lake-fed contours "<<fitted<<" changed columns "<<changedShore<<std::endl;
+        if(!changedShore)return 40;
     }
     if(profile>=TerrainProfile::GeologyV8){
         std::cout<<"lake-fed "<<lakes<<std::endl;

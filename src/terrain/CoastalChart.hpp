@@ -11,7 +11,7 @@ namespace drainage {
 // Minimum uncut relief under the crest, its shoulders and the source.
 int rockSupport(unsigned seed,int x,int z,int table);
 struct Catchment {
-    int moisture=0, relief=0, aspect=0;
+    int moisture=0, relief=0, aspect=0, lakeFloor=0, inlet=0, saddle=0;
 };
 int uncutHeight(unsigned seed,int x,int z);
 
@@ -94,6 +94,10 @@ struct Chart {
             // Approximate local contributing terrain with a fan of uphill samples.
             // The chart owns this work so sampling a voxel never retraces a slope.
             Catchment basin;
+            if(lakeSupport>0){
+                const auto p=point(35);
+                basin.lakeFloor=uncutHeight(seed,p[0],p[1]);
+            }
             int weight=0, highest=-1;
             for(int up:{24,40,56})for(int offset:{-16,0,16}){
                 const auto p=point(up,offset);

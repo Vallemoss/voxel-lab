@@ -211,13 +211,15 @@ void springPool(GeologyFields& f,const drainage::Headwater& h,SpringSize size,in
 
 // An upland basin spills into the same feeder as a rock vent. The
 // shoulder is feathered back to the unmodified upland beyond the shore.
-void headLake(GeologyFields& f,const drainage::Headwater& h,SpringSize size,int top){
+void headLake(GeologyFields& f,const drainage::Headwater& h,SpringSize size,int top,int relief){
  const double up=h.upstream;
  const double radius=10.+size.radius;
  const double along=up-35.;
  const double bend=std::clamp((up-18.)/16.,0.,1.)*1.45*std::sin(.18*up+h.phase);
  const double side=std::abs(h.across-bend);
- const double shore=std::hypot(.94*side,along)-radius+
+ // Extend into hollows and retreat from spurs before cutting the basin.
+ const double contour=std::clamp(relief*.24,-3.5,3.5);
+ const double shore=std::hypot(.94*side,along)-radius+contour+
      .8*std::sin(.49*h.across+.23*up+h.phase)+.5*std::cos(.49*up-h.phase);
  const double edge=up<=35?std::min(shore,side-(1.2+.26*size.discharge)):shore;
  if(edge>7.)return;
@@ -241,7 +243,7 @@ void headLake(GeologyFields& f,const drainage::Headwater& h,SpringSize size,int 
 
 // The local water table emerges through a short rock fissure. Blend the
 // uphill lip into the existing valley without damming another channel.
-void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules* rules,bool mountain){
+void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules* rules,bool mountain,int uncut){
  const auto roll=springRoll(h);
  f.springSize=rules?rules->select(roll):-1;
  if(rules && f.springSize<0)return;
@@ -260,7 +262,7 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  const bool perched=chosen && !lake && mountain && rules->catchments && rules->groundwater;
  if(perched && up>=22)perchedSpring(f,h,h.table+dropHeight);
  if(lake && up>=18){
-  headLake(f,h,size,h.table+dropHeight);
+  headLake(f,h,size,h.table+dropHeight,rules->catchments?uncut-h.basin.lakeFloor:0);
   return;
  }
  if(mountain && rules->adaptive && !chosen){
@@ -393,7 +395,7 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bo
    f.height=std::max(f.height,f.waterY+1+int(route.bank*.4));
   if(mountain && !f.ocean && route.bank>=0 && route.bank<3)
    f.sealY=f.waterY-9;
-  if(route.head.nearby && !f.ocean)shapeSpring(f,route.head,rules,mountain);
+  if(route.head.nearby && !f.ocean)shapeSpring(f,route.head,rules,mountain,uncut);
   f.height=std::clamp(f.height,-200,200);
   f.temperature=std::clamp(100+gradientNoise2D(seed^0x51c17u,x,z,1024)*100/NoiseOne-f.height/2,0,255);
   return f;
