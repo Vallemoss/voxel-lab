@@ -351,7 +351,7 @@ BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& posi
         if(!insideVerticalDomain(position.y))return BlockType::Air;
         if(position.y>height){
             const int waterHeight=isGeologicalTerrain(settings.profile)?geologyWaterHeight(sampleGeologyFields(settings,position.x,position.z),height):natural?SeaLevelY:height;
-            if((settings.profile==TerrainProfile::GeologyV6 || (settings.profile==TerrainProfile::GeologyV7 || settings.profile==TerrainProfile::GeologyV8)) && position.y<waterHeight){
+            if((settings.profile==TerrainProfile::GeologyV6 || settings.profile==TerrainProfile::GeologyV7 || settings.profile==TerrainProfile::GeologyV8) && position.y<waterHeight){
                 const auto f=sampleGeologyFields(settings,position.x,position.z);
                 if(f.fallBase!=-300 && position.y>f.fallBase)return BlockType::WaterFalling;
             }
@@ -427,7 +427,7 @@ bool sampleTerrainRange(const TerrainSettings& settings,int x,int z,int firstY,s
  }
  const bool entry=!natural&&isBiomeTerrain(settings.profile)&&sampleBiomeFields(settings.seed,x,z,biomeMode(settings.profile)).entranceCandidate;
  int end=std::min(last,isBiomeTerrain(settings.profile)&&!entry?height-6:height);
- if((settings.profile==TerrainProfile::GeologyV7 || settings.profile==TerrainProfile::GeologyV8))end=std::min(end,sampleGeologyFields(settings,x,z).sealY-1);
+ if(settings.profile==TerrainProfile::GeologyV7 || settings.profile==TerrainProfile::GeologyV8)end=std::min(end,sampleGeologyFields(settings,x,z).sealY-1);
  int y=std::max(first,WorldMinimumY+3);
  if(y>end||protectedColumn(x,z))return true;
  const bool lava=natural&&y<=-232&&gradientNoise2D(settings.seed^0x7137u,x,z,32)>38000;

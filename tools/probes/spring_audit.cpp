@@ -3,9 +3,11 @@
 
 #include "terrain/CoastalChart.hpp"
 #include "terrain/GeologyFields.hpp"
+#include <chrono>
 #include <iostream>
 #include <string_view>
 int inspectBanks(TerrainProfile profile){
+    const auto start=std::chrono::steady_clock::now();
     int checks=0, dips=0, sections=0;
     for(unsigned seed:{1337u,0u,1u,5u,42u,73u}){
         drainage::Network net(seed);
@@ -29,6 +31,8 @@ int inspectBanks(TerrainProfile profile){
             }
         }
     }
+    const auto elapsed=std::chrono::steady_clock::now()-start;
+    std::cout<<terrainName(profile)<<" "<<std::chrono::duration<double,std::milli>(elapsed).count()<<" ms ";
     std::cout<<"bank sections "<<sections<<" pairs "<<checks<<" dips "<<dips<<std::endl;
     return checks<10000 || (profile==TerrainProfile::GeologyV8 && dips*100>checks)?16:0;
 }
@@ -85,7 +89,14 @@ int main(int argc,char** argv){
                     }
                 }
             }
-            if(!index)continue;
+            if(index<=1){
+                if(!lip.fallKind && profile==TerrainProfile::GeologyV8){
+                    const int radius=WatershedSprings.sizes[f.springSize].radius+2*f.springSize;
+                    std::cout<<"seed "<<seed<<" pool size "<<f.springSize<<" x "<<x+(radius+1)*dx
+                             <<" z "<<z+(radius+1)*dz<<" y "<<f.waterY<<std::endl;
+                }
+                if(!index)continue;
+            }
             eligible+=lip.fallKind!=0;
             if(lip.drainageCandidate && lip.waterY<f.waterY)return 2;
             ++kinds[lip.fallKind];

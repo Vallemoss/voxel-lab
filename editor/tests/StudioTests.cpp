@@ -67,6 +67,27 @@ int main() {
                 assert(std::abs(a.height-b.height)<=2);
         }
     }
+    // The same highland spillway can use a lake or a buried rock outlet.
+    Recipe watershed=coast;
+    watershed.springs.lakeChance=100;
+    const auto lake=column(watershed,527,-303);
+    assert(lake.lake && lake.water==43 && lake.height<lake.water);
+    watershed.springs.lakeChance=0;
+    assert(!column(watershed,527,-303).lake);
+    assert(column(watershed,527,-286).vent);
+    bool foundSeam=false;
+    for(int z=-958;z<=-945;++z)for(int x=-471;x<=-465;++x){
+        const auto seam=column(watershed,x,z);
+        if(seam.aquiferTop==-300)continue;
+        assert(seam.aquiferTop<seam.height);
+        for(int y=seam.aquiferBottom;y<=seam.aquiferTop;++y)
+            assert(isWater(cell(watershed,seam,x,y,z)));
+        auto dry=watershed;
+        dry.springs.groundwater=false;
+        assert(column(dry,x,z).aquiferTop==-300);
+        foundSeam=true;
+    }
+    assert(foundSeam);
     Recipe springs=coast;
     springs.springs.shape=4;
     springs.springs.grade=75;

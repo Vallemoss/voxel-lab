@@ -126,7 +126,7 @@ void feedSpring(GeologyFields& f,const drainage::Headwater& h,SpringSize size){
 
 // A pool widens behind its narrow outlet. The rear fissure stays at the
 // pool datum, even when a nearby reach crosses a different terrace.
-void springPool(GeologyFields& f,const drainage::Headwater& h,SpringSize size){
+void springPool(GeologyFields& f,const drainage::Headwater& h,SpringSize size,int grade){
  const int radius=size.radius+f.springSize*2;
  const double up=h.upstream;
  const int vent=2*radius+3;
@@ -142,7 +142,9 @@ void springPool(GeologyFields& f,const drainage::Headwater& h,SpringSize size){
  if(edge<0){
   f.springVent=up>=vent;
   f.drainageCandidate=true;
-  f.height=h.table+(f.springVent?3:-2-std::clamp(int(-shore*.6),0,2+f.springSize));
+  // Grade deepens the downstream bed while the free surface stays level.
+  const int scour=up<=radius && grade>0?1:0;
+  f.height=h.table+(f.springVent?3:-2-scour-std::clamp(int(-shore*.6),0,2+f.springSize));
   f.wetRock=f.springVent || shore>=-1.;
   f.riverDistance=0;
   f.bankDistance=int(std::floor(edge));
@@ -207,7 +209,7 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  }
  if(mountain && rules->adaptive && !chosen){
   if(up>0){
-   springPool(f,h,size);
+   springPool(f,h,size,grade);
    if(rules->groundwater)feedSpring(f,h,size);
    if(f.sourceZone){
     f.recharge=h.recharge;
