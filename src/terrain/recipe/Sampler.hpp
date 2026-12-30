@@ -13,5 +13,6 @@ struct Column {
     bool operator==(const Column &) const = default;
 };
 Column column(const Recipe &, int x, int z);
+int plantKind(const Recipe &, Column, int x, int z);
 BlockType cell(const Recipe &, Column, int x, int y, int z);
 } // namespace studio

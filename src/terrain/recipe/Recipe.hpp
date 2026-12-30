@@ -27,7 +27,8 @@ struct Recipe {
     int x = 1472, z = -650;
     int relief = 100, bend = 0, depth = 3, threshold = 22, roof = 6;
     std::vector<Octave> surface = {{1, 64, 8}, {2, 24, 3}}, caves = {{1, 28, 85}, {2, 12, 15}};
-    std::array<Habitat, 3> zones = {{{"Planície"}, {"Vale fluvial"}, {"Montanha"}}};
+    std::array<Habitat, 3> zones = {
+        {{"Planície", 0, 4, 42, 12}, {"Vale fluvial", 0, 5, 55, 20}, {"Montanha", 0, 3, 15, 5}}};
     int temperature = 0, moisture = 0, continental = 0;
     std::array<int, 3> curve = {0, 0, 0};
     int erosion = 0, rock = 125, arch = 0, lake = 14, width = 14;

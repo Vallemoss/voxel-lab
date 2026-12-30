@@ -104,4 +104,27 @@ BlockType cell(const Recipe &r, Column c, int x, int y, int z) {
         return BlockType::Gravel;
     return d ? BlockType::Dirt : BlockType::Grass;
 }
+int plantKind(const Recipe &r, Column c, int x, int z) {
+    if (cell(r, c, x, c.height, z) != BlockType::Grass)
+        return -1;
+    unsigned hash = r.seed ^ std::uint32_t(x) * 0x9e3779b9u ^ std::uint32_t(z) * 0x85ebca6bu;
+    hash ^= hash >> 16;
+    hash *= 0x7feb352du;
+    hash ^= hash >> 15;
+    hash *= 0x846ca68bu;
+    hash ^= hash >> 16;
+    int total = 0, ground = 0, trees = 0;
+    for (int i = 0; i < 3; i++) {
+        total += c.weights[i];
+        ground += r.zones[i].cover * c.weights[i];
+        trees += r.zones[i].canopy * c.weights[i];
+    }
+    if (!total)
+        return -1;
+    if (int(hash % 500) < trees / total)
+        return 5;
+    if (int((hash >> 10) % 100) >= ground / total)
+        return -1;
+    return (hash >> 20) % 8 < 5 ? 0 : (hash >> 24) % 4 + 1;
+}
 } // namespace studio

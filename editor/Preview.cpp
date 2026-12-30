@@ -82,6 +82,7 @@ Snapshot generate(const Recipe &r, bool draft, const std::function<bool()> &canc
             for (auto i : m.indices)
                 g.indices.push_back(base + i);
         }
+    addHabitatFeatures(*out);
     out->meshMs = std::chrono::duration<double, std::milli>(Clock::now() - sampled).count();
     g.ready = true;
     return out;

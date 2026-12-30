@@ -34,7 +34,9 @@ bool View::init() {
  uniform bool submerged;
  out vec4 color;
  void main(){
- vec3 tex=texture(atlas,vec3(uv,float(layer))).rgb;
+ vec4 sampleColor=texture(atlas,vec3(uv,float(layer)));
+ if(layer>=16&&layer<=21&&sampleColor.a<.45)discard;
+ vec3 tex=sampleColor.rgb;
  float alpha=1.;
  if(layer==14){
  vec3 a=texture(atlas,vec3(uv*.45+vec2(.025,.042)*seconds,14.)).rgb;

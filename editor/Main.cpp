@@ -148,6 +148,8 @@ void habitats(Recipe &r) {
         ui::BeginDisabled(!h.enabled);
         slider(tr("Elevation offset", "Desnível"), h.lift, -50, 50);
         slider(tr("Soil depth", "Espessura do solo"), h.soil, 1, 12);
+        slider(tr("Grass and flowers", "Grama e flores"), h.cover, 0, 100);
+        slider(tr("Tree proxies", "Árvores provisórias"), h.canopy, 0, 100);
         ui::EndDisabled();
         ui::PopID();
     }
@@ -246,6 +248,7 @@ void diagnostics(Maps &maps, Snapshot p) {
         int y = 256 - std::clamp(int((ui::GetMousePos().y - ui::GetItemRectMin().y) * 513 / h), 0, 512);
         ui::SetTooltip("Y %d", y);
     }
+    ui::Text("%s %d  /  %s %d", tr("Plants", "Plantas"), p->plants, tr("Trees", "Árvores"), p->trees);
     ui::TextDisabled("%s", tr("Triangles", "Triângulos"));
     ui::SameLine();
     ui::Text("%zu", p->geometry.indices.size() / 3);

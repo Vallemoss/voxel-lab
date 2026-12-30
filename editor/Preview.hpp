@@ -15,6 +15,7 @@ struct Preview {
     std::vector<BlockType> blocks;
     HorizonMesh geometry;
     double sampleMs = 0, meshMs = 0;
+    int plants = 0, trees = 0;
     int low = 256, high = -256, wet = 0;
     BlockType at(int x, int y, int z) const {
         if (x < 0 || z < 0 || x >= side || z >= side || y < -256 || y > 256)
@@ -22,6 +23,7 @@ struct Preview {
         return blocks[x + side * (z + side * (y + 256))];
     }
 };
+void addHabitatFeatures(Preview &);
 using Snapshot = std::shared_ptr<const Preview>;
 // Cancellation can be queried concurrently by the row workers.
 Snapshot generate(const Recipe &, bool draft = false, const std::function<bool()> &cancel = {},

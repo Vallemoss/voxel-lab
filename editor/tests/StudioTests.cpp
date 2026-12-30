@@ -211,4 +211,11 @@ int main() {
         zone.soil = 9;
     auto layer = column(soil, 0, 0);
     assert(layer.soil == 9 && cell(soil, layer, 0, layer.height - 9, 0) == BlockType::Stone);
+
+    assert(full->plants == quick->plants && full->trees == quick->trees && full->plants && full->trees);
+    Recipe barren = r;
+    for (auto &h : barren.zones)
+        h.canopy = h.cover = 0;
+    auto empty = generate(barren, true);
+    assert(!empty->plants && !empty->trees && empty->blocks == quick->blocks);
 }
