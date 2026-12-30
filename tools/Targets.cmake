@@ -135,3 +135,7 @@ target_link_libraries(lighting_benchmark PRIVATE
     voxel_features voxel_terrain_visual voxel_horizon voxel_atlas voxel_terrain_stream voxel_visibility
     voxel_diagnostics voxel_glad glfw glm::glm
 )
+
+if(VOXEL_BUILD_EDITOR)
+    add_scene_tool(flight_probe EXCLUDE_FROM_ALL tools/probes/flight_probe.cpp src/render/lighting/LocalLighting.cpp)
+endif()
