@@ -211,7 +211,7 @@ void springPool(GeologyFields& f,const drainage::Headwater& h,SpringSize size,in
 
 // An upland basin spills into the same feeder as a rock vent. The
 // shoulder is feathered back to the unmodified upland beyond the shore.
-void headLake(GeologyFields& f,const drainage::Headwater& h,SpringSize size,int top,int relief){
+void headLake(GeologyFields& f,const drainage::Headwater& h,SpringSize size,int top,int relief,bool routed){
  const double up=h.upstream;
  const double radius=10.+size.radius;
  const double along=up-35.;
@@ -221,7 +221,18 @@ void headLake(GeologyFields& f,const drainage::Headwater& h,SpringSize size,int 
  const double contour=std::clamp(relief*.24,-3.5,3.5);
  const double shore=std::hypot(.94*side,along)-radius+contour+
      .8*std::sin(.49*h.across+.23*up+h.phase)+.5*std::cos(.49*up-h.phase);
- const double edge=up<=35?std::min(shore,side-(1.2+.26*size.discharge)):shore;
+ double edge=shore;
+ if(up<=35){
+  const double arch=std::sin((up-18.)*3.141592653589793/17.);
+  const double axis=routed?h.basin.saddle*arch:bend;
+  edge=std::min(shore,std::abs(h.across-axis)-(1.2+.26*size.discharge));
+ }else if(routed){
+  const double t=std::clamp(along/20.,0.,1.);
+  const double axis=h.basin.inlet*t+.9*std::sin(t*5.+h.phase);
+  const double feeder=std::hypot(h.across-axis,std::max(0.,up-56.))-1.35;
+  edge=std::min(shore,feeder);
+  f.inlet=shore>=0 && feeder<0;
+ }
  if(edge>7.)return;
  f.sourceZone=true;
  f.sealY=top-14;
@@ -262,7 +273,7 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  const bool perched=chosen && !lake && mountain && rules->catchments && rules->groundwater;
  if(perched && up>=22)perchedSpring(f,h,h.table+dropHeight);
  if(lake && up>=18){
-  headLake(f,h,size,h.table+dropHeight,rules->catchments?uncut-h.basin.lakeFloor:0);
+  headLake(f,h,size,h.table+dropHeight,rules->catchments?uncut-h.basin.lakeFloor:0,rules->catchments);
   return;
  }
  if(mountain && rules->adaptive && !chosen){

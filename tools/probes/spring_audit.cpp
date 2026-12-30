@@ -113,7 +113,30 @@ int main(int argc,char** argv){
                         changedShore+=changes;
                         fitted+=changes!=0;
                     }
-                    for(int b=17;b<=35;++b){
+                    if(profile==TerrainProfile::GeologyV9){
+                        // Trace a face-connected path through actual water cells,
+                        // including the bend over the pass and the uphill feeder.
+                        auto settings=terrainPreset(profile,seed);
+                        bool seen[41][47]{};
+                        std::vector<std::array<int,2>> route{{17,0}};
+                        bool fed=false;
+                        for(std::size_t j=0;j<route.size() && !fed;++j){
+                            auto [b,k]=route[j];
+                            if(b<17 || b>57 || std::abs(k)>23 || seen[b-17][k+23])continue;
+                            seen[b-17][k+23]=true;
+                            int u=x+b*dx+k*dz,v=z+b*dz-k*dx;
+                            auto col=sampleGeologyFields(settings,u,v);
+                            if(!col.drainageCandidate || col.waterY!=vent.waterY)continue;
+                            BlockType cell;
+                            if(!sampleTerrainBlock(settings,{u,vent.waterY,v},cell)||!isWater(cell))return 41;
+                            if(b==56 && col.inlet)fed=true;
+                            for(int step:{-1,1}){
+                                route.push_back({b+step,k});
+                                route.push_back({b,k+step});
+                            }
+                        }
+                        if(!fed){std::cerr<<"disconnected inlet "<<seed<<" "<<i<<std::endl;return 42;}
+                    }else for(int b=17;b<=35;++b){
                         BlockType water;
                         if(!sampleTerrainBlock(terrainPreset(profile,seed),{x+b*dx,vent.waterY,z+b*dz},water) ||
                            !isWater(water)){

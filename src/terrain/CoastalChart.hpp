@@ -97,6 +97,19 @@ struct Chart {
             if(lakeSupport>0){
                 const auto p=point(35);
                 basin.lakeFloor=uncutHeight(seed,p[0],p[1]);
+                // Prefer the lowest pass on the downstream rim. Feed the
+                // opposite shore through a shallow upland swale.
+                auto pass=[&](int up,int stride){
+                    int cost=INT32_MAX,best=0;
+                    for(int k=-2;k<=2;++k){
+                        auto q=point(up,k*stride);
+                        int score=4*uncutHeight(seed,q[0],q[1])+std::abs(k);
+                        if(score<cost){cost=score;best=k*stride;}
+                    }
+                    return best;
+                };
+                basin.saddle=pass(25,2);
+                basin.inlet=pass(54,4);
             }
             int weight=0, highest=-1;
             for(int up:{24,40,56})for(int offset:{-16,0,16}){
