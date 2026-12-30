@@ -131,6 +131,7 @@ const char* terrainName(TerrainProfile profile) {
         case TerrainProfile::Meadow:return "plains-v2";
         case TerrainProfile::Crags:return "highlands-v2";
         case TerrainProfile::Geology:return "geology";
+        case TerrainProfile::GeologyV3:return "geology-v3";
         case TerrainProfile::GeologyV2:return "geology-v2";
     }
     return "invalid";

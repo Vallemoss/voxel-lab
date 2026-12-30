@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Flight milestone [3.226](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) — Distant openings retain sideways daylight, and the sky gains optional layered clouds.
+Flight milestone [3.227](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) — New terrain uses --world geology-v3 or a VLS 3 study. Older recipes retain their sampling path.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

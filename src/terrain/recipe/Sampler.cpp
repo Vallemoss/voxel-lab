@@ -10,7 +10,7 @@
 namespace studio {
 Column column(const Recipe &r, int x, int z) {
     const int shift = (gradientNoise2D(r.seed ^ 0xb91u, x, z, 120) - 32768) * r.bend / 32768;
-    const auto f = sampleGeologyFields(r.seed, x, z + shift, true);
+    const auto f = sampleGeologyFields(r.seed, x, z + shift, true, r.schema>=3);
     auto climate = [](int value) { return std::clamp(value, 0, 255); };
     const int heat = climate(f.temperature + r.temperature);
     const int humidity = climate(f.moisture + r.moisture);

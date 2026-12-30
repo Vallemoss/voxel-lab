@@ -8,7 +8,7 @@
 #include <cassert>
 #include <cmath>
 namespace {int run(){
- assert(unsigned(BlockType::Water)==9&&unsigned(BlockType::TorchNorth)==15&&unsigned(BlockType::WaterFalling)==23&&BlockTypeCount==32);
+ assert(unsigned(BlockType::Water)==9&&unsigned(BlockType::TorchNorth)==15&&unsigned(BlockType::WaterFalling)==23&&unsigned(BlockType::OakLeaves)==32&&BlockTypeCount==33);
  assert(std::abs(SourceWaterHeight-.9)<1e-12&&ModelPixelsPerBlock==16);
  for(unsigned d=1;d<=7;++d){auto type=flowingWater(d);assert(isWater(type)&&isFluid(type)&&!isCollidableBlock(type)&&waterStrength(type)==8-d&&blockFaceLayer(type,2)==14);assert(fluidHeight(type)<SourceWaterHeight);}
  assert(flowingWater(0)==BlockType::Air&&flowingWater(8)==BlockType::Air);

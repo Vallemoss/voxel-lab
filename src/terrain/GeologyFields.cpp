@@ -24,7 +24,8 @@ WatershedNode watershedNode(std::uint32_t seed,std::int64_t cx,std::int64_t cz){
  if(!n.terminal){if(cx!=ox&&(cz==oz||(h&1)))n.parentX+=cx>ox?-1:1;else n.parentZ+=cz>oz?-1:1;}
  return n;
 }
-GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined){
+GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bool modern){
+ (void)modern;
  GeologyFields f;
  const int region=gradientNoise2D(seed^0x56193u,x,z,2048);
  f.highlandWeight=smooth((region-22000)*256/22000);

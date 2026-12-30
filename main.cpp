@@ -132,7 +132,7 @@ int main(int argc,char* argv[]) {
 
         std::cout
             << "Usage: voxel.exe [options]\n"
-            << "  --world geology-v2|geology|natural|plains-v2|highlands-v2|wilds|plains|highlands|\n"
+            << "  --world geology-v3|geology-v2|geology|natural|plains-v2|highlands-v2|wilds|plains|highlands|\n"
             << "          classic|uplands|strata|hollows|frontier|frontier-legacy|reaches\n"
             << "  --seed N                         Unsigned 32-bit seed\n"
             << "  --texture-quality low|medium|high (alias: --textures; default: low)\n"
@@ -215,7 +215,7 @@ int main(int argc,char* argv[]) {
     World fixtureWorld;
 #ifdef VOXEL_STUDIO_RECIPES
     if(recipePath){
-        terrainSettings={studyRecipe.seed,-220,230,TerrainProfile::GeologyV2};
+        terrainSettings={studyRecipe.seed,-220,230,studyRecipe.schema>=3?TerrainProfile::GeologyV3:TerrainProfile::GeologyV2};
         const auto* study=studio::study(terrainSettings);
         std::cout<<"Study origin: "<<study->originX<<", "<<study->originZ<<'\n';
     }

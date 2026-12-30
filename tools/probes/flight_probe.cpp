@@ -56,7 +56,7 @@ int main(int argc,char** argv){
         // Approximate heading for the v3 recording. Positions are in world coordinates.
         for(int i=0;i<90;++i)route.push_back({-102-i*.30,89.73,509+i*.17,146.,-33.,45.});
         for(int i=1;i<=12;++i)route.push_back({-129,89.73,524,146.+15*i,-33.,45.});
-        auto study=studio::study({recipe.seed,-220,230,TerrainProfile::GeologyV2});
+        auto study=studio::study({recipe.seed,-220,230,recipe.schema>=3?TerrainProfile::GeologyV3:TerrainProfile::GeologyV2});
         assert(study);
         bool wet=false,cave=false;
         for(int x=-160;x<-40&&!wet;++x){
@@ -85,7 +85,7 @@ int main(int argc,char** argv){
     glfwWindowHint(GLFW_OPENGL_PROFILE,GLFW_OPENGL_CORE_PROFILE);
     auto w=glfwCreateWindow(W,H,"Flight probe",nullptr,nullptr);assert(w);
     glfwMakeContextCurrent(w);assert(gladLoadGL(glfwGetProcAddress));glfwSwapInterval(0);
-    TerrainSettings settings{recipe.seed,-220,230,TerrainProfile::GeologyV2};
+    TerrainSettings settings{recipe.seed,-220,230,recipe.schema>=3?TerrainProfile::GeologyV3:TerrainProfile::GeologyV2};
     TerrainRegionSet source(settings);
     RendererState r;
     r.exactRadiusChunks=MaximumExactRadius;

@@ -224,9 +224,9 @@ int main() {
 
     assert(save("runtime.vls", r));
     assert(installStudy(r) && !installStudy(r));
-    TerrainSettings settings{r.seed, -220, 230, TerrainProfile::GeologyV2};
+    TerrainSettings settings{r.seed, -220, 230, TerrainProfile::GeologyV3};
     auto runtime = study(settings);
-    assert(runtime && !study(terrainPreset(TerrainProfile::GeologyV2, r.seed)));
+    assert(runtime && !study(terrainPreset(TerrainProfile::GeologyV3, r.seed)));
     assert(runtime->sample(0, 0).height == runtime->sample(0, 0).water);
     for (int z = 0; z < 128; z += 7)
         for (int x = 0; x < 128; x += 7) {

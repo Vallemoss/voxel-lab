@@ -20,7 +20,7 @@ struct Habitat {
     bool operator==(const Habitat &) const = default;
 };
 struct Recipe {
-    static constexpr int schema = 2;
+    int schema = 3;
     static constexpr const char *biomeId = "valley-of-springs";
     std::string name = "Vale das Nascentes";
     std::uint32_t seed = 1337;

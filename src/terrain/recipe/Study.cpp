@@ -36,7 +36,7 @@ bool installStudy(const Recipe &recipe) {
     return true;
 }
 const Study *study(const TerrainSettings &s) {
-    return active && s.profile == TerrainProfile::GeologyV2 && s.seed == active->recipe.seed &&
+    return active && s.profile == (active->recipe.schema>=3?TerrainProfile::GeologyV3:TerrainProfile::GeologyV2) && s.seed == active->recipe.seed &&
                    s.minimumSurfaceY == -220 && s.maximumSurfaceY == 230
                ? &*active
                : nullptr;

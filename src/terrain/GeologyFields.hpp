@@ -19,8 +19,8 @@ struct GeologyFields {
  unsigned segmentsEvaluated=0;
  bool drainageCandidate=false;
 };
-GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined=false);
-inline GeologyFields sampleGeologyFields(const TerrainSettings& s,int x,int z){return sampleGeologyFields(s.seed,x,z,isRefinedGeology(s.profile));}
+GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined=false,bool modern=false);
+inline GeologyFields sampleGeologyFields(const TerrainSettings& s,int x,int z){return sampleGeologyFields(s.seed,x,z,isRefinedGeology(s.profile),s.profile==TerrainProfile::GeologyV3);}
 
 // Dry columns return their terrain height; standing water exists only in graph valleys/basins.
 int geologyWaterHeight(const GeologyFields&,int terrainHeight);
