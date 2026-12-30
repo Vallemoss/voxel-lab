@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Flight milestone [3.217](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Skylight) — Native lighting and exact terrain share roof semantics.
+Flight milestone [3.218](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Skylight) — A six-neighbor sky solver computes complete 16³ pages.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
