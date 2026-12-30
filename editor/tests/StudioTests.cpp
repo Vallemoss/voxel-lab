@@ -139,4 +139,25 @@ int main() {
     for (int i = 0; i < 4; ++i)
         assert(play.fly(0, 1, 0, .1));
     assert(play.body.feet[1] > 9);
+    auto dry = r;
+    dry.depth = 0;
+    auto deep = r;
+    deep.depth = 16;
+    deep.bend = 75;
+    auto a = generate(dry, true), b = generate(deep, true);
+    assert(a && b && !a->wet && b->wet > 0);
+    for (int z = 0; z < 128; ++z)
+        for (int x = 0; x < 128; ++x) {
+            auto c = full->columns[x + 128 * z];
+            if (c.water == c.height)
+                continue;
+            assert(full->at(x, c.water, z) == BlockType::Water);
+            assert(full->at(x, c.height, z) != BlockType::Water);
+            for (auto delta : {-128, -1, 1, 128}) {
+                if (z == 0 || z == 127 || x == 0 || x == 127)
+                    continue;
+                auto neighbor = full->columns[x + 128 * z + delta];
+                assert(c.water - neighbor.water <= 1);
+            }
+        }
 }

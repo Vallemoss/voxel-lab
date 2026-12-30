@@ -5,6 +5,7 @@
 #include "terrain/GeologyFields.hpp"
 #include "terrain/NoiseFields.hpp"
 #include <algorithm>
+#include <cmath>
 namespace studio {
 Column column(const Recipe &r, int x, int z) {
     const int shift = (gradientNoise2D(r.seed ^ 0xb91u, x, z, 120) - 32768) * r.bend / 32768;
@@ -13,13 +14,25 @@ Column column(const Recipe &r, int x, int z) {
     for (auto &o : r.surface)
         if (o.enabled)
             sum += (gradientNoise2D(r.seed ^ (o.id * 0x9e3779b9u), x, z, o.spacing) - 32768) * o.amplitude;
-    // Preserve channel elevations. Fade relief back in above the banks.
-    const int bank = std::clamp(std::min(f.riverDistance - 10, f.basinDistance - 24), 0, 32);
-    int y = f.height + (((f.height - 12) * (r.relief - 100) / 100 + sum / 32768) * bank +
-                        (3 - r.depth) * (32 - bank)) /
-                           32;
+    // Grade the bed into a dry rim before fading into the regional relief.
+    const int d = std::min(f.riverDistance, f.basinDistance - 14);
+    const int bank = std::clamp(d - 4, 0, 32);
+    int y = f.height + ((f.height - 12) * (r.relief - 100) / 100 + sum / 32768) * bank / 32;
+    const int bed = f.waterY - r.depth;
+    const int distance = std::max(0, d);
+    if (distance < 28) {
+        const int crest = f.waterY + 2;
+        int grade = bed + (distance * distance * (r.depth + 2)) / 196;
+        if (distance <= 14) {
+            // A high bank can displace water. The center follows the drainage datum.
+            y = std::max(grade, bed + (y - bed) * distance / 14);
+        } else {
+            const int skirt = crest - (distance - 14) / 5;
+            y = std::max(y, skirt);
+        }
+    }
     y = std::clamp(y, -220, 230);
-    return {y, geologyWaterHeight(f, y), sum / 32768, f.highlandWeight};
+    return {y, d <= 14 ? std::max(y, f.waterY) : y, sum / 32768, f.highlandWeight};
 }
 BlockType cell(const Recipe &r, Column c, int x, int y, int z) {
     if (y > 256 || y < -256)
