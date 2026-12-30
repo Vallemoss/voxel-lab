@@ -12,7 +12,42 @@
 #include <vector>
 #include <fstream>
 #include <filesystem>
+#include "../../tools/probes/WaterLab.hpp"
+static void compareWaterUploads(){
+ for(bool finite:{false,true})for(bool mirror:{false,true}){
+  TerrainRegionSet source;
+  std::size_t uploads=0,bytes=0;
+  GpuFluidMesh gpu{};
+  water_lab::run(source.active,finite,mirror,[&](const auto& dirty,auto pos,const auto& water,const auto& old){
+   // Quantise conserved units only at the boundary with the eight-level mesh format.
+   if(finite){
+    for(int x=1;x<water_lab::X-1;++x)for(int y=1;y<water_lab::Y;++y)for(int z=1;z<water_lab::Z-1;++z){
+     auto i=water_lab::key(x,y,z);
+     if(old[i]==water[i])continue;
+     auto p=pos(x,y,z);
+     if(getBlock(source.active,p.x,p.y,p.z)==BlockType::Stone)continue;
+     int level=(water[i]+31)/32;
+     auto type=level==8?BlockType::Water:flowingWater(8-level);
+     if(getBlock(source.active,p.x,p.y,p.z)!=type)
+      assert(setBlock(source.active,p.x,p.y,p.z,type));
+    }
+   }
+   for(auto [x,z]:dirty){
+    auto data=buildFluidSurface(source,{x,0,z});
+    assert(data.ready&&uploadFluidMesh(gpu,data));
+    if(!data.indices.empty()){
+     ++uploads;
+     bytes+=data.vertices.size()*sizeof(HorizonVertex)+data.indices.size()*sizeof(std::uint32_t);
+    }
+   }
+  });
+  releaseFluidMesh(gpu);
+  assert(uploads>0 && glGetError()==GL_NO_ERROR);
+  std::cout<<"fluid uploads "<<finite<<" "<<mirror<<" "<<uploads<<" "<<bytes<<std::endl;
+ }
+}
 void testExactWaterVisibility(){
+ compareWaterUploads();
  TerrainRegionSet source(TerrainSettings{1337,0,0});assert(activateTerrainRegion(source,{0,0,0})==TerrainRegionStatus::Generated);
  for(int z=4;z<12;++z)for(int x=4;x<12;++x)assert(setBlock(source.active,x,1,z,BlockType::Water));
  RendererState r;assert(initializeRenderer(r,source.active));for(auto& mesh:r.meshes)releaseChunkMesh(mesh);r.meshes.clear();

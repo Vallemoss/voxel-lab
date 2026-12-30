@@ -23,6 +23,10 @@ namespace {
 DragCheck dragCheck;
 bool pt = true;
 const char *tr(const char *en, const char *br) { return pt ? br : en; }
+const char* oreLabel(int i){
+    static const char* names[]={"Carvão","Cobre","Ferro","Prata","Ouro","Esmeralda","Diamante","Platina"};
+    return tr(OreNames[i],names[i]);
+}
 void theme() {
     auto &s = ui::GetStyle();
     s.WindowPadding = {15, 12};
@@ -152,16 +156,16 @@ void habitats(Recipe &r) {
         slider(tr("Soil depth", "Espessura do solo"), h.soil, 1, 12);
         slider(tr("Grass and flowers", "Grama e flores"), h.cover, 0, 100);
         slider(tr("Tree proxies", "Árvores provisórias"), h.canopy, 0, 100);
-        if(r.schema>=4 && ui::TreeNode("Deposits / Minerais")){
-            ui::Checkbox("Ores / Minerios",&h.ores);
-            for(int j=0;j<8;++j)if(ui::TreeNode(OreNames[j])){
+        if(r.schema>=4 && ui::TreeNode(tr("Deposits","Depósitos"))){
+            ui::Checkbox(tr("Ores","Minérios"),&h.ores);
+            for(int j=0;j<8;++j)if(ui::TreeNode(oreLabel(j))){
                 auto& d=h.deposits[j];
-                ui::Checkbox("Enabled / Ativo",&d.enabled);
-                slider("Min Y",d.low,-253,d.high);
-                slider("Max Y",d.high,d.low,256);
-                slider("Veins per 32^3",d.veins,0,64);
-                slider("Cluster radius",d.size,1,4);
-                slider("Fill (%)",d.fill,0,100);
+                ui::Checkbox(tr("Enabled","Ativo"),&d.enabled);
+                slider(tr("Min Y","Y mínimo"),d.low,-253,d.high);
+                slider(tr("Max Y","Y máximo"),d.high,d.low,256);
+                slider(tr("Veins per 32^3","Veios por 32^3"),d.veins,0,64);
+                slider(tr("Cluster radius","Raio do veio"),d.size,1,4);
+                slider(tr("Fill (%)","Densidade (%)"),d.fill,0,100);
                 ui::TreePop();
             }
             ui::TreePop();
@@ -177,7 +181,9 @@ void controls(Recipe &r) {
                            tr("Meanders", "Meandros"), tr("Cavern peaks", "Picos cavernosos")}) {
             if (ui::Selectable(label)) {
                 auto name = r.name;
+                const bool coastal=r.schema>=4;
                 r = preset(i);
+                if(coastal)r.schema=4;
                 r.name = name;
             }
             i++;
@@ -203,23 +209,25 @@ void controls(Recipe &r) {
     r.z = std::clamp(r.z, -1000000, 1000000);
     if(r.schema<4){
         if(ui::Button(tr("Upgrade to coastal drainage (VLS 4)", "Ativar drenagem costeira (VLS 4)")))r.schema=4;
-    }else ui::TextDisabled("VLS 4 / Coastal drainage");
-    if(r.schema>=4 && ui::CollapsingHeader("Springs / Nascentes")){
-        ui::Combo("Fall type",&r.springs.shape,"Auto\0Free drop / Salto\0Attached / Cachoeira\0Stepped / Cascata\0Broad / Catarata\0");
-        slider("Drop height",r.springs.height,4,18);
-        slider("Curtain width",r.springs.width,1,4);
-        slider("Ledge offset",r.springs.ledge,1,3);
-        slider("Plunge depth",r.springs.plunge,2,7);
-        slider("Channel grade (%)",r.springs.grade,0,150);
-        slider("Waterfall chance (%)",r.springs.fallChance,0,100);
+    }else ui::TextDisabled(tr("VLS 4 / Coastal drainage","VLS 4 / Drenagem costeira"));
+    if(r.schema>=4 && ui::CollapsingHeader(tr("Springs","Nascentes"))){
+        ui::Combo(tr("Fall type","Tipo de queda"),&r.springs.shape,tr("Auto\0Free drop\0Attached\0Stepped\0Broad\0","Auto\0Salto\0Cachoeira\0Cascata\0Catarata\0"));
+        slider(tr("Drop height","Altura da queda"),r.springs.height,4,18);
+        slider(tr("Curtain width","Largura da cortina"),r.springs.width,1,4);
+        slider(tr("Ledge offset","Recuo da parede"),r.springs.ledge,1,3);
+        slider(tr("Plunge depth","Profundidade do poço"),r.springs.plunge,2,7);
+        ui::TextWrapped("%s",tr("At seed 1337 and zero bend, try X -97, Z -1103.",
+                                 "Na semente 1337 sem curvatura extra, teste X -97, Z -1103."));
+        slider(tr("Channel grade (%)","Declive do canal (%)"),r.springs.grade,0,150);
+        slider(tr("Waterfall chance (%)","Chance de queda (%)"),r.springs.fallChance,0,100);
         int index=0;
-        for(auto name:{"Small / Pequena","Medium / Media","Large / Grande"}){
+        for(auto name:{tr("Small","Pequena"),tr("Medium","Média"),tr("Large","Grande")}){
             auto& s=r.springs.sizes[index++];
             if(ui::TreeNode(name)){
-                slider("Weight / Peso",s.weight,0,100);
-                slider("Discharge / Vazao",s.discharge,1,6);
-                slider("Radius / Raio",s.radius,2,7);
-                slider("Damp bank / Margem",s.damp,1,8);
+                slider(tr("Weight","Peso"),s.weight,0,100);
+                slider(tr("Discharge","Vazão"),s.discharge,1,6);
+                slider(tr("Radius","Raio"),s.radius,2,7);
+                slider(tr("Damp bank","Margem úmida"),s.damp,1,8);
                 ui::TreePop();
             }
         }
@@ -237,7 +245,7 @@ void controls(Recipe &r) {
         slider(tr("Relief (%)", "Relevo (%)"), r.relief, 20, 180);
         slider(tr("River bend", "Curvatura do rio"), r.bend, 0, 120);
         slider(tr("River half-width", "Meia largura do rio"), r.width, 4, 30);
-        slider(tr("Basin extension", "Extensão dos lagos"), r.lake, 0, 40);
+        if(r.schema<4)slider(tr("Basin extension", "Extensão dos lagos"), r.lake, 0, 40);
         slider(tr("Bed depth", "Profundidade do leito"), r.depth, 0, 20);
         dragCheck.target();
         slider(tr("Rock line", "Início da rocha"), r.rock, 20, 220);
@@ -249,8 +257,8 @@ void controls(Recipe &r) {
     layers(r.caves, tr("3D   /   Caves", "3D   /   Cavernas"), true);
 }
 void diagnostics(Maps &maps, Snapshot p) {
-    if(p->recipe.schema>=4 && ui::TreeNode("Ore blocks by Y (full preview)")){
-        for(int j=0;j<8;++j)if(ui::TreeNode(OreNames[j])){
+    if(p->step==1 && p->recipe.schema>=4 && ui::TreeNode(tr("Ore counts by Y","Minérios por altura"))){
+        for(int j=0;j<8;++j)if(ui::TreeNode(oreLabel(j))){
             for(int b=0;b<16;++b)if(p->ores[j][b])
                 ui::Text("%d .. %d    %d",b*32-256,b*32-225,p->ores[j][b]);
             ui::TreePop();

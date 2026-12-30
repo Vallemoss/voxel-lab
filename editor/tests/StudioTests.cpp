@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 
 #include "terrain/recipe/Recipe.hpp"
+#include "terrain/CoastalChart.hpp"
+#include "terrain/GeologyFields.hpp"
 #include <fstream>
 #include "terrain/recipe/Sampler.hpp"
 #include <cassert>
@@ -39,6 +41,40 @@ int main() {
     springs.springs.sizes[1].weight=0;
     assert(springs.springs.select(12)==2);
     assert(save("springs.vls",springs)&&load("springs.vls",restored)&&restored==springs);
+    // Exercise the authored presets at one eligible vent, independent of spawn.
+    drainage::Network network(springs.seed);
+    bool checked=false;
+    for(int i=0;i<network.count&&!checked;++i){
+        int z=network.streams[i].start;
+        int x=int(std::round(network.center(i,z))),dx=0,dz=-1;
+        for(unsigned j=0;j<network.rotation;++j){
+            int t=x;x=-z;z=t;
+            t=dx;dx=-dz;dz=t;
+        }
+        auto field=sampleGeologyFields(springs.seed,x+dx*6,z+dz*6,true,true,true,true,&springs.springs);
+        if(!field.fallKind)continue;
+        checked=true;
+        springs.x=x;springs.z=z;
+        for(int kind=1;kind<=4;++kind){
+            springs.springs.shape=kind;
+            assert(save("fall.vls",springs)&&load("fall.vls",restored)&&restored==springs);
+            Study studyFall{restored,x,z};
+            int rises=0;
+            int previous=column(springs,x,z).water;
+            for(int up=1;up<=16;++up){
+                auto c=column(springs,x+dx*up,z+dz*up);
+                assert(c.water>=previous);
+                rises+=c.water>previous;
+                for(int y=previous;y<=c.water;++y)
+                    assert(isWater(studyFall.block(dx*up,y,dz*up)));
+                previous=c.water;
+            }
+            assert(rises==(kind==3?3:1));
+        }
+        springs.springs.fallChance=0;
+        assert(!sampleGeologyFields(springs.seed,x+dx*6,z+dz*6,true,true,true,true,&springs.springs).fallKind);
+    }
+    assert(checked);
     Recipe gold=coast;
     gold.caves.clear();
     for(auto& zone:gold.zones){

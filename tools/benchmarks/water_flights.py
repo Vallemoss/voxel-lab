@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2026 Vallemoss
+# SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+"""Summarise three paired runtime captures. Diagnostics go to stderr."""
+import csv
+import math
+import sys
+from pathlib import Path
+
+
+def rows(path):
+    with path.open(encoding="utf-8", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def quantile(series, percent):
+    if not series or not all(math.isfinite(x) and x >= 0 for x in series):
+        raise ValueError("Invalid timing series")
+    return round(sorted(series)[math.ceil(len(series) * percent / 100) - 1], 4)
+
+
+def report(folder, radius, trial, reference):
+    lines = (folder / "metadata.txt").read_text(encoding="utf-8").splitlines()
+    meta = dict(line.split("=", 1) for line in lines if "=" in line)
+    required = dict(radius=str(radius), build="Release", state="clean", moving="1",
+                    water_ticks="1", events="1", paced="1", warm_lighting="1",
+                    route="surface_camera", frames="240")
+    for k, value in required.items():
+        if meta.get(k) != value:
+            raise ValueError(f"{folder}: unexpected {k}")
+    for k in ("revision", "executable", "renderer", "driver", "width", "height",
+              "world", "seed", "plants", "texture_quality", "route_speed", "clock_phase",
+              "lighting_mode", "presentation", "fov", "geometry_policy"):
+        if reference.setdefault(k, meta[k]) != meta[k]:
+            raise ValueError(f"{folder}: unmatched {k}")
+    frame = rows(folder / "frames.csv")
+    flow = rows(folder / "flow.csv")
+    if len(frame) != 240 or len(flow) != 240 or any(int(v["frame"]) != i for i, v in enumerate(frame)):
+        raise ValueError(f"{folder}: incomplete capture")
+    ft = [float(v["frame_ms"]) for v in frame]
+    water = [float(v["ms"]) for v in flow]
+    if any(int(v["processed"]) > 64 or int(v["saturated"]) for v in flow):
+        raise ValueError(f"{folder}: solver budget failure")
+    return dict(revision=meta["revision"][:12], radius=radius, trial=trial,
+                median_ms=quantile(ft, 50), p95_ms=quantile(ft, 95), p99_ms=quantile(ft, 99),
+                over_60hz=sum(t > 1000/60 for t in ft), over_33ms=sum(t > 1000/30 for t in ft),
+                prep_s=round(float(meta["geometry_preparation_ms"])/1000, 3),
+                horizon_mib=round(int(meta["horizon_gpu_payload_bytes"])/1048576, 2),
+                flow_p95_ms=quantile(water, 95), flow_max_ms=quantile(water, 100),
+                processed=sum(int(v["processed"]) for v in flow),
+                changed=sum(int(v["changed"]) for v in flow),
+                deferred=int(flow[-1]["deferred"]),
+                backlog=int(flow[-1]["pending"]), far=int(meta["end_far_pending"]),
+                native=int(meta["end_native_pending"]))
+
+
+def main(prefix):
+    reference = {}
+    results = [report(Path(f"{prefix}-r{r}-{i}"), r, i, reference)
+               for r in (12, 32) for i in (1, 2, 3)]
+    writer = csv.DictWriter(sys.stdout, fieldnames=results[0], lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(results)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

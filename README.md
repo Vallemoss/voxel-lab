@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.256](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Drive impact spray, rings and swimmer drift from live water.
+World milestone [3.257](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Validate spring connectivity and compare paired Release flights.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
@@ -46,7 +46,7 @@ Current performance/terrain milestone: **3.190**. Exact visibility and water now
 
 Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. The bilingual editor blends three named habitats with climate, octave, soil, river, lake, cave and vegetation controls. Drag sliders for live drafts and release to refine the terrain. Play uses permanent 2x flight with Space to ascend and Shift to descend.
 
-Save a recipe with Ctrl+S. Run `.\build\studio\voxel.exe --studio-recipe studio-projects/biome.vls` for a transient streamed world in the developer build. Select Upgrade to coastal drainage for VLS 4 spring and ore controls. VLS 3 recipes use oak logs and leaf blocks in both the full preview and the streamed world. Earlier recipes keep the original terrain rules and preview silhouettes.
+Save a recipe with Ctrl+S. Run `.\build\studio\voxel.exe --studio-recipe studio-projects/biome.vls` for a transient streamed world in the developer build. Select **Upgrade to coastal drainage (VLS 4)** for spring, waterfall and ore controls. See the [test sites and Release flight survey](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio). VLS 3 recipes use oak logs and leaf blocks in both the full preview and the streamed world. Earlier recipes keep the original terrain rules and preview silhouettes.
 
 ```powershell
 cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DVOXEL_BUILD_EDITOR=ON

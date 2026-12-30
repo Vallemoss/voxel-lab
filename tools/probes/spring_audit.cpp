@@ -6,8 +6,10 @@
 #include <iostream>
 int main(){
     int eligible=0;int kinds[5]{};
+    bool shown[5]{};
     int counts[3][3]{};
-    for(unsigned seed=0;seed<100;++seed){
+    for(unsigned index=0;index<=100;++index){
+        unsigned seed=index==0?1337:index-1;
         drainage::Network net(seed);
         for(int i=0;i<net.count;++i){
             int z=net.streams[i].start;
@@ -18,6 +20,12 @@ int main(){
             int dx=0,dz=-1;
             for(unsigned j=0;j<net.rotation;++j){int t=dx;dx=-dz;dz=t;}
             auto lip=sampleGeologyFields(terrainPreset(TerrainProfile::GeologyV6,seed),x+dx*6,z+dz*6);
+            if(lip.fallKind && !shown[lip.fallKind]){
+                std::cout<<"site "<<lip.fallKind<<" seed "<<seed<<" x "<<x+dx*6
+                         <<" z "<<z+dz*6<<" base "<<f.waterY<<std::endl;
+                shown[lip.fallKind]=true;
+            }
+            if(!index)continue;
             eligible+=lip.fallKind!=0;
             if(lip.drainageCandidate && lip.waterY<f.waterY)return 2;
             ++kinds[lip.fallKind];
@@ -54,6 +62,30 @@ int main(){
                     if(up==7 && (cells[2]==BlockType::Air)!=(lip.fallKind==1))return 7;
                 }
                 if(curtains!=(lip.fallKind==3?3:1))return 10;
+            }else{
+                // Follow face-adjacent wet intervals uphill from the river.
+                // No diagonal jumps or upward flow towards the outlet.
+                const auto settings=terrainPreset(TerrainProfile::GeologyV6,seed);
+                bool reached=false;
+                bool visited[17][17]{};
+                std::vector<std::array<int,3>> open{{0,0,f.waterY}};
+                for(std::size_t j=0;j<open.size()&&!reached;++j){
+                    auto [a,b,head]=open[j];
+                    if(a< -8||a>8||b<0||b>16||visited[a+8][b])continue;
+                    int u=x+b*dx+a*dz,v=z+b*dz-a*dx;
+                    auto site=sampleGeologyFields(settings,u,v);
+                    if(site.waterY<head||site.waterY>head+1)continue;
+                    BlockType water;
+                    if(!sampleTerrainBlock(settings,{u,head,v},water)||!isWater(water))continue;
+                    visited[a+8][b]=true;
+                    reached=site.springVent;
+                    for(auto d:std::array<std::array<int,2>,4>{{{1,0},{-1,0},{0,1},{0,-1}}})
+                        open.push_back({a+d[0],b+d[1],site.waterY});
+                }
+                if(!reached){
+                    std::cerr<<"no vent "<<seed<<" "<<i<<std::endl;
+                    return 12;
+                }
             }
             ++counts[f.province][f.springSize];
         }
