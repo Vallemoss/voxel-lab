@@ -147,6 +147,7 @@ void habitats(Recipe &r) {
         ui::EndDisabled();
         ui::BeginDisabled(!h.enabled);
         slider(tr("Elevation offset", "Desnível"), h.lift, -50, 50);
+        slider(tr("Soil depth", "Espessura do solo"), h.soil, 1, 12);
         ui::EndDisabled();
         ui::PopID();
     }
@@ -197,6 +198,8 @@ void controls(Recipe &r) {
         slider(tr("River half-width", "Meia largura do rio"), r.width, 4, 30);
         slider(tr("Basin extension", "Extensão dos lagos"), r.lake, 0, 40);
         slider(tr("Bed depth", "Profundidade do leito"), r.depth, 0, 20);
+        slider(tr("Rock line", "Início da rocha"), r.rock, 20, 220);
+        slider(tr("Rock overhangs", "Saliências rochosas"), r.arch, 0, 100);
         slider(tr("Cave threshold", "Limiar das cavernas"), r.threshold, 0, 75);
         slider(tr("Minimum roof", "Teto mínimo"), r.roof, 2, 24);
     }

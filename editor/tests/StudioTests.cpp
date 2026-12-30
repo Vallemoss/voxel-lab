@@ -192,4 +192,23 @@ int main() {
         raised += column(lifted, x, 0).height > base.height;
     }
     assert(lower && raised);
+
+    auto ledge = r;
+    ledge.arch = 100;
+    int cuts = 0;
+    for (int x = -60; x <= 60; x++)
+        for (int z = -24; z < 24; z++) {
+            Column c{95, 95, 0, 200};
+            assert(isOpaqueFullCube(cell(ledge, c, x, 95, z)));
+            cuts += cell(ledge, c, x, 93, z) == BlockType::Air;
+            c.water = 97;
+            assert(cell(ledge, c, x, 93, z) == BlockType::Sand);
+        }
+    assert(cuts);
+    auto soil = r;
+    soil.caves.clear();
+    for (auto &zone : soil.zones)
+        zone.soil = 9;
+    auto layer = column(soil, 0, 0);
+    assert(layer.soil == 9 && cell(soil, layer, 0, layer.height - 9, 0) == BlockType::Stone);
 }

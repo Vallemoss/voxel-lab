@@ -18,11 +18,12 @@ Column column(const Recipe &r, int x, int z) {
     const int peak = climate(f.highlandWeight + (inland - 128) / 2 + (128 - heat) / 2);
     std::array<int, 3> weights = {1 + (255 - peak) * (255 - valley), 1 + 255 * valley,
                                   1 + peak * (255 - valley)};
-    int total = 0, lift = 0;
+    int total = 0, lift = 0, soil = 0;
     for (int i = 0; i < 3; ++i) {
         if (!r.zones[i].enabled)
             weights[i] = 0;
         total += weights[i];
+        soil += weights[i] * r.zones[i].soil;
         lift += weights[i] * r.zones[i].lift;
     }
     const int dominant = int(std::max_element(weights.begin(), weights.end()) - weights.begin());
@@ -60,10 +61,15 @@ Column column(const Recipe &r, int x, int z) {
         }
     }
     y = std::clamp(y, -220, 230);
-    return {y,           d <= w ? std::max(y, f.waterY) : y,
-            sum / 32768, f.highlandWeight,
-            heat,        humidity,
-            inland,      dominant,
+    return {y,
+            d <= w ? std::max(y, f.waterY) : y,
+            sum / 32768,
+            f.highlandWeight,
+            (soil + total / 2) / std::max(total, 1),
+            heat,
+            humidity,
+            inland,
+            dominant,
             weights};
 }
 BlockType cell(const Recipe &r, Column c, int x, int y, int z) {
@@ -72,20 +78,30 @@ BlockType cell(const Recipe &r, Column c, int x, int y, int z) {
     if (y > c.height)
         return y <= c.water ? BlockType::Water : BlockType::Air;
     const int d = c.height - y;
-    if (d >= r.roof && y > -256) {
+    // Let density reach the dry flanks of ridges without puncturing the surface or the river bed.
+    const int reach =
+        (r.arch && c.height == c.water && c.height > 38) ? std::min(100, r.arch * (c.height - 38) / 50) : 0;
+    const int roof = std::max(1, r.roof - (r.roof - 1) * reach / 100);
+    if (d >= roof && y > -256) {
         int density = 0;
         for (auto &o : r.caves)
             if (o.enabled && o.amplitude)
                 density +=
                     (gradientNoise3D(r.seed ^ 0x4356u ^ (o.id * 0x9e3779b9u), x, y, z, o.spacing) - 32768) *
                     o.amplitude;
-        if (density > r.threshold * 32768)
+        const int tunnel = reach * std::max(0, 32 - d) / 200;
+        if (density > std::max(0, r.threshold - tunnel) * 32768)
             return BlockType::Air;
     }
-    if (d >= 4 || c.height > 125)
+    if (d >= c.soil)
         return BlockType::Stone;
     if (c.water > c.height)
         return BlockType::Sand;
+    const int seam = (gradientNoise2D(r.seed ^ 0xe86u, x, z, 28) - 32768) / 3000;
+    if (c.height >= r.rock + seam)
+        return BlockType::Stone;
+    if (d == 0 && c.height >= r.rock + seam - 3)
+        return BlockType::Gravel;
     return d ? BlockType::Dirt : BlockType::Grass;
 }
 } // namespace studio

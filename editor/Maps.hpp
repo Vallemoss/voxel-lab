@@ -27,6 +27,8 @@ struct Maps {
             return {44, 155, 193};
         case BlockType::Dirt:
             return {158, 98, 61};
+        case BlockType::Gravel:
+            return {161, 150, 136};
         case BlockType::Stone:
             return {124, 113, 112};
         default:
