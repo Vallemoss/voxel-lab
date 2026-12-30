@@ -175,10 +175,11 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
             const double remaining=PlayerWalkSpeed*PlayerWalkSpeed-next.verticalVelocity*next.verticalVelocity;
             horizontalScale=speed>0 ? std::sqrt(std::max(0.,remaining))/speed : 0.;
         }
+        const double coupling=next.swimming?water.fraction:0.;
         const auto movement = movePlayer(world, candidate,
-            {horizontalVelocity[0] * PlayerPhysicsTick*horizontalScale,
-             (next.flying ? horizontalVelocity[1] : next.verticalVelocity) * PlayerPhysicsTick,
-             horizontalVelocity[2] * PlayerPhysicsTick*horizontalScale}, maxCells);
+            {(horizontalVelocity[0]*horizontalScale+coupling*water.current[0])*PlayerPhysicsTick,
+             (next.flying ? horizontalVelocity[1] : next.verticalVelocity+coupling*water.current[1]) * PlayerPhysicsTick,
+             (horizontalVelocity[2]*horizontalScale+coupling*water.current[2])*PlayerPhysicsTick}, maxCells);
         collectMotion(result.motion, movement);
         if (movement.status != PlayerMoveStatus::Completed) {
             result.status = PlayerPhysicsStatus::MovementFailed;

@@ -6,6 +6,7 @@
 #include "world/Fluid.hpp"
 #include <cmath>
 #include <set>
+#include "world/Current.hpp"
 
 WaterfallEffects gatherWaterfallEffects(const World& world,const std::array<double,3>& eye,int radius,const TerrainRegionSet* source){
  WaterfallEffects result;
@@ -37,17 +38,35 @@ WaterfallEffects gatherWaterfallEffects(const World& world,const std::array<doub
      int contacts=0;
      for(auto d:std::array<std::array<int,2>,4>{{{{1,0}},{{-1,0}},{{0,1}},{{0,-1}}}})
       contacts+=water(xx+d[0],yy,zz+d[1])&&air(xx+d[0],yy+1,zz+d[1]);
-     if(contacts<2)continue;
+     if(!contacts || read(xx,yy+1,zz).type!=BlockType::WaterFalling)continue;
+     const auto energy=fallEnergy([&](int x,int y,int z){return read(x,y,z).type;},xx,yy,zz);
+     if(energy.drop<1)continue;
      // A receiving surface and a continuous falling column define the impact.
      auto impact=worldToRenderPoint({double(xx),yy-.5+SourceWaterHeight+.02,double(zz)});
      result.impacts.push_back({float(impact[0]),float(impact[1]),float(impact[2])});
+     if(energy.force()>1. && energy.depth>=2){
+      // Place a secondary ring on the open pool rather than inside the curtain.
+      for(auto d:std::array<std::array<int,2>,4>{{{1,0},{-1,0},{0,1},{0,-1}}}){
+       int u=xx+d[0],v=zz+d[1];
+       if(!water(u,yy,v)||!air(u,yy+1,v))continue;
+       auto ring=worldToRenderPoint({double(u),yy-.5+SourceWaterHeight+.025,double(v)});
+       result.impacts.push_back({float(ring[0]),float(ring[1]),float(ring[2])});
+       break;
+      }
+     }
+     if(energy.force()>.65){
+      // Reuse the animated foam billboard at the foot of energetic drops.
+      result.spray.push_back({float(impact[0]),float(impact[1]),float(impact[2])});
+      if(energy.width>=3 && energy.depth>1)
+       result.spray.push_back({float(impact[0]+.18),float(impact[1]+.25),float(impact[2]-.13)});
+     }
      int top=yy+1;
      while(top<world.maximumY&&top-yy<512&&water(xx,top+1,zz))++top;
      if(top-yy>3&&air(xx,top+1,zz)){
       auto crest=worldToRenderPoint({double(xx),top-.5+SourceWaterHeight,double(zz)});
       result.crests.push_back({float(crest[0]),float(crest[1]),float(crest[2])});
      }
-     if(result.impacts.size()==64)return;
+     if(result.impacts.size()>=64){result.impacts.resize(64);return;}
     }
    }
   }

@@ -4,6 +4,6 @@
 #pragma once
 #include "render/vegetation/SurfaceFeatures.hpp"
 struct WaterfallEffects {
- std::vector<PlantInstance> crests,impacts;
+ std::vector<PlantInstance> crests,impacts,spray;
 };
 WaterfallEffects gatherWaterfallEffects(const World&,const std::array<double,3>& eye,int radius=96,const TerrainRegionSet* source=nullptr);

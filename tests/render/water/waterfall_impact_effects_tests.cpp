@@ -17,6 +17,10 @@ namespace {int run(){
  const auto crest=renderToWorldPoint({tall.crests[0].x,tall.crests[0].y,tall.crests[0].z});
  const auto impact=renderToWorldPoint({tall.impacts[0].x,tall.impacts[0].y,tall.impacts[0].z});
  assert(std::abs(crest[1]-7.4)<.001&&std::abs(impact[1]-3.42)<.001);
+ for(int y=7;y<15;++y)assert(setBlock(world,5,y,5,BlockType::WaterFalling));
+ assert(!gatherWaterfallEffects(world,{5,6,5}).spray.empty());
+ assert(setBlock(world,5,2,5,BlockType::Water));
+ assert(gatherWaterfallEffects(world,{5,6,5}).impacts.size()==2);
  assert(setBlock(world,5,4,5,BlockType::Air));assert(gatherWaterfallEffects(world,{5,6,5}).impacts.empty());
  assert(gatherWaterfallEffects(world,{5,6,5},129).crests.empty());
  return 0;

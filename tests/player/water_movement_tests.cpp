@@ -17,6 +17,11 @@ namespace {int run(){
  for(int i=0;i<60;++i)assert(advancePlayerPhysics(world,body,state,{6,0,0},false,PlayerPhysicsTick).status==PlayerPhysicsStatus::Completed);
  assert(state.verticalVelocity>-4&&body.feet[0]>6.4&&body.feet[0]<6.6);
  auto contact=waterContact(world,body);assert(contact.fraction>0);setPlayerFlying(state,true);assert(advancePlayerPhysics(world,body,state,{0,10,0},false,PlayerPhysicsTick).status==PlayerPhysicsStatus::Completed&&!state.swimming);
+ assert(waterCurrent(world,5,7,5)==CollisionVector{});
+ for(int y=8;y<16;++y)assert(setBlock(world,4,y,5,BlockType::WaterFalling));
+ assert(waterCurrent(world,5,7,5)[0]>0);
+ assert(waterCurrent(world,4,8,5)[1]<0);
+ for(int y=8;y<16;++y)assert(setBlock(world,4,y,5,BlockType::Air));
  PlayerBody swimmer;
  swimmer.feet={5,2,5};
  PlayerPhysicsState fast;

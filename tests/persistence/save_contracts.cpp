@@ -9,6 +9,10 @@
 namespace voxel_tests::save_validation {
 int run(){
 WorldSave s; assert(validWorldSave(s));
+WorldSave falls{terrainPreset(TerrainProfile::GeologyV6,1337),{{{2,4,2},BlockType::WaterFalling}}};
+WorldSave loaded;
+assert(decodeWorldSave(encodeWorldSave(falls),loaded));
+assert(loaded.edits.size()==1&&loaded.edits.front().type==BlockType::WaterFalling);
 s.edits={{{-1,0,1},BlockType::Air},{{0,0,1},BlockType::Stone}};
 assert(validWorldSave(s));s.edits.push_back(s.edits.back());assert(!validWorldSave(s));
 s.edits.clear();s.settings.profile=static_cast<TerrainProfile>(999);assert(!validWorldSave(s));
