@@ -110,6 +110,8 @@ struct RendererState {
  double nativeWorkerMilliseconds=0,nativeSnapshotMilliseconds=0;
  GLint debugMaterialLocation=-1;
  bool debugMaterialOutput=false;
+ // Explicit capture modes. Zero keeps normal presentation.
+ int diagnosticPass=0;
  bool retainHorizonCpuPayload=true;
  HorizonCache horizon;
  HorizonCoverageState horizonCoverage;

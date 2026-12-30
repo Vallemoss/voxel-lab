@@ -410,6 +410,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     uniform int vegetationPass;
     uniform ivec4 liquidFrames;
     uniform vec3 detailedMin,detailedMax;
+    uniform bool featureMesh;
+    uniform int diagnosticPass;
     uniform bool debugMaterialOutput,debugLightOutput,exteriorHeightfield;
     uniform vec3 fogColor,cameraEye;
     uniform vec2 fogRange,readinessFogRange;
@@ -431,6 +433,23 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     void main() {
         vec3 ownerPoint = worldPosition - faceNormal * 0.002;
         if(distantMesh && all(greaterThan(ownerPoint,detailedMin)) && all(lessThan(ownerPoint,detailedMax)))discard;
+        if(diagnosticPass==1){
+            FragColor=vec4(float(material+1u)/255.,distantMesh?1.:.25,featureMesh?1.:0.,1.);
+            return;
+        }
+        if(diagnosticPass==2){
+            vec3 p=worldPosition+faceNormal*.03;
+            float sky=worldLight(p).r;
+            FragColor=vec4(directSky(p),sky,max(vertexSky,0.),1.);
+            return;
+        }
+        if(diagnosticPass==3){
+            float xz=length(worldPosition.xz-cameraEye.xz);
+            float a=smoothstep(fogRange.x,fogRange.y,distantMesh?xz:length(worldPosition-cameraEye));
+            float b=horizonFog?smoothstep(readinessFogRange.x,readinessFogRange.y,xz):0.;
+            FragColor=vec4(a,b,vertexSky>=0.?1.:0.,1.);
+            return;
+        }
         if(debugLightOutput){FragColor=vec4(worldLight(vegetationPass>0?plantLightPoint:worldPosition+faceNormal*.03).rgb,1);return;}
         if(debugMaterialOutput){FragColor=vec4((float(material)+1.0)/255.0,0,0,1);return;}
         if(vegetationPass>0) {
@@ -711,6 +730,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     }
     glUseProgram(renderer.shaderProgram);
     glUniform1i(renderer.debugMaterialLocation,renderer.debugMaterialOutput);
+    glUniform1i(glGetUniformLocation(renderer.shaderProgram,"diagnosticPass"),renderer.diagnosticPass);
     glUniform1i(glGetUniformLocation(renderer.shaderProgram,"occlusionEnabled"),renderer.occlusionReady);
     glUniform1i(glGetUniformLocation(renderer.shaderProgram,"voxelLight"),2);
     glUniform1i(glGetUniformLocation(renderer.shaderProgram,"skyRoofs"),3);
@@ -800,7 +820,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
         glUniform3f(renderer.lineColorLocation,1,.75f,.15f);glDrawArrays(GL_LINES,renderer.borderChunkVertices,renderer.borderRegionVertices);recordLineDraw(counters,renderer.borderRegionVertices);
         glDepthMask(GL_TRUE);glEnable(GL_DEPTH_TEST);
     }
-    if(!renderer.debugMaterialOutput)drawSelectionLines(renderer, selection, projection * view, frameBufferWidth, frameBufferHeight, counters);
+    if(!renderer.debugMaterialOutput&&!renderer.diagnosticPass)drawSelectionLines(renderer, selection, projection * view, frameBufferWidth, frameBufferHeight, counters);
     return counters;
 }
 

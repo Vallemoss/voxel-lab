@@ -95,6 +95,8 @@ int main(int argc,char** argv){
     log<<"# "<<sessionFileSignature(argv[1])<<" radius="<<radius<<" gpu="<<glGetString(GL_RENDERER)<<"\n";
     log<<"pass,frame,x,y,z,yaw,pitch,fov,coverage,far_pending,native_pending,roof_pending,light_ms,host_ms,triangles\n";
     CameraState camera;
+    std::ofstream audit(out/"pixels.csv");
+    audit<<"pass,frame,dark_pixels,native_dark,distant_dark,roof_unlit,depth_missing\n";
     const auto run=[&](int pass,int i,Pose p){
         auto start=Clock::now();
         std::array<double,3> eye{p.x,p.y,p.z};
@@ -112,8 +114,33 @@ int main(int argc,char** argv){
            <<r.horizonCoverage.presented<<','<<r.horizon.queue.size()-r.horizon.cursor<<','
            <<(r.volumePendingKey?33-r.volumeNextIndex:0)<<','<<light.pendingColumns<<','
            <<lighting<<','<<elapsed(start)<<','<<submittedTriangles(counters)<<'\n';
-        if(pass>=0&&(i%30==0||i==65||i==int(route.size())-2))
-            capture(out/(std::to_string(pass)+"-"+std::to_string(i)+".ppm"));
+        if(pass>=0&&(i%30==0||i==65||i==int(route.size())-2)){
+            const auto base=out/(std::to_string(pass)+"-"+std::to_string(i));
+            capture(base.string()+".ppm");
+            std::vector<unsigned char> color(W*H*4),owner(color.size()),sky(color.size());
+            std::vector<float> depth(W*H);
+            glReadPixels(0,0,W,H,GL_DEPTH_COMPONENT,GL_FLOAT,depth.data());
+            glReadPixels(0,0,W,H,GL_RGBA,GL_UNSIGNED_BYTE,color.data());
+            std::ofstream d(base.string()+".depth",std::ios::binary);
+            d.write(reinterpret_cast<char*>(depth.data()),depth.size()*sizeof(float));assert(d);
+            for(int mode=1;mode<=3;++mode){
+                r.diagnosticPass=mode;
+                drawFrame(r,camera,{},W,H);
+                capture(base.string()+"-"+std::to_string(mode)+".ppm");
+                if(mode<3)glReadPixels(0,0,W,H,GL_RGBA,GL_UNSIGNED_BYTE,(mode==1?owner:sky).data());
+            }
+            r.diagnosticPass=0;
+            int dark=0,native=0,far=0,roof=0,missing=0;
+            for(int n=0;n<W*H;++n){
+                const int j=4*n;
+                if(std::max({color[j],color[j+1],color[j+2]})>=12)continue;
+                ++dark;
+                if(depth[n]>=1){++missing;continue;}
+                if(owner[j+1]>128)++far;else ++native;
+                if(!sky[j])++roof;
+            }
+            audit<<pass<<','<<i<<','<<dark<<','<<native<<','<<far<<','<<roof<<','<<missing<<'\n';
+        }
         glfwSwapBuffers(w);glfwPollEvents();assert(glGetError()==GL_NO_ERROR);
         if(pass>=0)std::this_thread::sleep_until(start+std::chrono::microseconds(16667));
         else std::this_thread::sleep_for(std::chrono::milliseconds(2));
