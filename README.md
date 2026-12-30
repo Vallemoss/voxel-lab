@@ -40,7 +40,7 @@ Current performance/terrain milestone: **3.190**. Exact visibility and water now
 
 ## World Studio
 
-Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. Recipes combine 2D relief, river displacement and 3D cave fields.
+Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. Configure with `cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DVOXEL_BUILD_EDITOR=ON`, then run `cmake --build build/studio --target world_studio` and `.\build\studio\world_studio.exe` from the project root.
 
 [World Studio documentation](https://github.com/Vallemoss/voxel-lab/wiki/World-Studio)
 

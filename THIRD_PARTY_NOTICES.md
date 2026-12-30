@@ -14,3 +14,7 @@ The root LICENSE applies only to original project material to the extent its rig
 external/stb/stb_image.cpp is the project's small integration translation unit; stb_image.h itself remains third-party code. The project license does not take away the right to use or redistribute the dependency independently under its own terms.
 
 Upstream references: [GLAD v2.0.8](https://github.com/Dav1dde/glad/tree/v2.0.8), [stb](https://github.com/nothings/stb), [GLFW license](https://www.glfw.org/license.html).
+
+## Dear ImGui (editor only)
+
+[Dear ImGui v1.91.9b-docking](https://github.com/ocornut/imgui/tree/v1.91.9b-docking) by Omar Cornut and contributors is used under the MIT License. The editor build copies the upstream notice to `licenses/ImGui.txt` in its build directory.
