@@ -1,0 +1,81 @@
+// SPDX-FileCopyrightText: 2026 Vallemoss
+// SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
+
+#pragma once
+#include "Drainage.hpp"
+#include "NoiseFields.hpp"
+#include <vector>
+
+namespace drainage {
+struct Sample {
+    double bank=128, center=128;
+    int seaDistance=0, water=0;
+    unsigned tested=0;
+};
+
+// Build the curves once per worker and index short reaches by their footprint.
+// Project onto segments, so steep tributaries keep a circular cross section.
+struct Chart {
+    static constexpr int bin=128, side=span/bin;
+    struct Reach {double x,z,dx,dz,inverse,r,dr;};
+    std::array<std::vector<Reach>,side*side> bins;
+    unsigned rotation=0;
+    static int cell(double p){return std::clamp(int((p+half)/bin),0,side-1);}
+
+    void build(const Network& net) {
+        rotation=net.rotation;
+        for(auto& list:bins)list.clear();
+        for(int i=0;i<net.count;i++){
+            auto c=net.streams[i];
+            for(int z=c.start;z<c.end;z+=8){
+                int next=std::min(z+8,c.end);
+                double x=net.center(i,z), to=net.center(i,next);
+                double dx=to-x, dz=next-z, r=net.radius(i,z);
+                Reach line{x,double(z),dx,dz,1./(dx*dx+dz*dz),r,net.radius(i,next)-r};
+                for(int j=cell(z-112);j<=cell(next+112);j++)
+                    for(int k=cell(std::min(x,to)-112);k<=cell(std::max(x,to)+112);k++)
+                        bins[j*side+k].push_back(line);
+            }
+        }
+    }
+
+    Sample evaluate(int x,int z) const {
+        Sample s;
+        s.water=level(z);
+        for(const auto& a:bins[cell(z)*side+cell(x)]){
+            ++s.tested;
+            double u=x-a.x,v=z-a.z;
+            double t=std::clamp((u*a.dx+v*a.dz)*a.inverse,0.,1.);
+            u-=t*a.dx;v-=t*a.dz;
+            double d2=u*u+v*v;
+            if(d2>112.*112.)continue;
+            double d=std::sqrt(d2);
+            s.bank=std::min(s.bank,d-a.r-t*a.dr);
+            s.center=std::min(s.center,d);
+        }
+        return s;
+    }
+};
+
+inline Sample sample(unsigned seed,int x,int z){
+    auto tile=[](int a){return int(std::floor((double(a)+half)/span));};
+    int tx=tile(x),tz=tile(z);
+    int u=int(x-std::int64_t(tx)*span),v=int(z-std::int64_t(tz)*span);
+    struct Entry {unsigned seed=0;int x=0,z=0;bool valid=false;Chart chart;};
+    // Adjacent tiles occupy different slots, including negative coordinates.
+    thread_local std::array<Entry,4> cache;
+    auto& e=cache[(unsigned(tx)&1u)+2*(unsigned(tz)&1u)];
+    if(!e.valid||e.seed!=seed||e.x!=tx||e.z!=tz){
+        e.valid=false;
+        e.chart.build(Network(seed,tx,tz));
+        e.seed=seed;e.x=tx;e.z=tz;e.valid=true;
+    }
+    for(unsigned i=0;i<e.chart.rotation;++i){int tmp=u;u=v;v=-tmp;}
+    auto result=e.chart.evaluate(u,v);
+    int coast=(gradientNoise2D(seed^0x71dd1u,x,z,512)-32768)/174
+             +(gradientNoise2D(seed^0x2ab76u,x,z,112)-32768)/850;
+    // The open shelf wraps every island. All tile edges meet in deep water.
+    result.seaDistance=1660+std::clamp(coast,-145,145)-int(std::sqrt(double(u*u+v*v)));
+    return result;
+}
+}
