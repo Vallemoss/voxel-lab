@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Watershed milestone [3.236](https://github.com/Vallemoss/voxel-lab/wiki/Coastal-Drainage) - Keep cutout lighting and face visibility stable across mesh handoffs.
+Watershed milestone [3.237](https://github.com/Vallemoss/voxel-lab/wiki/Coastal-Drainage) - Route headwaters through a branching downhill network.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
