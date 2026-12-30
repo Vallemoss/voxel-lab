@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.262](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Sample recharge and aquifer type at each headwater.
+World milestone [3.263](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Connect buried water to spring outlets in game and Studio.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

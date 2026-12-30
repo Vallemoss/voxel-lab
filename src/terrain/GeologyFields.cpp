@@ -103,6 +103,26 @@ int supportedDrop(const drainage::Headwater& h,const SpringRules& rules,unsigned
  return std::min({rules.height,h.support,16+int((roll>>20)%33)});
 }
 
+// A saturated contact feeds the vent from below. A narrow seam in
+// sediments and a wider fracture in rock share the same outlet head.
+void feedSpring(GeologyFields& f,const drainage::Headwater& h,SpringSize size){
+ const int vent=2*(size.radius+2*f.springSize)+3;
+ const double run=h.upstream-vent;
+ if(run<0)return;
+ const double side=std::abs(h.across-.8*std::sin(h.phase+.27*h.upstream));
+ const double length=7.+size.discharge+h.recharge/32;
+ const double width=h.lithology==0?.75:1.2+.65*size.discharge+h.recharge/96.;
+ const double dist=std::hypot(side/width,(run-.6*length)/(.48*length));
+ const bool neck=f.springVent || (run<=length*.65 && side<=1.05);
+ if((dist>1.6 && !neck && !(run<length && side<=3)) || run>length+4)return;
+ f.sealY=h.table-12;
+ f.sourceZone=true;
+ if(run<=1 && !f.springVent)return;
+ if(!neck && dist>1.)return;
+ f.aquiferTop=h.table-(run<=1?1:2);
+ f.aquiferBottom=h.table-3-int(std::max(0.,1.-dist)*width);
+}
+
 // A pool widens behind its narrow outlet. The rear fissure stays at the
 // pool datum, even when a nearby reach crosses a different terrace.
 void springPool(GeologyFields& f,const drainage::Headwater& h,SpringSize size){
@@ -151,6 +171,7 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  if(mountain && rules->adaptive && !chosen){
   if(up>0){
    springPool(f,h,size);
+   if(rules->groundwater)feedSpring(f,h,size);
    if(f.sourceZone){
     f.recharge=h.recharge;
     f.fractured=h.lithology!=0;

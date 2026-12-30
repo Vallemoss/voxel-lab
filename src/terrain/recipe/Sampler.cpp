@@ -80,6 +80,8 @@ static Column groundColumn(const Recipe &r, int x, int z) {
         c.fallBase=f.fallBase;
         c.recess=f.recess;
         c.vent=f.springVent;
+        c.aquiferTop=f.aquiferTop;
+        c.aquiferBottom=f.aquiferBottom;
         c.wetRock=f.wetRock;
         return c;
     }
@@ -165,6 +167,7 @@ BlockType cell(const Recipe &r, Column c, int x, int y, int z) {
     if (y > c.height)
         return y <= c.water ? BlockType::Water : c.oak.at(y);
     const int d = c.height - y;
+    if(y<=c.aquiferTop && y>=c.aquiferBottom)return BlockType::Water;
     if(c.vent && d<=5){
         if(d==2)return BlockType::Air;
         if(d==3||d==4)return BlockType::Water;

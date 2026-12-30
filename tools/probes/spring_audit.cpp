@@ -132,6 +132,10 @@ int main(int argc,char** argv){
                     reached=site.springVent;
                     if(reached && profile==TerrainProfile::GeologyV8){
                         if(site.recharge!=lip.recharge || site.fractured!=lip.fractured)return 19;
+                        if(site.aquiferTop!=site.waterY-1)return 21;
+                        std::array<BlockType,3> seam;
+                        if(!sampleTerrainRange(settings,u,v,site.waterY-3,seam))return 22;
+                        for(auto cell:seam)if(!isWater(cell))return 23;
                         if(site.fractured)++fractured;else ++porous;
                     }
                     for(auto d:std::array<std::array<int,2>,4>{{{1,0},{-1,0},{0,1},{0,-1}}})
