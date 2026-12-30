@@ -162,7 +162,7 @@ void perchedSpring(GeologyFields& f,const drainage::Headwater& h,int top){
 
 // A pool widens behind its narrow outlet. The rear fissure stays at the
 // pool datum, even when a nearby reach crosses a different terrace.
-void springPool(GeologyFields& f,const drainage::Headwater& h,SpringSize size,int grade){
+void springPool(GeologyFields& f,const drainage::Headwater& h,SpringSize size,int grade,bool seeps){
  const int radius=size.radius+f.springSize*2;
  const double up=h.upstream;
  const int vent=2*radius+3;
@@ -175,7 +175,21 @@ void springPool(GeologyFields& f,const drainage::Headwater& h,SpringSize size,in
  f.sourceZone=true;
  f.waterY=h.table;
  f.sealY=h.table-10;
- if(edge<0){
+ // Intersect moist banks with the pool datum in short lateral fingers.
+ const double bankSide=h.across<center?-1.:1.;
+ const double seepAxis=radius+1.+bankSide*radius*.35*std::cos(h.phase);
+ const double width=.65+std::max(0,h.recharge-120)/110.;
+ const bool active=seeps && h.recharge>120 && up>=2 && up<vent-2 &&
+     (h.recharge>156 || bankSide==(h.basin.aspect<0?-1.:1.));
+ const double margin=std::abs(up-seepAxis)/width+edge/4.5;
+ if(active && edge>=0 && margin<=1.){
+  f.seep=true;
+  f.wetRock=true;
+  f.drainageCandidate=true;
+  f.height=h.table-1;
+  f.bankDistance=-1;
+  f.riverDistance=0;
+ }else if(edge<0){
   f.springVent=up>=vent;
   f.drainageCandidate=true;
   // Grade deepens the downstream bed while the free surface stays level.
@@ -187,7 +201,11 @@ void springPool(GeologyFields& f,const drainage::Headwater& h,SpringSize size,in
  }else{
   const int lip=h.table+1+int(edge*.2);
   f.height=std::max(lip,lip+(f.height-lip)*smooth(int(edge*256/6))/256);
-  f.wetRock=edge<size.damp*.5;
+  f.wetRock=edge<size.damp*.5 || (active && margin<=1.55);
+  if(active && margin>1. && margin<=1.55){
+   f.aquiferBottom=h.table-2;
+   f.aquiferTop=h.table-1;
+  }
  }
 }
 
@@ -247,7 +265,7 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  }
  if(mountain && rules->adaptive && !chosen){
   if(up>0){
-   springPool(f,h,size,grade);
+   springPool(f,h,size,grade,rules->catchments && rules->groundwater);
    if(rules->groundwater)feedSpring(f,h,size,rules->catchments);
    if(f.sourceZone){
     f.recharge=h.recharge;

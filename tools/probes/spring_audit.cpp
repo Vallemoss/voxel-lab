@@ -50,6 +50,7 @@ int main(int argc,char** argv){
     int lakes=0;
     int fractured=0,porous=0;
     int pools[3]{},surface[3]{};
+    int seeps=0;
     int perched=0;
     int branches=0;
     int rising=0;
@@ -160,6 +161,10 @@ int main(int argc,char** argv){
                 ++pools[f.springSize];
                 for(int b=1;b<30;++b)for(int a=-12;a<=12;++a){
                     auto site=sampleGeologyFields(settings,x+b*dx+a*dz,z+b*dz-a*dx);
+                    if(site.seep){
+                        if(site.waterY-site.height!=1 || !site.drainageCandidate || !site.wetRock)return 37;
+                        ++seeps;
+                    }
                     surface[f.springSize]+=site.drainageCandidate && site.height<site.waterY;
                 }
                 if(profile==TerrainProfile::GeologyV9){
@@ -221,6 +226,8 @@ int main(int argc,char** argv){
         if(!branches)return 32;
         std::cout<<"perched springs "<<perched<<std::endl;
         if(!perched || perched+lakes!=eligible)return 36;
+        std::cout<<"wetland seep columns "<<seeps<<std::endl;
+        if(!seeps)return 38;
     }
     if(profile>=TerrainProfile::GeologyV8){
         std::cout<<"lake-fed "<<lakes<<std::endl;
