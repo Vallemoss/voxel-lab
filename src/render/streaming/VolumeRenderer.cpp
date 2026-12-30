@@ -46,6 +46,7 @@ bool currentVolumeColumn(const RendererState& r,HorizonKey key,const TerrainSett
  return publishedVolumeColumn(r,key);
 }
 bool publishedVolumeColumn(const RendererState& r,HorizonKey key){
+ if(!r.volumeColumns.contains(key))return false;
  // Outside the native window, prefer the exact tile with its own measured
  // skylight. Retain native coverage until the matching upload has landed.
  if(r.volumeTarget&&!r.volumeTarget->contains(key)&&r.horizonEnabled){
@@ -56,7 +57,7 @@ bool publishedVolumeColumn(const RendererState& r,HorizonKey key){
   }
  }
  auto current=r.volumeColumnRevisions.find(key),committed=r.volumeCommittedRevisions.find(key);
- return r.volumeColumns.contains(key)&&current!=r.volumeColumnRevisions.end()&&committed!=r.volumeCommittedRevisions.end()&&current->second==committed->second;
+ return current!=r.volumeColumnRevisions.end()&&committed!=r.volumeCommittedRevisions.end()&&current->second==committed->second;
 }
 bool volumeWindowReady(const RendererState& r,GridPosition center) {
  const auto target=r.volumeTarget.value_or(VisualColumnWindow{(center.x-1)*2,(center.x+1)*2-1,(center.z-1)*2,(center.z+1)*2-1});

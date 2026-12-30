@@ -27,7 +27,12 @@ void testExactWaterVisibility(){
  const auto far=frame();save("far.ppm",far);
  GpuChunkMesh native;native.chunk={0,0,0};auto translation=worldToRenderPoint({0,0,0});for(int i=0;i<3;++i)native.translation[i]=float(translation[i]);
  assert(uploadChunkMesh(native,buildTerrainVisualMesh(source,{0,0,0}),{0,0,0}));assert(uploadFluidMesh(native.fluid,buildFluidSurface(source,{0,0,0})));
- r.volumeColumns[{0,0}].push_back(native);const auto near=frame();save("near.ppm",near);std::size_t different=0;
+ r.volumeColumns[{0,0}].push_back(native);
+ r.volumeColumnRevisions[{0,0}]=2;
+ r.volumeCommittedRevisions[{0,0}]=1;
+ assert(frame()==far);
+ r.volumeCommittedRevisions[{0,0}]=2;
+ const auto near=frame();save("near.ppm",near);std::size_t different=0;
  for(std::size_t i=0;i<far.size();++i)different+=std::abs(int(far[i])-int(near[i]))>3;
  std::cout<<"Exact far/near water component differences "<<different<<" / "<<far.size()<<std::endl;assert(different<far.size()/200);
  const auto opaqueHandle=r.volumeColumns.at({0,0}).front().vao;

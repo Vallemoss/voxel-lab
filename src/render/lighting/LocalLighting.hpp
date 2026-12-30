@@ -44,6 +44,8 @@ class LocalLighting {
 public:
  std::uint64_t lightRevision() const { return contentRevision; }
  std::uint64_t skyRevision() const { return skylight.mappingRevision; }
+ double lastSourceMilliseconds=0;
+ std::size_t lastNativeHits=0;
  double lastBuildMilliseconds=0,lastRoofMilliseconds=0,lastFieldMilliseconds=0,lastUploadMilliseconds=0;
  std::size_t rebuilds=0,columnReads=0,sourceChunkReads=0,propagationSteps=0,pendingColumns=0,workFrames=0;
  std::size_t cachedCellChunks()const{return cellChunks.size();}

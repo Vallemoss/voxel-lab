@@ -31,6 +31,19 @@ int run(){
  assert(result&&!result->cancelled&&!result->failed&&result->heights.size()==RoofWorkerSide*RoofWorkerSide);
  for(int z=0;z<RoofWorkerSide;++z)for(int x=0;x<RoofWorkerSide;++x)assert(result->heights[x+RoofWorkerSide*z]==sampleSkyRoofColumn(snapshot->active,nullptr,x-RoofWorkerSide/2,z-RoofWorkerSide/2));
  assert(result->cacheColumns<=RoofWorkerSide*RoofWorkerSide);
+ auto procedural=std::make_shared<TerrainRegionSet>(terrainPreset(TerrainProfile::GeologyV2,1337));
+ request.snapshot=procedural;request.procedural=true;request.solveSection=true;request.reset=true;
+ request.anchor={0,16,0};result.reset();assert(worker.submit(request));
+ for(int i=0;i<10000&&!result;++i){result=worker.poll();if(!result)std::this_thread::sleep_for(std::chrono::milliseconds(1));}
+ assert(result&&result->section&&!result->failed);
+ assert((result->section->key==ChunkKey{0,1,0}));
+ for(int y=16;y<32;++y){
+  BlockType type;
+  assert(sampleTerrainBlock(procedural->settings,{0,y,0},type));
+  const unsigned sky=result->section->at((y-16)*16);
+  assert((sky==16)==isOpaqueFullCube(type));
+  if(y>result->heights[(RoofWorkerSide*RoofWorkerSide)/2])assert(sky==15);
+ }
  request.anchor={INT_MIN+RoofWorkerSide/2-1,0,0};assert(!worker.submit(request));request.anchor={INT_MAX-RoofWorkerSide/2+1,0,0};assert(!worker.submit(request));
  request.anchor={INT_MIN+128,0,INT_MAX-128};assert(worker.submit(request));worker.cancel(9); // Signed valid margins and shutdown with outstanding work.
  return 0;

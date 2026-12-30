@@ -44,6 +44,10 @@ bool LocalLighting::uploadSkylight(RendererState& r,GridPosition center){
  return glGetError()==GL_NO_ERROR;
 }
 int LocalLighting::highest(const TerrainRegionSet* source,const World& world,int x,int z){
+ if(deferRoof&&roofCoverageRetained&&!roofPublicationNeeded&&publishedRoofs.size()==RoofSide*RoofSide){
+  const auto dx=static_cast<long long>(x)-lastRoofMinimum.x,dz=static_cast<long long>(z)-lastRoofMinimum.z;
+  if(dx>=0&&dx<RoofSide&&dz>=0&&dz<RoofSide)return publishedRoofs[dx+RoofSide*dz];
+ }
  auto key=std::array{x,z};if(auto it=roofs.find(key);it!=roofs.end())return it->second;
  ++columnReads;
  struct RoofTimer{double& value;std::chrono::steady_clock::time_point begin=std::chrono::steady_clock::now();~RoofTimer(){value+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();}} timer{lastRoofMilliseconds};
@@ -80,7 +84,39 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
  for(auto it=cellChunks.begin();it!=cellChunks.end();){const auto& k=it->first;
   if(k[0]<firstChunk.x||k[0]>lastChunk.x||k[1]<firstChunk.y||k[1]>lastChunk.y||k[2]<firstChunk.z||k[2]>lastChunk.z)it=cellChunks.erase(it);else ++it;
  }
- std::set<ChunkKey> unavailableChunks;
+ // Resolve each source chunk once per build. Addresses stay valid in the
+ // ordered cache until the next field is prepared.
+ std::array<const Chunk*,27> lookup{};
+ std::array<bool,27> resolved{};
+ lastSourceMilliseconds=0;lastNativeHits=0;
+ // On cold geology stacks, evaluate height, soil and cave planes once per
+ // column. Stored edits and existing native chunks always take priority.
+ if(source&&isGeologicalTerrain(source->settings.profile)&&firstChunk.y>=-16&&lastChunk.y<=15){
+  const auto start=std::chrono::steady_clock::now();
+  for(int z=firstChunk.z;z<=lastChunk.z;++z)for(int x=firstChunk.x;x<=lastChunk.x;++x){
+   bool cold=true;
+   for(int y=firstChunk.y;y<=lastChunk.y;++y){
+    const ChunkKey key{x,y,z};
+    const auto region=splitChunkPosition({x,y,z}).region;
+    const RegionKey id{region.x,region.y,region.z};
+    if(cellChunks.contains(key)||source->active.regions.contains(id)||source->inactive.contains(id)||
+       (r.volumeSource==source&&r.volumeCachingEnabled&&r.volumeCpuCache.chunks.contains(key))){
+     cold=false;break;
+    }
+   }
+   if(!cold)continue;
+   std::array<Chunk,3> stack;
+   std::array<BlockType,48> line;
+   for(int dz=0;dz<16;++dz)for(int dx=0;dx<16;++dx){
+    if(!sampleTerrainRange(source->settings,x*16+dx,z*16+dz,firstChunk.y*16,line))return false;
+    for(int i=0;i<48;++i)stack[i/16].blocks[dx+16*(dz+16*(i%16))]=line[i];
+   }
+   for(int i=0;i<3;++i)cellChunks.emplace(ChunkKey{x,firstChunk.y+i,z},std::move(stack[i]));
+   sourceChunkReads+=3;
+  }
+  lastSourceMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+ }
+ const auto batchMilliseconds=lastSourceMilliseconds;
  const LightRead read=[&](GridPosition p)->BlockQuery{
   const auto supported=[&](BlockQuery q){
    if(!isTorch(q.type))return q;
@@ -94,20 +130,36 @@ bool LocalLighting::update(RendererState& r,const World& world,const TerrainRegi
   };
   if(!source)return supported(queryBlock(world,p.x,p.y,p.z));
   const auto a=splitBlockPosition(p);const ChunkKey key{a.chunk.x,a.chunk.y,a.chunk.z};
-  auto it=cellChunks.find(key);
-  if(it==cellChunks.end()){
-   if(unavailableChunks.contains(key))return {};
-   ++sourceChunkReads;Chunk next;if(!readTerrainVisualChunk(*source,a.chunk,next)){unavailableChunks.insert(key);return {};}
-   it=cellChunks.emplace(key,std::move(next)).first;
+  const int slot=a.chunk.x-firstChunk.x+3*(a.chunk.y-firstChunk.y+3*(a.chunk.z-firstChunk.z));
+  if(!resolved[slot]){
+   resolved[slot]=true;
+   auto it=cellChunks.find(key);
+   if(it==cellChunks.end()){
+    Chunk next;
+    auto native=r.volumeCpuCache.chunks.find(key);
+    if(r.volumeSource==source&&r.volumeCachingEnabled&&native!=r.volumeCpuCache.chunks.end()){
+     next=native->second;++lastNativeHits;
+    }else{
+     ++sourceChunkReads;
+     const auto start=std::chrono::steady_clock::now();
+     bool ok=readTerrainVisualChunk(*source,a.chunk,next);
+     lastSourceMilliseconds+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+     if(!ok)return {};
+    }
+    it=cellChunks.emplace(key,std::move(next)).first;
+   }
+   lookup[slot]=&it->second;
   }
+  if(!lookup[slot])return {};
   const auto l=a.local;
-  return supported({BlockQueryStatus::Available,it->second.blocks[l.x+16*(l.z+16*l.y)]});
+  return supported({BlockQueryStatus::Available,lookup[slot]->blocks[l.x+16*(l.z+16*l.y)]});
  };
  const auto fieldStart=std::chrono::steady_clock::now();
  auto field=buildLightVolume(minimum,read,sky,hand);propagationSteps=field.propagationSteps;
- skylight.publish(field);if(!uploadSkylight(r,center))return false;
- lastFieldMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-fieldStart).count()-lastRoofMilliseconds;
+ skylight.publish(field);
+ lastFieldMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-fieldStart).count()-lastRoofMilliseconds+batchMilliseconds;
  auto uploadStart=std::chrono::steady_clock::now();
+ if(!uploadSkylight(r,center))return false;
  if(moved&&ready&&!cancelHistory&&transitionSeconds>=.15){
   std::swap(volumeTexture,previousTexture);std::swap(volumeAllocated,previousAllocated);
   r.previousLightTexture=previousTexture;r.previousLightMinimum=r.localLightMinimum;
@@ -212,7 +264,7 @@ void LocalLighting::invalidateWorker(bool all){
  if(roofWorker)roofWorker->cancel(contentRevision);
 }
 bool LocalLighting::updateAsync(RendererState& r,const World& world,const TerrainRegionSet* source,std::array<double,3> eye,bool held,bool dirty,double activeSeconds,std::size_t regionBudget,double milliseconds){
- const auto begin=std::chrono::steady_clock::now();completionSeconds=0;lastSnapshotMilliseconds=lastWorkerMilliseconds=0;lastSnapshotRegions=0;
+ const auto begin=std::chrono::steady_clock::now();completionSeconds=0;lastSnapshotMilliseconds=lastWorkerMilliseconds=lastSourceMilliseconds=0;lastNativeHits=0;lastSnapshotRegions=0;
  lastBuildMilliseconds=lastRoofMilliseconds=lastFieldMilliseconds=lastUploadMilliseconds=0;
  if(!regionBudget||regionBudget>64||!std::isfinite(milliseconds)||milliseconds<0||!std::isfinite(activeSeconds)||activeSeconds<0)return false;
  for(double v:eye)if(!std::isfinite(v)||v<INT_MIN+128.0||v>INT_MAX-128.0)return false;
@@ -220,6 +272,7 @@ bool LocalLighting::updateAsync(RendererState& r,const World& world,const Terrai
  if(workerProcedural&&(*workerProcedural!=(source!=nullptr)||workerSettings->seed!=settings.seed||workerSettings->profile!=settings.profile||workerSettings->minimumSurfaceY!=settings.minimumSurfaceY||workerSettings->maximumSurfaceY!=settings.maximumSurfaceY)){invalidateAll();workerSeeded=false;}
  workerSettings=settings;workerProcedural=source!=nullptr;
  const GridPosition anchor{int(std::floor(eye[0]/4))*4,int(std::floor(eye[1]/4))*4,int(std::floor(eye[2]/4))*4};
+ const bool movedXZ=!requestedAnchor||anchor.x!=requestedAnchor->x||anchor.z!=requestedAnchor->z;
  const bool jump=requestedAnchor&&(std::abs(static_cast<long long>(anchor.x)-requestedAnchor->x)>8||std::abs(static_cast<long long>(anchor.z)-requestedAnchor->z)>8);
  // A horizontal jump invalidates the request, not the world-space roof
  // samples that still overlap the next view. Keep the old texture at its origin.
@@ -240,7 +293,9 @@ bool LocalLighting::updateAsync(RendererState& r,const World& world,const Terrai
    r.skyRoofMinimum={float(min[0]),float(min[2])};publishedRoofs=std::move(result->heights);roofReady=true;roofCoverageRetained=true;roofPublicationNeeded=false;
    if(result->section&&skylight.publishSection(*result->section)){
     solvedSection=result->section->key;
+    const auto pageStart=std::chrono::steady_clock::now();
     if(!uploadSkylight(r,anchor))return false;
+    lastUploadMilliseconds+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-pageStart).count();
    }
    completionSeconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-asyncStarted).count();glActiveTexture(GL_TEXTURE0);
   }
@@ -285,7 +340,7 @@ bool LocalLighting::updateAsync(RendererState& r,const World& world,const Terrai
  const double upload=lastUploadMilliseconds;
  workAnchor.reset();deferRoof=true;const bool ok=update(r,world,source,eye,held,dirty,activeSeconds);deferRoof=false;
  lastUploadMilliseconds+=upload;
- for(auto it=roofs.begin();it!=roofs.end();)if(it->first[0]<anchor.x-RoofSide/2||it->first[0]>anchor.x+RoofSide/2||it->first[1]<anchor.z-RoofSide/2||it->first[1]>anchor.z+RoofSide/2)it=roofs.erase(it);else ++it;
+ if(movedXZ){for(auto it=roofs.begin();it!=roofs.end();)if(it->first[0]<anchor.x-RoofSide/2||it->first[0]>anchor.x+RoofSide/2||it->first[1]<anchor.z-RoofSide/2||it->first[1]>anchor.z+RoofSide/2)it=roofs.erase(it);else ++it;}
  pendingColumns=roofSnapshot?RoofSide*RoofSide:roofWorker->remaining();asyncPending=(roofSnapshot?1:0)+roofWorker->outstanding();
  lastBuildMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();
  return ok&&glGetError()==GL_NO_ERROR;

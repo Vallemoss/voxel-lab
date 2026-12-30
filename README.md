@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Flight milestone [3.220](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Skylight) — The roof worker also prepares static skylight for the current procedural section.
+Flight milestone [3.221](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Skylight) — Terrain and water share mesh ownership checks. World-anchored skylight pages retain cave illumination. Flight captures report source, composition, upload and worker times.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

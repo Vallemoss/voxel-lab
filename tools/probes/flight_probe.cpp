@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <string_view>
 #include <thread>
 #include <cassert>
 #include <cmath>
@@ -35,6 +36,8 @@ double elapsed(Clock::time_point from){
 }
 }
 int main(int argc,char** argv){
+    const bool nightTorch=argc>1&&std::string_view(argv[argc-1])=="--night-torch";
+    if(nightTorch)--argc;
     if(argc<5||argc>6)return 2;
     studio::Recipe recipe;
     if(!studio::load(argv[1],recipe)||!studio::installStudy(recipe))return 2;
@@ -87,13 +90,13 @@ int main(int argc,char** argv){
     RendererState r;
     r.exactRadiusChunks=MaximumExactRadius;
     assert(initializeRenderer(r,source.active));
-    r.environment.effectsEnabled=true;r.environment.clock.phase=.70;
+    r.environment.effectsEnabled=true;r.environment.clock.phase=nightTorch?0.:.70;
     r.horizon.source=&source;r.horizon.exactVoxels=true;r.retainHorizonCpuPayload=false;
     r.asyncNativeEnabled=true;r.asyncHorizonEnabled=true;
     LocalLighting light;
     std::ofstream log(out/"flight.csv");
-    log<<"# "<<sessionFileSignature(argv[1])<<" radius="<<radius<<" gpu="<<glGetString(GL_RENDERER)<<"\n";
-    log<<"pass,frame,x,y,z,yaw,pitch,fov,coverage,far_pending,native_pending,roof_pending,light_ms,host_ms,triangles\n";
+    log<<"# "<<sessionFileSignature(argv[1])<<" radius="<<radius<<" night_torch="<<nightTorch<<" gpu="<<glGetString(GL_RENDERER)<<"\n";
+    log<<"pass,frame,x,y,z,yaw,pitch,fov,coverage,far_pending,native_pending,roof_pending,light_ms,host_ms,triangles,source_ms,roof_ms,compose_ms,upload_ms,worker_ms,completion_ms,native_hits\n";
     CameraState camera;
     std::ofstream audit(out/"pixels.csv");
     audit<<"pass,frame,dark_pixels,native_dark,distant_dark,roof_unlit,depth_missing\n";
@@ -106,14 +109,16 @@ int main(int argc,char** argv){
         assert(updateVolumeRenderer(r,source,center,eye,8,1));
         assert(updateHorizonRenderer(r,settings,center,eye,radius,8,1./60));
         auto t=Clock::now();
-        assert(light.updateAsync(r,source.active,&source,eye,false,false,1./60));
+        assert(light.updateAsync(r,source.active,&source,eye,nightTorch,false,1./60));
         double lighting=elapsed(t);
         const auto counters=drawFrame(r,camera,{},W,H);
         glFinish();
         log<<pass<<','<<i<<','<<p.x<<','<<p.y<<','<<p.z<<','<<p.yaw<<','<<p.pitch<<','<<p.fov<<','
            <<r.horizonCoverage.presented<<','<<r.horizon.queue.size()-r.horizon.cursor<<','
            <<(r.volumePendingKey?33-r.volumeNextIndex:0)<<','<<light.pendingColumns<<','
-           <<lighting<<','<<elapsed(start)<<','<<submittedTriangles(counters)<<'\n';
+           <<lighting<<','<<elapsed(start)<<','<<submittedTriangles(counters)<<','<<light.lastSourceMilliseconds<<','<<light.lastRoofMilliseconds<<','
+           <<std::max(0.,light.lastFieldMilliseconds-light.lastSourceMilliseconds)<<','<<light.lastUploadMilliseconds<<','
+           <<light.lastWorkerMilliseconds<<','<<1000*light.completionSeconds<<','<<light.lastNativeHits<<'\n';
         if(pass>=0&&(i%30==0||i==65||i==int(route.size())-2)){
             const auto base=out/(std::to_string(pass)+"-"+std::to_string(i));
             capture(base.string()+".ppm");
