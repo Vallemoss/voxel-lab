@@ -5,7 +5,36 @@
 #include "terrain/GeologyFields.hpp"
 #include <iostream>
 #include <string_view>
+int inspectBanks(TerrainProfile profile){
+    int checks=0, dips=0, sections=0;
+    for(unsigned seed:{1337u,0u,1u,5u,42u,73u}){
+        drainage::Network net(seed);
+        auto settings=terrainPreset(profile,seed);
+        for(int z=-850;z<=900;z+=10)for(int sign:{-1,1}){
+            GeologyFields last;
+            bool sampled=false;
+            for(int d=0;d<=42;++d){
+                int x=int(std::round(net.center(0,z)))+d*sign,v=z;
+                for(unsigned j=0;j<net.rotation;++j){int t=x;x=-v;v=t;}
+                const auto f=sampleGeologyFields(settings,x,v);
+                if(d && last.bankDistance>=0 && f.bankDistance<=10 &&
+                   f.bankDistance>last.bankDistance && !last.sourceZone && !f.sourceZone &&
+                   f.waterY==last.waterY && !f.ocean){
+                    if(!sampled)++sections;
+                    sampled=true;
+                    ++checks;
+                    dips+=f.height<last.height;
+                }
+                last=f;
+            }
+        }
+    }
+    std::cout<<"bank sections "<<sections<<" pairs "<<checks<<" dips "<<dips<<std::endl;
+    return checks<10000?16:0;
+}
+
 int main(int argc,char** argv){
+    if(argc==2 && std::string_view(argv[1])=="--banks")return inspectBanks(TerrainProfile::GeologyV7);
     if(argc>2 || (argc==2 && std::string_view(argv[1])!="--legacy"))return 13;
     const auto profile=argc==2?TerrainProfile::GeologyV6:TerrainProfile::GeologyV7;
     int maxDrop=0;
