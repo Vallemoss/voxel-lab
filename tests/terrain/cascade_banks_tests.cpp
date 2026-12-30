@@ -12,7 +12,7 @@
 namespace {
 void checkBanks(unsigned seed,int centerX,int centerZ,int bottom=0){
     World world;
-    const auto settings=terrainPreset(TerrainProfile::GeologyV8,seed);
+    const auto settings=terrainPreset(TerrainProfile::GeologyV9,seed);
     for(int ry=0;ry<2;++ry)assert(ensureRegion(world,{0,ry,0}));
     bool dry[32][32]{};
     int count=0;
@@ -44,8 +44,82 @@ void checkBanks(unsigned seed,int centerX,int centerZ,int bottom=0){
     }
     assert(!spills && sim.queued()==0);
 }
+// Open a one-wide trench at the waterline of a generated seep. Reclose
+// the first cell and wait for the solver to retract all downstream flow.
+int wetlandEdit(){
+    int measured=0;
+    for(unsigned seed=0;seed<12;++seed){
+        const drainage::Network net(seed);
+        const auto settings=terrainPreset(TerrainProfile::GeologyV9,seed);
+        bool done=false;
+        for(int i=0;i<net.count && !done;++i){
+            int z=net.streams[i].start-8,x=int(std::round(net.center(i,net.streams[i].start)));
+            for(unsigned j=0;j<net.rotation;++j){int t=x;x=-z;z=t;}
+            GeologyFields patch[32][32];
+            int area=0;
+            for(int u=0;u<32;++u)for(int v=0;v<32;++v){
+                patch[u][v]=sampleGeologyFields(settings,x+u-16,z+v-16);
+                area+=patch[u][v].seep;
+            }
+            if(!area)continue;
+            for(int u=6;u<26 && !done;++u)for(int v=6;v<26;++v){
+                if(!patch[u][v].seep)continue;
+                int level=patch[u][v].waterY;
+                for(auto [dx,dz]:std::array<std::array<int,2>,4>{{{1,0},{0,1},{-1,0},{0,-1}}}){
+                    bool dry=true;
+                    for(int k=1;k<=5;++k)for(int side=-1;side<=1;++side)
+                        {
+                            const auto& bank=patch[u+k*dx+side*dz][v+k*dz-side*dx];
+                            dry &= bank.height>=level && bank.aquiferTop<level-1;
+                        }
+                    if(!dry)continue;
+                    World world;
+                    assert(ensureRegion(world,{0,0,0}));
+                    for(int a=0;a<32;++a)for(int b=0;b<32;++b){
+                        std::array<BlockType,6> cells;
+                        assert(sampleTerrainRange(settings,x+a-16,z+b-16,level-3,cells));
+                        for(int j=0;j<6;++j)if(cells[j]!=BlockType::Air)
+                            assert(setBlock(world,a,j,b,cells[j]));
+                    }
+                    WaterSimulation sim;
+                    sim.observe(world,8);
+                    auto settle=[&]{
+                        for(int k=0;k<48;++k)assert(!sim.advance(world,.25,4096).saturated);
+                        assert(sim.queued()==0);
+                    };
+                    auto wet=[&]{
+                        int count=0;
+                        for(int k=1;k<=4;++k)count+=isWater(queryBlock(world,u+k*dx,3,v+k*dz).type);
+                        return count;
+                    };
+                    settle();
+                    assert(wet()==0);
+                    for(int k=1;k<=4;++k){
+                        assert(setBlock(world,u+k*dx,3,v+k*dz,BlockType::Air));
+                        sim.notify({u+k*dx,3,v+k*dz});
+                    }
+                    settle();
+                    assert(wet()==4);
+                    assert(setBlock(world,u+dx,3,v+dz,BlockType::Stone));
+                    sim.notify({u+dx,3,v+dz});
+                    settle();
+                    assert(wet()==0);
+                    std::cout<<"seed "<<seed<<" seep area "<<area<<" cut 0 -> 4 -> 0"<<std::endl;
+                    done=true;
+                    ++measured;
+                    break;
+                }
+                if(done)break;
+            }
+            if(done)break;
+        }
+    }
+    assert(measured>=6);
+    return 0;
+}
+const bool registeredWetland=test_harness::add("wetland_edit",wetlandEdit);
 int run(){
-    const auto profile=terrainPreset(TerrainProfile::GeologyV8,1337);
+    const auto profile=terrainPreset(TerrainProfile::GeologyV9,1337);
     for(auto site:{GridPosition{-468,0,-926},GridPosition{-428,0,-795}}){
         const auto f=sampleGeologyFields(profile,site.x,site.z);
         assert(f.sourceZone && f.fallKind==0);
@@ -85,7 +159,7 @@ int run(){
             // Include the buried seam, the upper spillway and the far shore.
             int sx=int(std::round(net.center(i,reach.start))),sz=reach.start-35;
             for(unsigned j=0;j<net.rotation;++j){int t=sx;sx=-sz;sz=t;}
-            const auto center=sampleGeologyFields(terrainPreset(TerrainProfile::GeologyV8,seed),sx,sz);
+            const auto center=sampleGeologyFields(terrainPreset(TerrainProfile::GeologyV9,seed),sx,sz);
             if(center.lake){
                 for(int up:{22,36,49}){
                     int x=int(std::round(net.center(i,reach.start))),z=reach.start-up;

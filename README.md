@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.273](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Add distributed seeps along valley sides.
+World milestone [3.274](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Measure wetland extent and drainage after terrain edits.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
