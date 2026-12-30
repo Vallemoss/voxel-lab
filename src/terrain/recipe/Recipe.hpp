@@ -13,10 +13,20 @@ struct Octave {
     bool enabled = true;
     bool operator==(const Octave &) const = default;
 };
+struct Deposit {
+    int low=-253, high=80, veins=4, size=3, fill=80;
+    bool enabled=true;
+    bool operator==(const Deposit&) const = default;
+};
+inline constexpr const char* OreNames[]={"Coal","Copper","Iron","Silver","Gold","Emerald","Diamond","Platinum"};
 struct Habitat {
     std::string label;
     int lift = 0, soil = 4, cover = 0, canopy = 0;
     bool enabled = true;
+    bool ores=true;
+    std::array<Deposit,8> deposits={{
+        {-253,110,9},{-253,80,8},{-253,65,8},{-253,16,5},
+        {-253,-16,4},{-253,-48,3},{-253,-88,2},{-253,-120,1}}};
     bool operator==(const Habitat &) const = default;
 };
 struct Recipe {

@@ -31,6 +31,27 @@ int main() {
         for(int y=-20;y<80;++y)
             assert(preview->at(64+x,y,64+z)==coastalStudy.block(x,y,z));
     assert(column(coast,2047,0).water==0);
+    Recipe gold=coast;
+    gold.caves.clear();
+    for(auto& zone:gold.zones){
+        for(auto& d:zone.deposits)d.enabled=false;
+        zone.deposits[4]={-48,-33,64,4,100,true};
+    }
+    assert(save("gold.vls",gold)&&load("gold.vls",restored)&&gold==restored);
+    int foundGold=0;
+    for(int x=-16;x<16;++x){
+        auto c=column(gold,x,0);
+        for(int y=-60;y<0;++y){
+            auto b=cell(gold,c,x,y,0);
+            if(isOre(b)){
+                assert(b==BlockType::GoldOre && y>=-48 && y<=-33);
+                ++foundGold;
+            }
+        }
+    }
+    assert(foundGold);
+    gold.zones[0].deposits[4].low=1;
+    assert(!valid(gold));
     Recipe r;
     assert(valid(r));
     r.name = "Planície do Luar";

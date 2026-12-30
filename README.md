@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.250](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Share coastal drainage with VLS 4 previews and play sessions.
+World milestone [3.251](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Configure ore deposits per habitat and inspect realised height bands.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

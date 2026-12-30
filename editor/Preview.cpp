@@ -58,6 +58,12 @@ Snapshot generate(const Recipe &r, bool draft, const std::function<bool()> &canc
         out->high = std::max(out->high, c.height);
         out->wet += c.water > c.height;
     }
+    if(!draft && r.schema>=4){
+        for(std::size_t i=0;i<out->blocks.size();++i){
+            auto b=out->blocks[i];
+            if(isOre(b))++out->ores[int(b)-int(BlockType::CoalOre)][i/(n*n*32)];
+        }
+    }
     auto sampled = Clock::now();
     out->sampleMs = std::chrono::duration<double, std::milli>(sampled - start).count();
     auto &g = out->geometry;

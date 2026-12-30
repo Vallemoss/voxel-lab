@@ -152,6 +152,20 @@ void habitats(Recipe &r) {
         slider(tr("Soil depth", "Espessura do solo"), h.soil, 1, 12);
         slider(tr("Grass and flowers", "Grama e flores"), h.cover, 0, 100);
         slider(tr("Tree proxies", "Árvores provisórias"), h.canopy, 0, 100);
+        if(r.schema>=4 && ui::TreeNode("Deposits / Minerais")){
+            ui::Checkbox("Ores / Minerios",&h.ores);
+            for(int j=0;j<8;++j)if(ui::TreeNode(OreNames[j])){
+                auto& d=h.deposits[j];
+                ui::Checkbox("Enabled / Ativo",&d.enabled);
+                slider("Min Y",d.low,-253,d.high);
+                slider("Max Y",d.high,d.low,256);
+                slider("Veins per 32^3",d.veins,0,64);
+                slider("Cluster radius",d.size,1,4);
+                slider("Fill (%)",d.fill,0,100);
+                ui::TreePop();
+            }
+            ui::TreePop();
+        }
         ui::EndDisabled();
         ui::PopID();
     }
@@ -215,6 +229,14 @@ void controls(Recipe &r) {
     layers(r.caves, tr("3D   /   Caves", "3D   /   Cavernas"), true);
 }
 void diagnostics(Maps &maps, Snapshot p) {
+    if(p->recipe.schema>=4 && ui::TreeNode("Ore blocks by Y (full preview)")){
+        for(int j=0;j<8;++j)if(ui::TreeNode(OreNames[j])){
+            for(int b=0;b<16;++b)if(p->ores[j][b])
+                ui::Text("%d .. %d    %d",b*32-256,b*32-225,p->ores[j][b]);
+            ui::TreePop();
+        }
+        ui::TreePop();
+    }
     static bool noise = false;
     static int line = 64;
     ui::TextDisabled("%s", tr("SURFACE", "SUPERFÍCIE"));

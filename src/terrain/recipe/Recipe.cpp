@@ -45,6 +45,14 @@ bool save(const std::filesystem::path &path, const Recipe &r) {
     for (const auto &h : r.zones)
         out << std::quoted(h.label) << ' ' << h.enabled << ' ' << h.lift << ' ' << h.soil << ' ' << h.cover
             << ' ' << h.canopy << '\n';
+    if(r.schema>=4){
+        out<<"ORES1\n";
+        for(auto& h:r.zones){
+            out<<h.ores<<'\n';
+            for(auto& d:h.deposits)
+                out<<d.enabled<<' '<<d.low<<' '<<d.high<<' '<<d.veins<<' '<<d.size<<' '<<d.fill<<'\n';
+        }
+    }
     out.close();
     if (!out)
         return false;
@@ -92,6 +100,15 @@ bool load(const std::filesystem::path &path, Recipe &dst) {
             if (!(in >> std::quoted(h.label) >> h.enabled >> h.lift >> h.soil >> h.cover >> h.canopy))
                 return false;
     }
+    if(version>=4 && !(in>>std::ws).eof()){
+        std::string tag;
+        if(!(in>>tag)||tag!="ORES1")return false;
+        for(auto& h:r.zones){
+            if(!(in>>h.ores))return false;
+            for(auto& d:h.deposits)
+                if(!(in>>d.enabled>>d.low>>d.high>>d.veins>>d.size>>d.fill))return false;
+        }
+    }
     if (!(in >> std::ws).eof() || !valid(r))
         return false;
     dst = std::move(r);
@@ -113,6 +130,9 @@ bool valid(const Recipe &r) {
         if (!labelValid(h.label) || h.lift < -50 || h.lift > 50 || h.soil < 1 || h.soil > 12 ||
             h.cover < 0 || h.cover > 100 || h.canopy < 0 || h.canopy > 100)
             return false;
+        for(auto& d:h.deposits)
+            if(d.low<-253||d.high>256||d.low>d.high||d.veins<0||d.veins>64||
+               d.size<1||d.size>4||d.fill<0||d.fill>100)return false;
         active |= h.enabled;
     }
     if (!active || !labelValid(r.name))

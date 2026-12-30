@@ -15,6 +15,7 @@ struct Preview {
     std::vector<BlockType> blocks;
     HorizonMesh geometry;
     double sampleMs = 0, meshMs = 0;
+    int ores[8][16]{};
     int plants = 0, trees = 0;
     int low = 256, high = -256, wet = 0;
     BlockType at(int x, int y, int z) const {

@@ -123,6 +123,26 @@ Column column(const Recipe &r, int x, int z) {
     }
     return c;
 }
+// Each species gets an independent candidate in every 8-cube. Resolve
+// overlaps rare-first. The authored count is a target per 32-cube.
+static BlockType deposit(const Habitat& h,unsigned seed,int x,int y,int z){
+    if(!h.ores||y<=-254)return BlockType::Stone;
+    const auto mix=[](unsigned n){n^=n>>16;n*=0x7feb352du;n^=n>>15;n*=0x846ca68bu;return n^(n>>16);};
+    unsigned base=seed^mix(unsigned(x)>>3)^mix((unsigned(y)>>3)+913u)^mix((unsigned(z)>>3)+8171u);
+    for(int i=7;i>=0;--i){
+        const auto& d=h.deposits[i];
+        if(!d.enabled||y<d.low||y>d.high)continue;
+        unsigned roll=mix(base+unsigned(i)*0x9e3779b9u);
+        if(int(roll&63)>=d.veins)continue;
+        int a=(x&7)-3-int((roll>>6)&1), b=(y&7)-3-int((roll>>7)&1), c=(z&7)-3-int((roll>>8)&1);
+        if(roll&512)std::swap(a,c);
+        int slope=2*b+((roll&1024)?a:-a);
+        if(a*a+4*c*c+slope*slope>d.size*d.size)continue;
+        if(int(mix(roll^unsigned((x&7)+8*(y&7)+64*(z&7)))%100)<d.fill)
+            return BlockType(int(BlockType::CoalOre)+i);
+    }
+    return BlockType::Stone;
+}
 BlockType cell(const Recipe &r, Column c, int x, int y, int z) {
     if (y > 256 || y < -256)
         return BlockType::Air;
@@ -150,6 +170,7 @@ BlockType cell(const Recipe &r, Column c, int x, int y, int z) {
         if (density > std::max(0, r.threshold - tunnel) * 32768)
             return BlockType::Air;
     }
+    if(r.schema>=4 && d>=std::max(c.soil,9))return deposit(r.zones[c.zone],r.seed,x,y,z);
     if (d >= c.soil)
         return embeddedOre(BlockType::Stone, r.seed, x, y, z, c.height);
     if (c.water > c.height)
