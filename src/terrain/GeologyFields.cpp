@@ -19,23 +19,32 @@ int smooth(int t){t=std::clamp(t,0,256);return t*t*(768-2*t)/(256*256);}
 bool waterfall(GeologyFields& f,const drainage::Headwater& h,const SpringRules& r,SpringSize size){
  const int up=int(h.upstream),base=h.table;
  const double side=std::abs(h.across);
- const int crest=6;
+ const bool steps=f.fallKind==3, broad=f.fallKind==4;
+ // Three weirs, each followed by a four-cell landing basin.
+ const int stage=steps?std::clamp((up-4)/5,0,2):0;
+ const int crest=steps?4+5*stage:6;
  const double width=.5*std::min(r.width,size.discharge+1)+.05;
  const double pool=std::hypot(side,(up-4)*.75);
- const int top=base+r.height;
- const bool curtain=up==crest && side<=width;
- const bool inlet=up>crest && up<=17 && side<=width;
- const bool spring=up>=17 && up<=19 && side<=width;
- const bool basin=up<crest && (pool<size.radius || side<1.4);
+ const int landing=base+(steps?r.height*stage/3:0);
+ const int top=base+(steps?r.height*(stage+1)/3:r.height);
+ const int lane=int(std::round(side));
+ const int span=1+std::min(4,r.width+size.discharge/2);
+ const bool channel=broad?lane<=span:side<=width;
+ const bool curtainLane=broad?channel&&lane!=1:channel;
+ const bool curtain=up==crest && curtainLane;
+ const bool inlet=up>crest && up<=17 && (channel ||
+     (steps && stage<2 && std::hypot(side,double(up-crest-3))<std::min(3,size.radius)));
+ const bool spring=up>=17 && up<=19 && channel;
+ const bool basin=up<crest && (pool<size.radius || side<1.4 || (broad && lane<=span && up>=3));
  if(curtain||inlet||basin||spring){
   f.drainageCandidate=true;
   f.riverDistance=0;
   f.wetRock=true;
   f.waterY=basin?base:top;
-  f.height=(basin||curtain)?base-r.plunge:top-2;
+  f.height=(basin||curtain)?landing-r.plunge:top-(steps&&stage<2?r.plunge:2);
   f.springVent=spring;
   if(spring)f.height=top+3;
-  if(curtain)f.fallBase=base;
+  if(curtain)f.fallBase=landing;
   if(f.fallKind==1 && inlet && up<=crest+r.ledge)f.recess=base+1;
   return true;
  }
@@ -61,7 +70,7 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  if(rules && up>0 && std::abs(h.across)<12 && up<22){
   f.sourceZone=true;
   if(h.rise+h.rock>=1 && int((roll>>8)%100)<rules->fallChance)
-   f.fallKind=rules->shape?rules->shape:1+int((roll>>16)%2);
+   f.fallKind=rules->shape?rules->shape:1+int((roll>>16)%(size.discharge>=3?4:3));
  }
  if(f.fallKind && waterfall(f,h,*rules,size))return;
  const int datum=h.table+int(grade*std::clamp(up/8.,0.,1.));

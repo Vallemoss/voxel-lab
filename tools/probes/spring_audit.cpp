@@ -5,7 +5,7 @@
 #include "terrain/GeologyFields.hpp"
 #include <iostream>
 int main(){
-    int eligible=0;
+    int eligible=0;int kinds[5]{};
     int counts[3][3]{};
     for(unsigned seed=0;seed<100;++seed){
         drainage::Network net(seed);
@@ -20,7 +20,10 @@ int main(){
             auto lip=sampleGeologyFields(terrainPreset(TerrainProfile::GeologyV6,seed),x+dx*6,z+dz*6);
             eligible+=lip.fallKind!=0;
             if(lip.drainageCandidate && lip.waterY<f.waterY)return 2;
+            ++kinds[lip.fallKind];
             if(lip.fallKind){
+                int previous=f.waterY;
+                int curtains=0;
                 auto s=terrainPreset(TerrainProfile::GeologyV6,seed);
                 for(int up=0;up<=18;++up){
                     int u=x+up*dx,v=z+up*dz;
@@ -36,12 +39,28 @@ int main(){
                         std::cerr<<"broken source "<<seed<<" "<<i<<" "<<up<<" "<<index<<std::endl;
                         return 5;
                     }
-                    if(up==6 && cells[1]!=BlockType::WaterFalling)return 6;
+                    if(field.waterY<previous)return 8;
+                    if(field.waterY>previous){
+                        ++curtains;
+                        for(int y=previous;y<=field.waterY;++y)
+                            if(!isWater(cells[y-f.waterY]))return 6;
+                    }
+                    previous=field.waterY;
+                    if(up==6 && lip.fallKind==4){
+                        auto gap=sampleGeologyFields(s,u+dz,v-dx);
+                        auto flank=sampleGeologyFields(s,u+2*dz,v-2*dx);
+                        if(gap.fallBase!=-300||flank.fallBase==-300)return 9;
+                    }
                     if(up==7 && (cells[2]==BlockType::Air)!=(lip.fallKind==1))return 7;
                 }
+                if(curtains!=(lip.fallKind==3?3:1))return 10;
             }
             ++counts[f.province][f.springSize];
         }
+    }
+    for(int i=1;i<=4;++i){
+        std::cout<<"kind "<<i<<": "<<kinds[i]<<std::endl;
+        if(!kinds[i])return 11;
     }
     std::cerr<<"selected falls "<<eligible<<std::endl;
     std::cout<<"province,small,medium,large\n";

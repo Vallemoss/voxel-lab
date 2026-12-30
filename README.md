@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.254](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Connect free drops and attached falls to plunge pools.
+World milestone [3.255](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Generate stepped cascades and split cataracts.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

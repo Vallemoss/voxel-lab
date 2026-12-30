@@ -205,7 +205,7 @@ void controls(Recipe &r) {
         if(ui::Button(tr("Upgrade to coastal drainage (VLS 4)", "Ativar drenagem costeira (VLS 4)")))r.schema=4;
     }else ui::TextDisabled("VLS 4 / Coastal drainage");
     if(r.schema>=4 && ui::CollapsingHeader("Springs / Nascentes")){
-        ui::Combo("Fall type",&r.springs.shape,"Auto\0Free drop / Salto\0Attached / Cachoeira\0");
+        ui::Combo("Fall type",&r.springs.shape,"Auto\0Free drop / Salto\0Attached / Cachoeira\0Stepped / Cascata\0Broad / Catarata\0");
         slider("Drop height",r.springs.height,4,18);
         slider("Curtain width",r.springs.width,1,4);
         slider("Ledge offset",r.springs.ledge,1,3);
