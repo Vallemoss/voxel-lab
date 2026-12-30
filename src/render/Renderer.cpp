@@ -420,7 +420,9 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         if(material==8u){
             vec3 p=worldPosition+vec3(.5);
             uv=abs(faceNormal.y)>.5?p.xz:abs(faceNormal.x)>.5?p.zy:p.xy;
-            vertexSky=-1.;
+            // Offset successive planes without opening seams across merged quads.
+            float plane=dot(floor(p+.001),abs(faceNormal));
+            uv+=fract(plane*vec2(.375,.625));
         }
         plantLightPoint=vec3(model*vec4(instancePosition+vec3(0,.03,0),1.0));
     }

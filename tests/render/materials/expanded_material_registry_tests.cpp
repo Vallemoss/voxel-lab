@@ -47,6 +47,17 @@ int run(){
  assert(setBlock(oak,1,2,1,BlockType::OakLeaves));
  assert(buildChunkMesh(oak,{0,0,0}).indices.size()==11*6);
  assert(highestSkyBlock(3,[&](int y){return queryBlock(oak,1,y,1);})==1);
+ assert(setBlock(oak,1,2,2,BlockType::OakLeaves));
+ assert(buildChunkMesh(oak,{0,0,0}).indices.size()==17*6);
+ std::fill(voxels.begin(),voxels.end(),BlockType::Air);
+ for(int z:{1,2})voxels[2+18*(z+1+18*259)]=BlockType::OakLeaves;
+ const auto crown=meshExactCells({},voxels);
+ int internal=0;
+ for(const auto& v:crown.vertices){
+  assert((v.flags>>11)==31u);
+  if((v.flags&7u)>=4 && v.z==1.5f)++internal;
+ }
+ assert(internal==8);
  assert(setBlock(oak,1,2,1,BlockType::Air));
  assert(highestSkyBlock(3,[&](int y){return queryBlock(oak,1,y,1);})==1);
  BlockInventory inventory;assert(collectBrokenBlock(inventory,BlockType::Stone));assert(inventory.counts[4]==1);

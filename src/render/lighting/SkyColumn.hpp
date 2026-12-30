@@ -10,9 +10,9 @@
 constexpr bool blocksDaylight(BlockType type){
     return type!=BlockType::OakLeaves && isOpaqueFullCube(type);
 }
-constexpr bool hidesFace(BlockType owner, BlockType neighbor){
-    return blocksDaylight(neighbor) ||
-        (owner==BlockType::OakLeaves && neighbor==BlockType::OakLeaves);
+// Cutout neighbours leave part of the next face visible, even within a crown.
+constexpr bool hidesFace(BlockType, BlockType neighbor){
+    return blocksDaylight(neighbor);
 }
 
 enum class SkyExposure { Unknown, Covered, Direct };

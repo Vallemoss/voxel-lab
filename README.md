@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Watershed milestone [3.241](https://github.com/Vallemoss/voxel-lab/wiki/Coastal-Drainage) - Cache coastal fields and validate water and foliage continuity.
+World milestone [3.242](https://github.com/Vallemoss/voxel-lab/wiki/Canopies-and-Springs) - Layer oak foliage and retain distant skylight.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

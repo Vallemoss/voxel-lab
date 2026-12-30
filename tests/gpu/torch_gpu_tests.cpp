@@ -224,7 +224,17 @@ void testCanopyEdit() {
     camera.pitchDegrees=0;
     LocalLighting light;
     assert(light.update(renderer,world,nullptr,eye,false,true));
+    const auto front=frame(renderer,camera);
+    assert(setBlock(world,16,12,9,BlockType::OakLeaves));
+    MeshUpdateStats added;
+    assert(synchronizeMeshes(renderer,world,added));
     const auto intact=frame(renderer,camera);
+    int through=0;
+    for(int y=250;y<290;++y)for(int x=460;x<500;++x){
+        const auto at=3*(960*y+x);
+        through+=std::memcmp(&front[at],&intact[at],3)!=0;
+    }
+    assert(through>20 && through<1500);
     for(auto to:{BlockType::Air,BlockType::OakLeaves}){
         const auto from=to==BlockType::Air?BlockType::OakLeaves:BlockType::Air;
         assert(setBlock(world,16,12,10,to));
