@@ -57,7 +57,9 @@ struct Environment {
     bool lightingEnabled=true;
     bool skyEnabled=true;
     bool fogEnabled=true;
-    // Smooth distance-decaying gameplay presentation cue; zero disables it without changing physical light.
+    bool clouds=true,contact=false;
+    float humidity=.5f;
+    // Smooth gameplay presentation cue; zero disables it without changing physical light.
     float caveVisibility=.045f;
     float fogStart=32;
     float fogEnd=100;

@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include <iostream>
+#include <cstdlib>
 #include <sstream>
 #include "src/diagnostics/SessionLog.hpp"
 #include "BuildInfo.hpp"
@@ -265,6 +266,8 @@ int main(int argc,char* argv[]) {
     renderer.exactRadiusChunks=MaximumExactRadius;
     renderer.textureQuality=command.textureQuality.value_or(TextureQuality::Low);
     renderer.environment.effectsEnabled=!command.enabled;
+    renderer.environment.clouds=!std::getenv("VOXEL_NO_CLOUDS");
+    renderer.environment.contact=std::getenv("VOXEL_CONTACT")!=nullptr;
     renderer.frustumCullingEnabled = command.frustumCullingEnabled;
     if (command.enabled) {
         renderer.verticalFovDegrees=workloadSpec->verticalFovDegrees;

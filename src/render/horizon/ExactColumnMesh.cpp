@@ -61,7 +61,25 @@ HorizonMesh meshExactCells(HorizonMesh mesh,const std::vector<BlockType>& cells)
  for(int z=-1;z<=16;++z)for(int x=-1;x<=16;++x){
   roofs[x+1+18*(z+1)]=highestSkyBlock(256,[&](int y){return BlockQuery{BlockQueryStatus::Available,at(x,y,z)};});
  }
- const auto direct=[&](int x,int y,int z,unsigned normal){const auto d=std::array<std::array<int,3>,6>{{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}}[normal];return skyExposure(roofs[x+d[0]+1+18*(z+d[2]+1)],y+d[1])==SkyExposure::Direct?15u:0u;};
+ // A face can receive daylight through the mouth of an overhang even before
+ // any camera-local light volume has visited the column.
+ const auto direct=[&](int x,int y,int z,unsigned normal){
+  constexpr int offsets[][3]={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+  x+=offsets[normal][0];y+=offsets[normal][1];z+=offsets[normal][2];
+  auto exposed=[&](int i,int j){return skyExposure(roofs[i+1+18*(j+1)],y)==SkyExposure::Direct;};
+  if(exposed(x,z))return 15u;
+  if(y<-256 || y>256 || isOpaqueFullCube(at(x,y,z)))return 0u;
+  unsigned best=0;
+  for(int axis:{0,1,4,5}){
+   int i=x,j=z;
+   for(int distance=1;distance<15-int(best);++distance){
+    i+=offsets[axis][0];j+=offsets[axis][2];
+    if(i< -1||i>16||j< -1||j>16||isOpaqueFullCube(at(i,y,j)))break;
+    if(exposed(i,j)){best=15-distance;break;}
+   }
+  }
+  return best;
+ };
  constexpr std::array<std::array<int,3>,6> delta{{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}};
  // Greedy rectangles merge only identical coplanar material faces. No height resampling.
  std::vector<unsigned> mask(16*513);

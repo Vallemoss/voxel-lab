@@ -33,6 +33,22 @@ int run(){
  f.reset(32);
  f.exclude({-5,0},7.5,7.5);
  assert(f.ready[0]==512 && f.ready[1]==70 && f.ready[2]==512 && f.ready[3]==512);
+ // Roof over a stone floor, with a single opening overhead.
+ std::vector<BlockType> cells(18*18*515,BlockType::Air);
+ auto put=[&](int x,int y,int z,BlockType type){cells[x+1+18*(z+1+18*(y+257))]=type;};
+ for(int z=-1;z<=16;++z)for(int x=-1;x<=16;++x){
+    put(x,0,z,BlockType::Stone);
+    put(x,2,z,BlockType::Stone);
+ }
+ put(8,2,8,BlockType::Air);
+ auto scattered=[&](){
+    const auto mesh=meshExactCells({},cells);
+    for(auto v:mesh.vertices)if((v.flags&7)==2 && ((v.flags>>11)&15)==10)return true;
+    return false;
+ };
+ assert(scattered());
+ put(8,2,8,BlockType::Stone);
+ assert(!scattered());
  HorizonCache spare;
  spare.exactVoxels=true;
  spare.spareBudget=25*1024;

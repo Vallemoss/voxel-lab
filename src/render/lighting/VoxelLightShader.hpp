@@ -114,11 +114,11 @@ inline constexpr char VoxelLightFunctions[]=R"VOXEL(
         return light;
     }
     vec3 voxelIllumination(vec4 light,vec3 normal,vec3 point,vec3 openLight){
-        float nearby=1.0/(1.0+pow(length(point-cameraEye)/18.0,2.0));
+        // The readability floor must survive long sight lines.
         vec3 viewDirection=normalize(cameraEye-point+vec3(.00001));
         float form=.55+.25*max(normal.y,0.0)+.20*abs(dot(normal,viewDirection));
         // Configurable smooth presentation cue, separate from propagated sky/RGB.
-        vec3 visibility=caveVisibility*nearby*form*vec3(.85,.93,1.10)*(1.0-light.r);
+        vec3 visibility=caveVisibility*max(.22,1./(1.+pow(length(point-cameraEye)/18.,2.)))*form*vec3(.85,.93,1.10)*(1.0-light.r);
         vec3 emission=pow(light.gba,vec3(1.7));
         return vec3(.004,.005,.008)+visibility+light.r*openLight+emission*1.3;
     }

@@ -300,6 +300,18 @@ void main(){
 in vec2 screenUv;
 uniform mat4 inverseClip;
 uniform vec3 eye,sun,zenith,horizon;
+uniform vec2 weather;
+float cloudHash(vec2 cell){
+ uvec2 v=uvec2(ivec2(cell));
+ uint h=v.x*73856093u^v.y*19349663u;
+ h^=h>>13u;h*=0x85ebca6bu;h^=h>>16u;
+ return float(h&255u)/255.;
+}
+float cloudNoise(vec2 p){
+ vec2 i=floor(p),f=smoothstep(vec2(0),vec2(1),fract(p));
+ return mix(mix(cloudHash(i),cloudHash(i+vec2(1,0)),f.x),
+            mix(cloudHash(i+vec2(0,1)),cloudHash(i+vec2(1)),f.x),f.y);
+}
 out vec4 FragColor;
 void main(){
  vec4 farPoint=inverseClip*vec4(screenUv*2.0-1.0,1,1);
@@ -311,6 +323,14 @@ void main(){
  color+=vec3(1.0,0.79,0.42)*smoothstep(0.9990,0.9997,dot(ray,sun))*daylight;
  color+=vec3(0.42,0.49,0.64)*smoothstep(0.9992,0.99975,dot(ray,-sun))*(1.0-daylight);
 
+ if(weather.x>=0. && ray.y>.035){
+  vec2 plane=(eye.xz+ray.xz*max(32.,320.-eye.y)/ray.y)/150.;
+  plane+=vec2(cos(weather.y),sin(weather.y))*6.;
+  float field=.74*cloudNoise(plane)+.26*cloudNoise(plane*3.7);
+  float cover=smoothstep(.72,.86,field+weather.x*.18)*smoothstep(.035,.22,ray.y);
+  vec3 mist=mix(horizon,vec3(.98,.95,.90),daylight*.65);
+  color=mix(color,mist,cover*.76);
+ }
  // A cube-projected integer cell field avoids precision loss at sparse star thresholds.
  vec3 axis=abs(ray);
  vec2 starPlane;
@@ -345,6 +365,7 @@ void drawSky(const RendererState& r,const glm::mat4& clip,const CameraState& cam
     auto inverse=glm::inverse(clip);
     glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);glDisable(GL_CULL_FACE);
     glUseProgram(r.skyProgram);
+    glUniform2f(glGetUniformLocation(r.skyProgram,"weather"),r.environment.clouds?r.environment.humidity:-1.f,float(r.environment.clock.phase*6.2831853));
     glUniformMatrix4fv(r.skyInverse,1,GL_FALSE,glm::value_ptr(inverse));
     glUniform3fv(r.skyEye,1,glm::value_ptr(camera.position));
     glUniform3fv(r.skySun,1,sun.direction.data());
@@ -416,6 +437,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     uniform vec3 fogColor,cameraEye;
     uniform vec2 fogRange,readinessFogRange;
     uniform vec4 sectorEnd;
+    uniform bool contact;
     float readinessMask(vec2 delta){
         float d=length(delta);
         if(sectorEnd.x<=0.)return smoothstep(readinessFogRange.x,readinessFogRange.y,d);
@@ -491,6 +513,21 @@ bool initializeRenderer(RendererState& renderer, World& world) {
                 vec4 light=worldLight(vegetationPass>0?plantLightPoint:worldPosition+normal*.03);
                 if(vertexSky>=0)light.r=max(light.r,vertexSky);
                 illumination=voxelIllumination(light,normal,worldPosition,illumination);
+                if(contact && vegetationPass==0){
+                    vec3 q=worldPosition+normal*.51-lightMinimum;
+                    float margin=min(min(q.x,q.y),min(q.z,min(32.-q.x,min(32.-q.y,32.-q.z))));
+                    if(margin>1.){
+                        vec3 edge=fract(q+.5)-.5;
+                        float occ=0.;
+                        for(int axis=0;axis<3;++axis)if(abs(normal[axis])<.5){
+                            ivec3 adjacent=ivec3(floor(q+.5));
+                            adjacent[axis]+=edge[axis]<0.?-1:1;
+                            if(texelFetch(voxelLight,adjacent,0).r*255.>15.5)
+                                occ+=smoothstep(.14,.5,abs(edge[axis]));
+                        }
+                        illumination*=1.-.12*occ*smoothstep(1.,4.,margin);
+                    }
+                }
             }
             linear*=illumination;
             // Keep the host rock dark. Only rare crystal pixels have a soft sheen.
@@ -780,6 +817,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
         renderer.horizonEnabled&&(renderer.horizon.exactVoxels?renderer.cameraUnderground:renderer.horizon.volumeMode),renderer.horizonCoverage.requested,renderer.horizonFogEnd,renderer.horizon.exactVoxels);
     if(renderer.submerged){fog.enabled=true;fog.readinessEnabled=false;fog.atmosphere={1.5f,28.f};fog.color={.045f,.22f,.28f};glClearColor(fog.color[0],fog.color[1],fog.color[2],1);glClear(GL_COLOR_BUFFER_BIT);}
     glUniform1i(renderer.fogLocation,fog.enabled);
+    glUniform1i(glGetUniformLocation(renderer.shaderProgram,"contact"),renderer.environment.contact);
     glUniform1i(renderer.horizonFogLocation,fog.readinessEnabled);
     glUniform3fv(renderer.fogColorLocation,1,fog.color.data());
     glUniform2fv(renderer.fogRangeLocation,1,fog.atmosphere.data());
