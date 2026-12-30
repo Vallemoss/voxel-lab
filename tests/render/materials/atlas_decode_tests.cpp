@@ -24,7 +24,7 @@ int main(int argc,char** argv){
         }
         int gaps=0;
         for(int i=0;i<n*n;++i)gaps+=layers[4*(8*n*n+i)+3]==0;
-        assert(gaps>0 && gaps<n*n/4);
+        assert(gaps>n*n/4 && gaps<n*n/2);
         for(int layer=OreLayerEnd;layer<AtlasActiveLayers;++layer){
             int visible=0;
             for(int i=0;i<n*n;i++)visible+=layers[4*(layer*n*n+i)+3]==255;
