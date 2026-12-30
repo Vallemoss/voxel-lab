@@ -9,6 +9,7 @@
 #ifdef NDEBUG
 #error "Studio tests require assertions"
 #endif
+#include "Preview.hpp"
 using namespace studio;
 int main() {
     Recipe r;
@@ -58,4 +59,8 @@ int main() {
             }
         }
     assert(changed && holes);
+    assert(!meshExactCells({}, {}).ready);
+    auto quick = generate(r, true);
+    assert(quick && quick->side == 32 && quick->geometry.indices.size() > 0);
+    assert(quick->wet > 0 && quick->high > quick->low);
 }

@@ -8,6 +8,7 @@
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
 #include "terrain/recipe/Recipe.hpp"
+#include "View.hpp"
 #include <iostream>
 #include <fstream>
 #include <algorithm>
@@ -122,8 +123,40 @@ void controls(Recipe &r) {
     layers(r.surface, tr("2D   /   Surface", "2D   /   Superfície"));
     layers(r.caves, tr("3D   /   Caves", "3D   /   Cavernas"));
 }
+void viewport(View &view) {
+    const auto &p = *view.shown;
+    ui::TextColored({1, .76, .42, 1}, "%s", p.recipe.name.c_str());
+    ui::SameLine();
+    ui::TextDisabled("    Y %d .. %d     %d x %d     %.1f + %.1f ms", p.low, p.high, p.side, p.side,
+                     p.sampleMs, p.meshMs);
+    ui::TextDisabled("%s", tr("Drag to orbit   /   Wheel to zoom   /   Right drag to pan",
+                              "Arraste para girar   /   Roda para zoom   /   Botão direito para mover"));
+    auto size = ui::GetContentRegionAvail();
+    if (size.x < 2 || size.y < 2)
+        return;
+    if (!view.draw(int(size.x), int(size.y)))
+        return;
+    ui::Image(ImTextureID(view.color), size, {0, 1}, {1, 0});
+    if (ui::IsItemHovered()) {
+        auto &io = ui::GetIO();
+        view.distance = std::clamp(view.distance * std::pow(.87f, io.MouseWheel), 4.f, 600.f);
+        if (ui::IsMouseDown(0)) {
+            view.angle -= io.MouseDelta.x * .008f;
+            view.pitch = std::clamp(view.pitch + io.MouseDelta.y * .008f, -.5f, 1.55f);
+        }
+        if (ui::IsMouseDown(1)) {
+            view.focus += view.distance * .001f *
+                          glm::vec3(-io.MouseDelta.x * cos(view.angle), io.MouseDelta.y,
+                                    io.MouseDelta.x * sin(view.angle));
+        }
+    }
+}
 int run(bool smoke, GLFWwindow *window) {
     Recipe r;
+    View view;
+    if (!view.init())
+        return 5;
+    view.upload(generate(r));
     int frame = 0;
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
@@ -135,6 +168,8 @@ int run(bool smoke, GLFWwindow *window) {
             ui::TextColored({1, .76, .43, 1}, "VOXEL LAB    /    WORLD STUDIO     ");
             if (ui::Button(pt ? "EN" : "PT"))
                 pt = !pt;
+            if (ui::Button(tr("Generate", "Gerar")) && valid(r))
+                view.upload(generate(r));
             reset = ui::Button(tr("Layout", "Painéis"));
             ui::EndMainMenuBar();
         }
@@ -143,7 +178,7 @@ int run(bool smoke, GLFWwindow *window) {
             controls(r);
         ui::End();
         if (ui::Begin(tr("Terrain###view", "Terreno###view")))
-            ui::Text("X %d    Z %d", r.x, r.z);
+            viewport(view);
         ui::End();
         ui::Render();
         int w, h;

@@ -26,3 +26,5 @@ HorizonMesh buildHorizonMesh(const TerrainSettings&,int chunkX,int chunkZ,int st
 HorizonMesh buildCaveHorizonMesh(const TerrainSettings&,int chunkX,int chunkZ,const TerrainRegionSet* source=nullptr,CaveColumnCache* cache=nullptr);
 
 HorizonMesh buildExactColumnMesh(const TerrainSettings&,int chunkX,int chunkZ,const TerrainRegionSet* source=nullptr,CaveColumnCache* cache=nullptr);
+// A 16 x 513 x 16 voxel column with a one-cell halo on every face, X fastest, then Z and Y.
+HorizonMesh meshExactCells(HorizonMesh metadata,const std::vector<BlockType>& cells);

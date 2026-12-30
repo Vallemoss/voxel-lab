@@ -49,6 +49,13 @@ HorizonMesh buildExactColumnMesh(const TerrainSettings& settings,int cx,int cz,c
   for(int y=int(std::max<std::int64_t>(-256,ry));y<=int(std::min<std::int64_t>(256,ry+31));++y)
   for(int x=int(std::max(bx-1,rx)-bx);x<=int(std::min(bx+16,rx+31)-bx);++x)at(x,y,z)=getRegionBlock(region,int(bx+x),y,int(bz+z));
  }
+ return meshExactCells(std::move(mesh),cells);
+}
+
+HorizonMesh meshExactCells(HorizonMesh mesh,const std::vector<BlockType>& cells){
+ constexpr int Side=18;
+ if(cells.size()!=Side*Side*515||!mesh.vertices.empty()||!mesh.indices.empty())return {};
+ auto at=[&](int x,int y,int z){return cells[std::size_t(x+1)+Side*(std::size_t(z+1)+Side*std::size_t(y+257))];};
  std::array<int,18*18> roofs;roofs.fill(-257);
  for(int z=-1;z<=16;++z)for(int x=-1;x<=16;++x)for(int y=256;y>=-256;--y)if(isOpaqueFullCube(at(x,y,z))){roofs[x+1+18*(z+1)]=y;break;}
  const auto direct=[&](int x,int y,int z,unsigned normal){const auto d=std::array<std::array<int,3>,6>{{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}}[normal];return y+(normal==2?.53:normal==3?-.53:0)>roofs[x+d[0]+1+18*(z+d[2]+1)]+.49?15u:0u;};
