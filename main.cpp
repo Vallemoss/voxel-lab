@@ -132,7 +132,7 @@ int main(int argc,char* argv[]) {
 
         std::cout
             << "Usage: voxel.exe [options]\n"
-            << "  --world geology-v3|geology-v2|geology|natural|plains-v2|highlands-v2|wilds|plains|highlands|\n"
+            << "  --world geology-v4|geology-v3|geology-v2|geology|natural|plains-v2|highlands-v2|wilds|plains|highlands|\n"
             << "          classic|uplands|strata|hollows|frontier|frontier-legacy|reaches\n"
             << "  --seed N                         Unsigned 32-bit seed\n"
             << "  --texture-quality low|medium|high (alias: --textures; default: low)\n"
@@ -210,7 +210,7 @@ int main(int argc,char* argv[]) {
     if(command.loadWorld && !readWorldSave(*command.loadWorld,loaded)) {
         std::cerr << "Failed to read world save\n";glfwTerminate();return 1;
     }
-    auto terrainSettings = command.loadWorld ? loaded.settings : terrainPreset(command.world.value_or(TerrainProfile::GeologyV3),
+    auto terrainSettings = command.loadWorld ? loaded.settings : terrainPreset(command.world.value_or(TerrainProfile::GeologyV4),
                                                command.seed.value_or(1337));
     World fixtureWorld;
 #ifdef VOXEL_STUDIO_RECIPES

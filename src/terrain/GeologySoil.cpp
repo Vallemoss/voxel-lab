@@ -20,7 +20,7 @@ GeologySoil sampleGeologySoil(const TerrainSettings& s,int x,int z,int height){
  if(isRefinedGeology(s.profile))soil.depth=std::clamp(7+soil.deposition+f.moisture/100-soil.slope*3/4-soil.lithology,0,9);
  soil.waterHeight=geologyWaterHeight(f,height);
  soil.surface=soil.depth==0?BlockType::Stone:BlockType::Grass;
- if(s.profile==TerrainProfile::GeologyV3){
+ if(hasOakStands(s.profile)){
   const int exposure=std::max(0,height-84)/18+soil.slope+std::max(0,-soil.curvature/4);
   soil.depth=std::clamp(6+f.moisture/60+soil.deposition-exposure,0,9);
   soil.surface=soil.depth==0?BlockType::Stone:soil.depth==1?BlockType::Gravel:BlockType::Grass;

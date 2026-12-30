@@ -25,7 +25,7 @@ TerrainChunkStatus sampleTerrainChunk(const TerrainSettings& settings,
         || !blockOrigin(chunkPosition.z,origin.z)) return TerrainChunkStatus::CoordinateOutOfRange;
 
     // Check the coordinates first, even if this chunk consists entirely of air.
-    if (origin.y > (isLandscapeTerrain(settings.profile)?(settings.profile==TerrainProfile::GeologyV3?WorldMaximumY:std::max(settings.maximumSurfaceY,SeaLevelY)):settings.maximumSurfaceY) || origin.y + (ChunkSize-1) < (hasSignedTerrain(settings.profile)?WorldMinimumY:0)) {
+    if (origin.y > (isLandscapeTerrain(settings.profile)?(hasOakStands(settings.profile)?WorldMaximumY:std::max(settings.maximumSurfaceY,SeaLevelY)):settings.maximumSurfaceY) || origin.y + (ChunkSize-1) < (hasSignedTerrain(settings.profile)?WorldMinimumY:0)) {
         output = Chunk{};
         return TerrainChunkStatus::Ready;
     }

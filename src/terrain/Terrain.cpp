@@ -132,6 +132,7 @@ const char* terrainName(TerrainProfile profile) {
         case TerrainProfile::Meadow:return "plains-v2";
         case TerrainProfile::Crags:return "highlands-v2";
         case TerrainProfile::Geology:return "geology";
+        case TerrainProfile::GeologyV4:return "geology-v4";
         case TerrainProfile::GeologyV3:return "geology-v3";
         case TerrainProfile::GeologyV2:return "geology-v2";
     }
@@ -261,7 +262,7 @@ BlockType materialAtDepth(const TerrainSettings& settings, int y, int height) {
 
 // Evaluate one candidate per plot and reject roots on steep or submerged soil.
 static OakColumn woodland(const TerrainSettings& settings,int x,int z){
-    if(settings.profile!=TerrainProfile::GeologyV3)return {};
+    if(!hasOakStands(settings.profile))return {};
     return sampleOak(settings.seed,x,z,[&](int rx,int rz,unsigned roll,int& root){
         if(roll>=55 || protectedColumn(rx,rz))return false;
         const auto field=sampleGeologyFields(settings,rx,rz);
@@ -273,7 +274,7 @@ static OakColumn woodland(const TerrainSettings& settings,int x,int z){
 }
 
 bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, TerrainColumn& column) {
-    if(settings.profile==TerrainProfile::GeologyV3)
+    if(hasOakStands(settings.profile))
         return sampleTerrainRange(settings,base.x,base.z,base.y,column);
 #ifdef VOXEL_STUDIO_RECIPES
     if(studio::study(settings))return sampleTerrainRange(settings,base.x,base.z,base.y,column);

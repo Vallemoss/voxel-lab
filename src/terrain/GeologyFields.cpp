@@ -4,6 +4,7 @@
 
 #include "GeologyFields.hpp"
 #include "NoiseFields.hpp"
+#include "CoastalChart.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -24,7 +25,7 @@ WatershedNode watershedNode(std::uint32_t seed,std::int64_t cx,std::int64_t cz){
  if(!n.terminal){if(cx!=ox&&(cz==oz||(h&1)))n.parentX+=cx>ox?-1:1;else n.parentZ+=cz>oz?-1:1;}
  return n;
 }
-GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bool modern){
+GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bool modern,bool coastal){
 
  GeologyFields f;
  const int region=gradientNoise2D(seed^0x56193u,x,z,2048);
@@ -41,6 +42,33 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bo
  if(modern){
   const int spur=(gradientNoise2D(seed^0x3741u,x,z,72)-32768)/2700;
   f.height+=spur*f.highlandWeight/256;
+ }
+ if(coastal){
+  const auto route=drainage::sample(seed,x,z);
+  f.segmentsEvaluated=route.tested;
+  f.riverDistance=int(route.center);
+  f.bankDistance=int(std::floor(route.bank));
+  f.ocean=route.seaDistance<0;
+  f.waterY=f.ocean?0:route.water;
+  f.drainageCandidate=f.ocean||route.bank<0;
+
+  // Match the channel bed to the shelf without raising the sea floor.
+  const int shelf=route.seaDistance;
+  if(f.ocean)f.height=-1+std::max(-48,shelf/5);
+  else if(shelf<180){
+   const int beach=1+shelf/7;
+   f.height=beach+(f.height-beach)*smooth(shelf*256/180)/256;
+  }
+  if(route.bank<0){
+   const int depth=1+std::min(6,int(-route.bank*.55));
+   f.height=std::min(f.height,f.waterY-depth);
+  }else if(route.bank<96 && !f.ocean){
+   const int bank=f.waterY+int(route.bank*.17);
+   f.height=bank+(f.height-bank)*smooth(int(route.bank*256/96))/256;
+  }
+  f.height=std::clamp(f.height,-200,200);
+  f.temperature=std::clamp(100+gradientNoise2D(seed^0x51c17u,x,z,1024)*100/NoiseOne-f.height/2,0,255);
+  return f;
  }
  auto cx=divide(x,256),cz=divide(z,256);
  int best=INT32_MAX,basinWaterY=0;std::int64_t bestKey=INT64_MAX,bestSquared=INT64_MAX;
