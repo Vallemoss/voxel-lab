@@ -3,9 +3,87 @@
 
 #include "Recipe.hpp"
 #include <algorithm>
+#include <fstream>
+#include <iomanip>
+#include <sstream>
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#endif
 namespace studio {
+static bool stackValid(const std::vector<Octave> &stack) {
+    if (stack.size() > 8)
+        return false;
+    for (const auto &o : stack)
+        if (o.spacing < 2 || o.spacing > 512 || o.amplitude < 0 || o.amplitude > 100 || o.id < 1 ||
+            o.id > 99999 ||
+            std::count_if(stack.begin(), stack.end(), [&](auto &t) { return o.id == t.id; }) != 1)
+            return false;
+    return true;
+}
+bool save(const std::filesystem::path &path, const Recipe &r) {
+    if (!valid(r))
+        return false;
+    auto tmp = path;
+    tmp += ".tmp";
+    std::ofstream out(tmp, std::ios::binary);
+    out << "VLS " << r.schema << ' ' << r.biomeId << ' ' << std::quoted(r.name) << '\n'
+        << r.seed << ' ' << r.x << ' ' << r.z << ' ' << r.relief << ' ' << r.bend << ' ' << r.depth << ' '
+        << r.threshold << ' ' << r.roof << '\n';
+    for (const auto *stack : {&r.surface, &r.caves}) {
+        out << stack->size() << '\n';
+        for (auto &o : *stack)
+            out << o.id << ' ' << o.spacing << ' ' << o.amplitude << ' ' << o.enabled << '\n';
+    }
+    out.close();
+    if (!out)
+        return false;
+#ifdef _WIN32
+    return MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+    std::error_code ec;
+    std::filesystem::rename(tmp, path, ec);
+    return !ec;
+#endif
+}
+bool load(const std::filesystem::path &path, Recipe &dst) {
+    std::error_code ec;
+    if (std::filesystem::file_size(path, ec) > 4096 || ec)
+        return false;
+    std::ifstream in(path, std::ios::binary);
+    Recipe r;
+    std::string magic, key;
+    int version;
+    long long seed;
+    if (!(in >> magic >> version >> key >> std::quoted(r.name) >> seed >> r.x >> r.z >> r.relief >>
+          r.bend >> r.depth >> r.threshold >> r.roof) ||
+        magic != "VLS" || version != r.schema || key != r.biomeId || seed < 0 || seed > UINT32_MAX)
+        return false;
+    r.seed = std::uint32_t(seed);
+    for (auto *stack : {&r.surface, &r.caves}) {
+        int n;
+        if (!(in >> n) || n < 0 || n > 8)
+            return false;
+        stack->resize(n);
+        for (auto &o : *stack)
+            if (!(in >> o.id >> o.spacing >> o.amplitude >> o.enabled))
+                return false;
+    }
+    if (!(in >> std::ws).eof() || !valid(r))
+        return false;
+    dst = std::move(r);
+    return true;
+}
+
 bool valid(const Recipe &r) {
-    return !r.name.empty() && r.name.size() <= 96 && r.name.find_first_not_of(' ') != std::string::npos &&
+#ifdef _WIN32
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, r.name.data(), int(r.name.size()), nullptr, 0))
+        return false;
+#endif
+    return stackValid(r.surface) && stackValid(r.caves) && r.relief >= 20 && r.relief <= 180 &&
+           r.bend >= 0 && r.bend <= 120 && r.depth >= 0 && r.depth <= 20 && r.threshold >= 0 &&
+           r.threshold <= 75 && r.roof >= 2 && r.roof <= 24 && !r.name.empty() && r.name.size() <= 96 &&
+           r.name.find_first_not_of(' ') != std::string::npos &&
            std::none_of(r.name.begin(), r.name.end(), [](unsigned char c) { return c < 32 || c == 127; }) &&
            r.x >= -1000000 && r.x <= 1000000 && r.z >= -1000000 && r.z <= 1000000;
 }

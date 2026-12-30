@@ -1,3 +1,4 @@
+#include <fstream>
 // SPDX-FileCopyrightText: 2026 Vallemoss
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 
@@ -19,4 +20,19 @@ int main() {
     bad = r;
     bad.x = -1000001;
     assert(!valid(bad));
+
+    r.name = "Água \"Viva\"";
+    r.seed = UINT32_MAX;
+    Recipe copy;
+    assert(save("test.vls", r) && load("test.vls", copy) && copy == r);
+    bad = r;
+    bad.caves.push_back(bad.caves.front());
+    assert(!save("test.vls", bad));
+    assert(load("test.vls", copy) && copy == r);
+    std::ofstream("test.vls") << "VLS 2";
+    assert(!load("test.vls", copy) && copy == r);
+    assert(save("test.vls", r));
+    std::ofstream("test.vls", std::ios::app) << "garbage";
+    assert(!load("test.vls", copy) && copy == r);
+    r = Recipe{};
 }
