@@ -143,6 +143,23 @@ void feedSpring(GeologyFields& f,const drainage::Headwater& h,SpringSize size,bo
  f.aquiferBottom=h.table-3-int(std::max(0.,1.-dist)*width);
 }
 
+// A low-permeability shelf intercepts infiltration above the valley.
+// Only extend beneath cover. The existing open vent supplies the outlet.
+void perchedSpring(GeologyFields& f,const drainage::Headwater& h,int top){
+ const double run=h.upstream-19;
+ if(run< -2 || run>17)return;
+ const double span=1.4+h.recharge/110.;
+ const double offset=h.across-h.basin.aspect*.12*std::max(0.,run);
+ if(std::abs(offset)>span+3.)return;
+ f.sealY=std::min(f.sealY,top-7);
+ if(!f.springVent && (run<1 || std::hypot(offset/span,(run-5.)/7.)>1.))return;
+ if(f.height<top+2 || (f.drainageCandidate && !f.springVent))return;
+ f.sourceZone=true;
+ f.perched=true;
+ f.aquiferBottom=top-1;
+ f.aquiferTop=top;
+}
+
 // A pool widens behind its narrow outlet. The rear fissure stays at the
 // pool datum, even when a nearby reach crosses a different terrace.
 void springPool(GeologyFields& f,const drainage::Headwater& h,SpringSize size,int grade){
@@ -222,6 +239,8 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  }
  const bool lake=mountain && rules->adaptive && chosen && h.lakeSupport>=dropHeight &&
                  int(mix(roll^0xe3651u)%100)<rules->lakeChance;
+ const bool perched=chosen && !lake && mountain && rules->catchments && rules->groundwater;
+ if(perched && up>=22)perchedSpring(f,h,h.table+dropHeight);
  if(lake && up>=18){
   headLake(f,h,size,h.table+dropHeight);
   return;
@@ -243,10 +262,12 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
    f.fallKind=rules->shape?rules->shape:1+int((roll>>16)%(size.discharge>=3?4:3));
   }
  }
+ if(perched && up>=22)return;
  if(f.fallKind){
   auto drop=*rules;
   if(mountain)drop.height=dropHeight;
   if(waterfall(f,h,drop,size,mountain)){
+   if(perched)perchedSpring(f,h,h.table+dropHeight);
    if(lake && f.springVent){
     f.springVent=false;
     f.height=f.waterY-2;

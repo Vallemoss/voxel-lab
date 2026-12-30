@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.271](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Route fracture networks through carbonate beds.
+World milestone [3.272](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Add perched springs above low-permeability layers.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

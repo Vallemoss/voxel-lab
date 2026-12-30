@@ -7,6 +7,7 @@
 struct GeologySoil {
  int waterHeight=0;
  int slope=0,curvature=0,lithology=0,deposition=0,depth=0;
+ bool perched=false;
  int aquiferTop=-300,aquiferBottom=-300;
  bool springVent=false;
  int fallBase=-300,recess=-300;

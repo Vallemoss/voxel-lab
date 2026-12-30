@@ -50,6 +50,7 @@ int main(int argc,char** argv){
     int lakes=0;
     int fractured=0,porous=0;
     int pools[3]{},surface[3]{};
+    int perched=0;
     int branches=0;
     int rising=0;
     int rechargeChanges=0;
@@ -84,6 +85,14 @@ int main(int argc,char** argv){
                 if(support<24)return 14;
                 auto vent=sampleGeologyFields(terrainPreset(profile,seed),x+dx*18,z+dz*18);
                 if((!vent.springVent && !vent.lake) || vent.waterY>f.waterY+support)return 15;
+                if(profile==TerrainProfile::GeologyV9 && !vent.lake){
+                    auto settings=terrainPreset(profile,seed);
+                    if(!vent.perched || vent.aquiferTop!=vent.waterY)return 33;
+                    std::array<BlockType,3> shelf;
+                    if(!sampleTerrainRange(settings,x+18*dx,z+18*dz,vent.waterY-2,shelf))return 34;
+                    if(shelf[0]!=BlockType::MossyStone || !isWater(shelf[1]) || !isWater(shelf[2]))return 35;
+                    perched+=index!=0;
+                }
                 if(vent.lake){
                     if(!index || !lakes)std::cout<<"lake seed "<<seed<<" x "<<x+35*dx<<" z "<<z+35*dz
                                             <<" y "<<vent.waterY<<std::endl;
@@ -210,6 +219,8 @@ int main(int argc,char** argv){
         if(!rising)return 29;
         std::cout<<"seam branch columns "<<branches<<std::endl;
         if(!branches)return 32;
+        std::cout<<"perched springs "<<perched<<std::endl;
+        if(!perched || perched+lakes!=eligible)return 36;
     }
     if(profile>=TerrainProfile::GeologyV8){
         std::cout<<"lake-fed "<<lakes<<std::endl;

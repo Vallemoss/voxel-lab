@@ -10,6 +10,7 @@
 #include <cstdlib>
 GeologySoil sampleGeologySoil(const TerrainSettings& s,int x,int z,int height){
  GeologySoil soil;auto f=sampleGeologyFields(s,x,z);soil.lithology=f.lithology;
+ soil.perched=f.perched;
  soil.aquiferTop=f.aquiferTop;
  soil.aquiferBottom=f.aquiferBottom;soil.fallBase=f.fallBase;soil.recess=f.recess;
  for(auto d:std::array<std::array<int,2>,4>{{{4,0},{-4,0},{0,4},{0,-4}}}){
@@ -56,6 +57,7 @@ GeologySoil sampleGeologySoil(const TerrainSettings& s,int x,int z,int height){
 }
 BlockType geologySoilLayer(const GeologySoil& soil,int y,int height){
  if(y>height)return BlockType::Air;
+ if(soil.perched && y==soil.aquiferBottom-1)return BlockType::MossyStone;
  if(y<=soil.aquiferTop && y>=soil.aquiferBottom)return BlockType::Water;
  if(soil.recess!=-300 && y>=soil.recess && y<=height-2)return BlockType::Air;
  if(y==height)return soil.surface;
