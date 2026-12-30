@@ -23,5 +23,7 @@ struct Preview {
     }
 };
 using Snapshot = std::shared_ptr<const Preview>;
-Snapshot generate(const Recipe &, bool draft = false, const std::function<bool()> &cancel = {});
+// Cancellation can be queried concurrently by the row workers.
+Snapshot generate(const Recipe &, bool draft = false, const std::function<bool()> &cancel = {},
+                  unsigned parallelism = 3);
 } // namespace studio

@@ -3,9 +3,11 @@
 
 #include "Preview.hpp"
 #include <chrono>
+#include <thread>
+#include <atomic>
 #include <algorithm>
 namespace studio {
-Snapshot generate(const Recipe &r, bool draft, const std::function<bool()> &cancel) {
+Snapshot generate(const Recipe &r, bool draft, const std::function<bool()> &cancel, unsigned parallelism) {
     if (!valid(r))
         return {};
     using Clock = std::chrono::steady_clock;
@@ -17,19 +19,37 @@ Snapshot generate(const Recipe &r, bool draft, const std::function<bool()> &canc
     Recipe sampler = r;
     if (draft)
         sampler.caves.clear();
-    for (int z = 0; z < n; z++) {
-        if (cancel && cancel())
-            return {};
-        for (int x = 0; x < n; x++) {
-            int wx = r.x - Preview::extent / 2 + x * step, wz = r.z - Preview::extent / 2 + z * step;
-            const auto c = column(sampler, wx, wz);
-            out->columns.push_back(c);
-            out->low = std::min(out->low, c.height);
-            out->high = std::max(out->high, c.height);
-            out->wet += c.water > c.height;
-            for (int y = -256; y <= c.water; y++)
-                out->blocks[x + n * (z + n * (y + 256))] = cell(sampler, c, wx, y, wz);
+    out->columns.resize(n * n);
+    // Partition by Z. Each worker owns complete rows of columns and their voxels.
+    unsigned count = draft ? 1 : std::clamp(parallelism, 1u, 3u);
+    std::atomic<bool> aborted = false;
+    auto sample = [&](unsigned index) {
+        for (int z = n * index / count; z < int(n * (index + 1) / count); z++) {
+            if (aborted || (cancel && cancel())) {
+                aborted = true;
+                return;
+            }
+            for (int x = 0; x < n; x++) {
+                int wx = r.x - Preview::extent / 2 + x * step, wz = r.z - Preview::extent / 2 + z * step;
+                const auto c = column(sampler, wx, wz);
+                out->columns[x + n * z] = c;
+                for (int y = -256; y <= c.water; y++)
+                    out->blocks[x + n * (z + n * (y + 256))] = cell(sampler, c, wx, y, wz);
+            }
         }
+    };
+    {
+        std::vector<std::jthread> helpers;
+        for (unsigned i = 1; i < count; ++i)
+            helpers.emplace_back(sample, i);
+        sample(0);
+    }
+    if (aborted)
+        return {};
+    for (auto c : out->columns) {
+        out->low = std::min(out->low, c.height);
+        out->high = std::max(out->high, c.height);
+        out->wet += c.water > c.height;
     }
     auto sampled = Clock::now();
     out->sampleMs = std::chrono::duration<double, std::milli>(sampled - start).count();
@@ -44,7 +64,7 @@ Snapshot generate(const Recipe &r, bool draft, const std::function<bool()> &canc
                     for (int i = -1; i <= 16; i++)
                         chunk[i + 1 + 18 * (k + 1 + 18 * (j + 257))] = out->at(x + i, j, z + k);
             auto m = meshExactCells({}, chunk);
-            if (!m.ready)
+            if (!m.ready || m.vertices.size() + g.vertices.size() > 4'000'000)
                 return {};
             const auto base = std::uint32_t(g.vertices.size());
             for (auto v : m.vertices) {

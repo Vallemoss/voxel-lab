@@ -12,6 +12,7 @@
 #include "Preview.hpp"
 #include "Worker.hpp"
 #include "History.hpp"
+#include "Play.hpp"
 using namespace studio;
 int main() {
     Recipe r;
@@ -86,4 +87,39 @@ int main() {
     assert(history.redo(edited) && edited == preset(3));
     assert(history.undo(edited) && history.record(r) && !history.redo(edited));
     assert(!history.record(bad));
+
+    Play play;
+    assert(!play.enter(quick));
+    auto full = generate(r);
+    assert(full && full->step == 1 && full->wet > 0 && full->high > 90);
+    assert(play.enter(full));
+    assert(play.move(0, 0, false, false, .05) && play.physics.grounded);
+    const double feet = play.body.feet[1];
+    assert(play.move(0, 0, true, false, .05) && play.body.feet[1] > feet);
+    for (int i = 0; i < 120; i++)
+        assert(play.move(0, 0, false, false, 1. / 120));
+    assert(play.physics.grounded && std::abs(play.body.feet[1] - feet) < .0001);
+    for (int z = 0; z < 128; z += 15)
+        for (int x = 0; x < 128; x += 16) {
+            auto c = column(r, r.x + x - 64, r.z + z - 64);
+            for (int y = -256; y <= 256; y++)
+                assert(full->at(x, y, z) == cell(r, c, r.x + x - 64, y, r.z + z - 64));
+        }
+    auto ocean = std::make_shared<Preview>();
+    ocean->columns.resize(128 * 128, {1, 5, 0, 0});
+    assert(!play.enter(ocean));
+
+    auto fixture = std::make_shared<Preview>();
+    fixture->side = 128;
+    fixture->columns.resize(128 * 128, {0, 0, 0, 0});
+    fixture->blocks.resize(128 * 128 * 513);
+    for (int z = 0; z < 128; z++)
+        for (int x = 0; x < 128; x++) {
+            fixture->blocks[x + 128 * (z + 128 * 256)] = BlockType::Stone;
+        }
+    assert(play.enter(fixture));
+    for (int i = 0; i < 100; i++)
+        assert(play.move(PlayerSprintSpeed, 0, false, false, .1));
+    assert(play.body.feet[0] > 127 && play.body.feet[0] <= 127.201);
+    assert(play.physics.grounded);
 }

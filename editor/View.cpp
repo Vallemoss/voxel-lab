@@ -101,6 +101,9 @@ bool View::draw(int width, int height) {
         focus + distance * glm::vec3(sin(angle) * cos(pitch), sin(pitch), cos(angle) * cos(pitch));
     auto vp = glm::perspectiveRH_NO(glm::radians(48.f), float(w) / h, .08f, 1200.f) *
               glm::lookAtRH(eye, focus, {0, 1, 0});
+    if (walking)
+        vp = glm::perspectiveRH_NO(glm::radians(70.f), float(w) / h, .045f, 600.f) *
+             glm::lookAtRH(eyes, eyes + direction, {0, 1, 0});
     glUseProgram(program);
     glUniformMatrix4fv(glGetUniformLocation(program, "vp"), 1, GL_FALSE, glm::value_ptr(vp));
     glActiveTexture(GL_TEXTURE0);

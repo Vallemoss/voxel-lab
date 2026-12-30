@@ -40,7 +40,14 @@ Current performance/terrain milestone: **3.190**. Exact visibility and water now
 
 ## World Studio
 
-Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. The editor restores local drafts and includes four presets with undo and redo. Configure with `cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DVOXEL_BUILD_EDITOR=ON`, then run `cmake --build build/studio --target world_studio` and `.\build\studio\world_studio.exe` from the project root.
+Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. The bilingual workspace supports a named biome, editable 2D and 3D octaves, live terrain previews, geological sections, local recovery and a bounded Play mode. Recipes remain separate from player worlds.
+
+```powershell
+cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DVOXEL_BUILD_EDITOR=ON
+cmake --build build/studio --target world_studio studio_tests studio_benchmark
+ctest --test-dir build/studio -R '^studio_' --output-on-failure
+.\build\studio\world_studio.exe
+```
 
 [World Studio documentation](https://github.com/Vallemoss/voxel-lab/wiki/World-Studio)
 
@@ -48,6 +55,7 @@ Voxel Lab World Studio is an opt-in development tool. The player build excludes 
 
 | Start here | Purpose |
 | --- | --- |
+| [editor/](editor/) and [src/terrain/recipe/](src/terrain/recipe/) | World Studio workspace, preview tests and biome recipe sampler. |
 | [main.cpp](main.cpp) and [src/](src/) | Application loop, simulation, persistence and diagnostics. |
 | [src/render/](src/render/) and [tests/render/](tests/render/) | Renderer modules and matching CPU tests, grouped by feature. |
 | [tests/](tests/) | Subsystem suites, [OpenGL checks](tests/gpu/) and [Python checks](tests/python/). |

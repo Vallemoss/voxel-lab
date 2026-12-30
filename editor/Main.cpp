@@ -12,6 +12,7 @@
 #include "Worker.hpp"
 #include "Maps.hpp"
 #include "History.hpp"
+#include "Play.hpp"
 #include <iostream>
 #include <fstream>
 #include <algorithm>
@@ -189,12 +190,18 @@ void diagnostics(Maps &maps, Snapshot p) {
     ui::SameLine();
     ui::Text("%zu", p->geometry.indices.size() / 3);
 }
-void viewport(View &view) {
+bool sameTerrain(Recipe a, const Recipe &b) {
+    a.name = b.name;
+    return a == b;
+}
+void viewport(View &view, const Recipe &r) {
     const auto &p = *view.shown;
-    ui::TextColored({1, .76, .42, 1}, "%s", p.recipe.name.c_str());
+    ui::TextColored({1, .76, .42, 1}, "%s", r.name.c_str());
     ui::SameLine();
     ui::TextDisabled("    Y %d .. %d     %d x %d     %.1f + %.1f ms", p.low, p.high, p.side, p.side,
                      p.sampleMs, p.meshMs);
+    if (ui::IsItemHovered())
+        ui::SetTooltip("%s", tr("Sampling + meshing, CPU only", "Amostragem + malha, somente CPU"));
     ui::TextDisabled("%s", tr("Drag to orbit   /   Wheel to zoom   /   Right drag to pan",
                               "Arraste para girar   /   Roda para zoom   /   Botão direito para mover"));
     auto size = ui::GetContentRegionAvail();
@@ -206,6 +213,12 @@ void viewport(View &view) {
     if (ui::IsItemHovered()) {
         auto &io = ui::GetIO();
         view.distance = std::clamp(view.distance * std::pow(.87f, io.MouseWheel), 4.f, 600.f);
+        if (ui::IsMouseDoubleClicked(0)) {
+            view.angle = .62f;
+            view.pitch = .78f;
+            view.distance = 216;
+            view.focus = {63.5f, (p.low + p.high) * .5f, 63.5f};
+        }
         if (ui::IsMouseDown(0)) {
             view.angle -= io.MouseDelta.x * .008f;
             view.pitch = std::clamp(view.pitch + io.MouseDelta.y * .008f, -.5f, 1.55f);
@@ -217,6 +230,47 @@ void viewport(View &view) {
         }
     }
 }
+struct Session {
+    Play play;
+    double yaw = 0, pitch = 0, mx = 0, my = 0;
+    bool failed = false;
+    bool enter(View &v, GLFWwindow *w) {
+        failed = !play.enter(v.shown);
+        if (failed)
+            return false;
+        v.walking = true;
+        yaw = std::atan2(64 - play.body.feet[0], play.body.feet[2] - 64);
+        pitch = -.16;
+        if (w) {
+            glfwSetInputMode(w, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+            glfwGetCursorPos(w, &mx, &my);
+        }
+        return true;
+    }
+    bool walk(View &v, GLFWwindow *w) {
+        auto key = [&](int k) { return w && glfwGetKey(w, k) == GLFW_PRESS; };
+        if (w) {
+            double x, y;
+            glfwGetCursorPos(w, &x, &y);
+            yaw += (x - mx) * .003;
+            pitch = std::clamp(pitch + (my - y) * .003, -1.54, 1.54);
+            mx = x;
+            my = y;
+        }
+        const int f = key(GLFW_KEY_W) - key(GLFW_KEY_S), right = key(GLFW_KEY_D) - key(GLFW_KEY_A);
+        const double speed = (key(GLFW_KEY_LEFT_SHIFT) ? PlayerSprintSpeed : PlayerWalkSpeed) /
+                             std::max(1., std::hypot(f, right));
+        if (!play.move((sin(yaw) * f + cos(yaw) * right) * speed, (sin(yaw) * right - cos(yaw) * f) * speed,
+                       ui::IsKeyPressed(ImGuiKey_Space, false), key(GLFW_KEY_SPACE), ui::GetIO().DeltaTime))
+            return false;
+        CollisionVector eye;
+        if (!playerEyePosition(play.body, eye))
+            return false;
+        v.eyes = {eye[0], eye[1], eye[2]};
+        v.direction = {sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)};
+        return true;
+    }
+};
 int run(bool smoke, GLFWwindow *window) {
     Recipe r;
     const auto autosave = "studio-projects/autosave.vls";
@@ -236,6 +290,9 @@ int run(bool smoke, GLFWwindow *window) {
     View view;
     if (!view.init())
         return 5;
+    Session session;
+    bool playTested = false;
+    int smokeFrames = 0;
     Maps maps;
     Worker worker;
     worker.request(r, false);
@@ -249,83 +306,127 @@ int run(bool smoke, GLFWwindow *window) {
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ui::NewFrame();
-        bool reset = false, force = false;
-        if (ui::BeginMainMenuBar()) {
-            ui::TextColored({1, .76, .43, 1}, "VOXEL LAB    /    WORLD STUDIO     ");
-            if (ui::Button(pt ? "EN" : "PT"))
-                pt = !pt;
-            if (ui::BeginMenu(tr("File", "Arquivo"))) {
-                if (ui::MenuItem(tr("Save biome", "Salvar bioma"), "Ctrl+S"))
+        if (view.walking) {
+            if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS ||
+                !glfwGetWindowAttrib(window, GLFW_FOCUSED) || !session.walk(view, window)) {
+                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+                view.walking = false;
+            } else {
+                int width, height;
+                glfwGetFramebufferSize(window, &width, &height);
+                if (width > 0 && height > 0 && view.draw(width, height)) {
+                    auto *list = ui::GetForegroundDrawList();
+                    list->AddImage(ImTextureID(view.color), {0, 0}, ui::GetIO().DisplaySize, {0, 1},
+                                   {1, 0});
+                    list->AddRectFilled({10, 10}, {350, 45}, IM_COL32(15, 27, 26, 200), 4);
+                    list->AddText({20, 16}, IM_COL32_WHITE,
+                                  tr("Play    /    WASD    Shift    Space    Esc to exit",
+                                     "Jogar    /    WASD    Shift    Espaço    Esc para sair"));
+                }
+            }
+        } else {
+            bool reset = false, force = false;
+            if (ui::BeginMainMenuBar()) {
+                ui::TextColored({1, .76, .43, 1}, "VOXEL LAB    /    WORLD STUDIO     ");
+                if (ui::Button(pt ? "EN" : "PT"))
+                    pt = !pt;
+                if (ui::BeginMenu(tr("File", "Arquivo"))) {
+                    if (ui::MenuItem(tr("Save biome", "Salvar bioma"), "Ctrl+S"))
+                        notify(save(project, r));
+                    if (ui::MenuItem(tr("Load biome", "Abrir bioma")))
+                        notify(load(project, r));
+                    ui::EndMenu();
+                }
+                if (ui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S, ImGuiInputFlags_RouteGlobal))
                     notify(save(project, r));
-                if (ui::MenuItem(tr("Load biome", "Abrir bioma")))
-                    notify(load(project, r));
-                ui::EndMenu();
+                if (ui::Button(tr("Undo", "Desfazer")) && history.undo(r))
+                    persist();
+                if (ui::Button(tr("Redo", "Refazer")) && history.redo(r))
+                    persist();
+                force = ui::Button(tr("Generate", "Gerar"));
+                ui::Checkbox("Manual", &manual);
+                ui::BeginDisabled(!valid(r) || !view.shown || view.shown->step != 1 ||
+                                  !sameTerrain(view.shown->recipe, r) || !sameTerrain(requested, r) ||
+                                  wasDraft);
+                if (ui::Button(tr("Play", "Jogar")))
+                    session.enter(view, window);
+                ui::EndDisabled();
+                reset = ui::Button(tr("Layout", "Painéis"));
+                ui::EndMainMenuBar();
             }
-            if (ui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S, ImGuiInputFlags_RouteGlobal))
-                notify(save(project, r));
-            if (ui::Button(tr("Undo", "Desfazer")) && history.undo(r))
+            layout(reset || (!frame && smoke));
+            if (ui::Begin(tr("Biome###layers", "Bioma###layers"))) {
+                if (glfwGetTime() < until)
+                    ui::TextWrapped("%s", feedback == 1
+                                              ? tr("File saved or loaded", "Arquivo salvo ou carregado")
+                                              : tr("File error. Check studio-projects.",
+                                                   "Erro de arquivo. Verifique studio-projects."));
+                if (blocked)
+                    ui::TextWrapped("%s", tr("Unreadable autosave preserved. Save manually.",
+                                             "Salvamento inválido preservado. Salve manualmente."));
+                if (session.failed)
+                    ui::TextWrapped("%s", tr("No safe spawn. Change the location.",
+                                             "Sem solo seguro. Mude a posição."));
+                controls(r);
+            }
+            ui::End();
+            if (!ui::IsAnyItemActive() && history.record(r))
                 persist();
-            if (ui::Button(tr("Redo", "Refazer")) && history.redo(r))
-                persist();
-            force = ui::Button(tr("Generate", "Gerar"));
-            ui::Checkbox("Manual", &manual);
-            reset = ui::Button(tr("Layout", "Painéis"));
-            ui::EndMainMenuBar();
-        }
-        layout(reset || (!frame && smoke));
-        if (ui::Begin(tr("Biome###layers", "Bioma###layers"))) {
-            if (glfwGetTime() < until)
-                ui::TextWrapped("%s", feedback == 1
-                                          ? tr("File saved or loaded", "Arquivo salvo ou carregado")
-                                          : tr("File error. Check studio-projects.",
-                                               "Erro de arquivo. Verifique studio-projects."));
-            if (blocked)
-                ui::TextWrapped("%s", tr("Unreadable autosave preserved. Save manually.",
-                                         "Salvamento inválido preservado. Salve manualmente."));
-            controls(r);
-        }
-        ui::End();
-        if (!ui::IsAnyItemActive() && history.record(r))
-            persist();
-        const bool drag = ui::IsMouseDown(0) && ui::IsAnyItemActive();
-        const auto now = glfwGetTime();
-        if (valid(r) && (force || (!manual && (requested != r || (wasDraft && !drag))))) {
-            bool draft = drag && !force;
-            if (!draft || now - lastDraft > .095) {
-                worker.request(r, draft);
-                requested = r;
-                wasDraft = draft;
-                lastDraft = now;
+            const bool drag = ui::IsMouseDown(0) && ui::IsAnyItemActive();
+            const auto now = glfwGetTime();
+            if (valid(r) && (force || (!manual && (!sameTerrain(requested, r) || (wasDraft && !drag))))) {
+                bool draft = drag && !force;
+                if (!draft || now - lastDraft > .095) {
+                    worker.request(r, draft);
+                    requested = r;
+                    wasDraft = draft;
+                    lastDraft = now;
+                }
+            }
+            if (auto result = worker.take(); result && !view.walking) {
+                if (!smoke) {
+                    std::ofstream log("studio-projects/timings.csv", std::ios::app);
+                    if (log.tellp() == 0)
+                        log << "seed,x,z,stride,sample_ms,mesh_ms,triangles\n";
+                    log << result->recipe.seed << ',' << result->recipe.x << ',' << result->recipe.z << ','
+                        << result->step << ',' << result->sampleMs << ',' << result->meshMs << ','
+                        << result->geometry.indices.size() / 3 << '\n';
+                }
+                view.upload(std::move(result));
+            }
+            if (smoke && now - started > 40)
+                return 6;
+            if (ui::Begin(tr("Terrain###view", "Terreno###view"))) {
+                if (worker.error())
+                    ui::TextWrapped(
+                        "%s",
+                        tr("Preview budget exceeded. Reduce fine noise or cave density and regenerate.",
+                           "Limite de prévia excedido. Reduza o ruído fino ou a densidade das cavernas e "
+                           "gere novamente."));
+                else if (!view.shown)
+                    ui::TextUnformatted(tr("Generating terrain...", "Gerando terreno..."));
+                else {
+                    if (!sameTerrain(view.shown->recipe, r) || view.shown->step > 1)
+                        ui::TextColored({1, .76, .42, 1}, "%s",
+                                        manual ? tr("Pending changes", "Alterações pendentes")
+                                               : tr("Draft   /   Updating", "Rascunho   /   Atualizando"));
+                    viewport(view, r);
+                }
+            }
+            ui::End();
+            if (ui::Begin(tr("Analysis###maps", "Análise###maps")) && view.shown)
+                diagnostics(maps, view.shown);
+            ui::End();
+
+            if (smoke && view.shown)
+                ++smokeFrames;
+            if (smoke && view.shown && !playTested) {
+                if (!session.enter(view, nullptr) || !session.walk(view, nullptr) || !view.draw(480, 320))
+                    return 7;
+                view.walking = false;
+                playTested = true;
             }
         }
-        if (auto result = worker.take()) {
-            if (!smoke) {
-                std::ofstream log("studio-projects/timings.csv", std::ios::app);
-                if (log.tellp() == 0)
-                    log << "seed,x,z,stride,sample_ms,mesh_ms,triangles\n";
-                log << result->recipe.seed << ',' << result->recipe.x << ',' << result->recipe.z << ','
-                    << result->step << ',' << result->sampleMs << ',' << result->meshMs << ','
-                    << result->geometry.indices.size() / 3 << '\n';
-            }
-            view.upload(std::move(result));
-        }
-        if (smoke && now - started > 40)
-            return 6;
-        if (ui::Begin(tr("Terrain###view", "Terreno###view"))) {
-            if (!view.shown)
-                ui::TextUnformatted(tr("Generating terrain...", "Gerando terreno..."));
-            else {
-                if (view.shown->recipe != r || view.shown->step > 1)
-                    ui::TextColored({1, .76, .42, 1}, "%s",
-                                    manual ? tr("Pending changes", "Alterações pendentes")
-                                           : tr("Draft   /   Updating", "Rascunho   /   Atualizando"));
-                viewport(view);
-            }
-        }
-        ui::End();
-        if (ui::Begin(tr("Analysis###maps", "Análise###maps")) && view.shown)
-            diagnostics(maps, view.shown);
-        ui::End();
         ui::Render();
         int w, h;
         glfwGetFramebufferSize(window, &w, &h);
@@ -336,7 +437,7 @@ int run(bool smoke, GLFWwindow *window) {
         ++frame;
         if (smoke && !view.shown)
             glfwWaitEventsTimeout(.01);
-        if (smoke && frame >= 6 && view.shown) {
+        if (smoke && smokeFrames >= 3 && playTested) {
             if (glGetError() != GL_NO_ERROR || w <= 0 || h <= 0)
                 return 3;
             std::vector<unsigned char> pixels(w * h * 3);
