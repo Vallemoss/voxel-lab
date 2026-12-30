@@ -61,7 +61,7 @@ bool syncCameraPosition(CameraState& camera, const PlayerBody& player) {
 
 bool resetPlayerPose(const World& world, PlayerBody& player, CameraState& camera, TerrainStream* terrain) {
     CameraState proposedCamera = camera;
-    PlayerBody proposedPlayer = player;
+    PlayerBody proposedPlayer{}; // Always respawn at standing height.
     resetCameraPose(proposedCamera);
     if (terrain) {
         const auto result = resetTerrainStream(*terrain, proposedPlayer);
@@ -435,7 +435,7 @@ int main(int argc,char* argv[]) {
         if(input.resetRequested){input.flightEnabled=false;input.flightTap={};input.requestedVelocity={};}
         if (!input.mouseCaptured) physics.jumpPending = false;
         PlayerPhysicsResult simulation = advancePlayerPhysics(world, player, physics, input.requestedVelocity,
-            input.jumpRequested && !input.resetRequested, input.resetRequested ? 0.0 : input.frameSeconds,CollisionDefaultCellLimit,input.mouseCaptured&&input.jumpKeyWasDown);
+            input.jumpRequested && !input.resetRequested, input.resetRequested ? 0.0 : input.frameSeconds,CollisionDefaultCellLimit,input.mouseCaptured&&input.jumpKeyWasDown,input.swim);
         if (simulation.status != PlayerPhysicsStatus::Completed
             && simulation.motion.status == PlayerMoveStatus::InitialBlocked) {
             loading.cancel();
@@ -665,7 +665,7 @@ int main(int argc,char* argv[]) {
         if (hasFrameBaseline) {
             recordFrameSample(performance, frameEnd - previousFrameEnd, counters);
             if (performanceReportReady(performance)) {
-                std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection) + " | place " + blockName(input.placementType) + " | interp " + (input.interpolationEnabled ? "on" : "off") + " | fly " + (physics.flying ? "on" : "off");
+                std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection) + " | place " + blockName(input.placementType) + " | interp " + (input.interpolationEnabled ? "on" : "off") + " | fly " + (physics.flying ? "on" : "off") + (physics.fastSwim ? " | fast swim" : "");
                 if (terrain && streamStatus == StreamStatus::CacheFull) title += " | edited region cache full";
                 displayedStats = performance.window;
                 refreshOverlay = true;

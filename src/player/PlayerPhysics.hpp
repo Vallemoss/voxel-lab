@@ -27,7 +27,14 @@ struct PlayerTickHistory {
     PlayerBody current;
     bool valid = false;
 };
+struct SwimInput {
+    bool toggle = false;
+    double pitchRadians = 0;
+    int forward = 0;
+};
 struct PlayerPhysicsState {
+    bool fastSwim = false, compactPose = false;
+    double standingHeight = 0, standingEye = 0;
     double verticalVelocity = 0.0;
     double accumulator = 0.0;
     bool grounded = false;
@@ -50,7 +57,7 @@ struct PlayerPhysicsResult {
 // Finite horizontal velocity with Y=0; body/state commit together only on success
 PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player, PlayerPhysicsState& state,
     const CollisionVector& horizontalVelocity, bool jumpPressed, double frameSeconds,
-    std::size_t maxCells = CollisionDefaultCellLimit,bool swimUp=false);
+    std::size_t maxCells = CollisionDefaultCellLimit,bool swimUp=false, SwimInput swim={});
 // Pause/resume drops partial time and queued presses, preserving vertical momentum
 void pausePlayerPhysics(PlayerPhysicsState& state);
 // Flight retains collision and clears momentum when toggled.

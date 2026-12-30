@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.246](https://github.com/Vallemoss/voxel-lab/wiki/Canopies-and-Springs) - Compare level flow with a finite channel prototype.
+World milestone [3.247](https://github.com/Vallemoss/voxel-lab/wiki/Canopies-and-Springs) - Toggle a compact swimming pose with Ctrl.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
@@ -104,6 +104,7 @@ Click once to capture the cursor. That click does not edit the world. Gravity co
 | WASD, mouse, Space | Walk at 6 blocks/s, look around and jump from the ground. |
 | Shift + movement | Sprint at 10 blocks/s on the ground; either Shift key works. |
 | Double-tap Space | Toggle collision-safe flight. Space ascends, Shift descends; combined speed is 10 blocks/s. |
+| Ctrl in water | Toggle fast swimming at half immersion. Use W/S and camera pitch to dive or surface. Speed is capped at 6 blocks/s. |
 | Hold Space underwater | Swim upward while the cursor is captured. Double-tap still toggles flight. |
 | Left / right click | Break or place one block per press while captured. |
 | 1–9 / mouse wheel | Select the nine-slot creative hotbar; slot 9 holds the torch. Names appear briefly after selection. |

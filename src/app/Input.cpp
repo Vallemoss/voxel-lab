@@ -64,6 +64,10 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
 
     const bool resetPressed = resetDown && !input.resetKeyWasDown;
     const bool jumpDown = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
+    const bool ctrlDown=glfwGetKey(window,GLFW_KEY_LEFT_CONTROL)==GLFW_PRESS ||
+                        glfwGetKey(window,GLFW_KEY_RIGHT_CONTROL)==GLFW_PRESS;
+    const bool swimPressed=ctrlDown && !input.swimKeyWasDown;
+    input.swimKeyWasDown=ctrlDown;
     const bool jumpPressed = jumpDown && !input.jumpKeyWasDown;
     input.jumpKeyWasDown = jumpDown;
     const std::array<int,5> visualCodes{GLFW_KEY_F5,GLFW_KEY_F6,GLFW_KEY_F7,GLFW_KEY_F8,GLFW_KEY_F11};
@@ -148,6 +152,8 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     const bool shiftDown=glfwGetKey(window,GLFW_KEY_LEFT_SHIFT)==GLFW_PRESS||glfwGetKey(window,GLFW_KEY_RIGHT_SHIFT)==GLFW_PRESS;
     const int forward=(glfwGetKey(window,GLFW_KEY_W)==GLFW_PRESS)-(glfwGetKey(window,GLFW_KEY_S)==GLFW_PRESS);
     const int strafe=(glfwGetKey(window,GLFW_KEY_D)==GLFW_PRESS)-(glfwGetKey(window,GLFW_KEY_A)==GLFW_PRESS);
+    if(captureWasActive && !resetPressed && !input.flightChanged && !input.flightEnabled)
+        input.swim={swimPressed,glm::radians(double(camera.pitchDegrees)),forward};
     input.requestedVelocity=input.flightEnabled
         ? flightMovement(glm::radians(double(camera.yawDegrees)),forward,strafe,int(jumpDown)-int(shiftDown&&!viewDown))
         : horizontalMovement(glm::radians(double(camera.yawDegrees)),forward,strafe,shiftDown&&!viewDown);
@@ -174,6 +180,7 @@ void detachInput(GLFWwindow* window, InputState& input) {
     input.editAction = EditAction::None;
     input.requestedVelocity = {};
     input.frameSeconds = 0.0;
+    input.swim={};
     input.jumpRequested = false;
     input.flightChanged=false;
     input.resetRequested = false;
@@ -187,6 +194,7 @@ bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, dou
     input.editAction = EditAction::None;
     input.requestedVelocity = {};
     input.frameSeconds = 0.0;
+    input.swim={};
     input.jumpRequested = false;
     input.flightChanged=false;
     input.resetRequested = false;
@@ -212,6 +220,8 @@ bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, dou
         input.leftMouseWasDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
         input.rightMouseWasDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
         input.resetKeyWasDown = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
+        input.swimKeyWasDown=glfwGetKey(window,GLFW_KEY_LEFT_CONTROL)==GLFW_PRESS ||
+                             glfwGetKey(window,GLFW_KEY_RIGHT_CONTROL)==GLFW_PRESS;
         input.jumpKeyWasDown = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
         for(unsigned i=0;i<9;++i)input.slotKeys[i]=glfwGetKey(window,GLFW_KEY_1+int(i))==GLFW_PRESS;
         input.viewDistanceWasDown=glfwGetKey(window,GLFW_KEY_F12)==GLFW_PRESS;

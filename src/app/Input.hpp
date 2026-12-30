@@ -29,6 +29,8 @@ struct InputState {
     int vegetationMode=2;bool vegetationWasDown=false;
     CollisionVector requestedVelocity{}; // Units/s; ground Y is zero, flight also permits vertical input
     double frameSeconds = 0.0; // Raw active time; the physics clock owns overload clamping
+    SwimInput swim{};
+    bool swimKeyWasDown = false;
     bool jumpRequested = false;
     bool jumpKeyWasDown = false;
     FlightTapState flightTap;

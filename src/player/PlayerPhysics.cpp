@@ -9,6 +9,37 @@
 
 namespace {
 
+// Shrinking stays inside the old body. Expansion requires a fresh collision
+// query, including when a swimmer leaves water under a low rock ledge.
+void updateSwimPose(const World& world, PlayerBody& body, PlayerPhysicsState& state,
+                    const WaterContact& water, std::size_t maxCells) {
+    if(state.flying || water.fraction<=.10)state.fastSwim=false;
+    if(state.fastSwim && !state.compactPose){
+        state.standingHeight=body.height;
+        state.standingEye=body.eyeHeight;
+        const double height=std::min(body.height,.6);
+        const double eye=std::min({body.eyeHeight,height*.75,.45});
+        if(water.eyes)body.feet[1]+=std::min(body.height-height,body.eyeHeight-eye);
+        body.height=height;
+        body.eyeHeight=eye;
+        state.compactPose=true;
+    }else if(!state.fastSwim && state.compactPose){
+        PlayerBody standing=body;
+        standing.height=state.standingHeight;
+        standing.eyeHeight=state.standingEye;
+        const double drop=std::min(standing.eyeHeight-body.eyeHeight,standing.height-body.height);
+        for(double offset:{drop,0.}){
+            standing.feet[1]=body.feet[1]-offset;
+            Aabb box;
+            if(playerBounds(standing,box) && queryWorldBox(world,box,maxCells).status==CollisionStatus::Clear){
+                body=standing;
+                state.compactPose=false;
+                break;
+            }
+        }
+    }
+}
+
 void collectMotion(PlayerMoveResult& total, const PlayerMoveResult& part) {
     total.queriedCells += part.queriedCells;
     for (int axis = 0; axis < 3; ++axis) {
@@ -61,6 +92,7 @@ void pausePlayerPhysics(PlayerPhysicsState& state) {
 void setPlayerFlying(PlayerPhysicsState& state, bool enabled) {
     if (state.flying == enabled) return;
     state.flying = enabled;
+    state.fastSwim = false;
     state.verticalVelocity = 0;
     state.grounded = false;
     state.support = GroundSupport::None;
@@ -68,8 +100,9 @@ void setPlayerFlying(PlayerPhysicsState& state, bool enabled) {
 }
 
 PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player, PlayerPhysicsState& state,
-    const CollisionVector& horizontalVelocity, bool jumpPressed, double frameSeconds, std::size_t maxCells,bool swimUp) {
+    const CollisionVector& horizontalVelocity, bool jumpPressed, double frameSeconds, std::size_t maxCells,bool swimUp, SwimInput swim) {
     PlayerPhysicsResult result;
+    if (!std::isfinite(swim.pitchRadians) || swim.forward < -1 || swim.forward > 1) return result;
     if (!std::isfinite(frameSeconds) || frameSeconds < 0.0
         || !std::isfinite(state.verticalVelocity) || state.verticalVelocity < -PlayerFallSpeedLimit
         || state.verticalVelocity > PlayerJumpSpeed || !std::isfinite(state.accumulator)
@@ -88,6 +121,11 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
         result.status = PlayerPhysicsStatus::MovementFailed;
         return result;
     }
+    // Consume the key edge once, even on a render frame shorter than a physics tick.
+    if(swim.toggle && !next.flying){
+        const auto water=waterContact(world,candidate);
+        if(next.fastSwim || water.fraction>=.5)next.fastSwim=!next.fastSwim;
+    }
     const double accepted = std::min(frameSeconds, PlayerPhysicsMaxFrame);
     result.discardedSeconds = frameSeconds - accepted;
     next.accumulator += accepted;
@@ -102,7 +140,10 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
             result.motion.applied = {};
             return result;
         }
-        const auto water=waterContact(world,candidate);
+        auto water=waterContact(world,candidate);
+        const bool compact=next.compactPose;
+        updateSwimPose(world,candidate,next,water,maxCells);
+        if(compact!=next.compactPose)water=waterContact(world,candidate);
         next.swimming=!next.flying&&water.fraction>.10;
         if (next.jumpPending && !next.flying && !next.swimming) {
             if (next.grounded) {
@@ -114,13 +155,26 @@ PlayerPhysicsResult advancePlayerPhysics(const World& world, PlayerBody& player,
             next.jumpPending = false; // No air jump, landing buffer or automatic repeat
         }
         if (next.flying) { next.verticalVelocity = 0; next.grounded = false; next.support = GroundSupport::None; next.jumpPending = false; }
+        else if(next.fastSwim){
+            next.jumpPending=false;
+            const bool moving=horizontalVelocity[0]!=0 || horizontalVelocity[2]!=0;
+            const double rise=moving ? std::sqrt(.5) : 1.;
+            const double vertical=swimUp ? rise : swim.forward*std::sin(swim.pitchRadians);
+            next.verticalVelocity=PlayerWalkSpeed*vertical;
+        }
         else if(next.swimming){
             next.jumpPending=false;
             next.verticalVelocity=std::clamp(next.verticalVelocity,-4.,3.5);
             next.verticalVelocity=(next.verticalVelocity+(swimUp?11.:-3.)*PlayerPhysicsTick)*std::exp(-2.5*PlayerPhysicsTick);
         }else next.verticalVelocity = std::max(-PlayerFallSpeedLimit,
             next.verticalVelocity - PlayerGravity * PlayerPhysicsTick);
-        const double horizontalScale=next.swimming?.5:1.;
+        double horizontalScale=next.swimming?.5:1.;
+        if(next.fastSwim){
+            // Reserve part of one speed budget for diving or rising.
+            const double speed=std::hypot(horizontalVelocity[0],horizontalVelocity[2]);
+            const double remaining=PlayerWalkSpeed*PlayerWalkSpeed-next.verticalVelocity*next.verticalVelocity;
+            horizontalScale=speed>0 ? std::sqrt(std::max(0.,remaining))/speed : 0.;
+        }
         const auto movement = movePlayer(world, candidate,
             {horizontalVelocity[0] * PlayerPhysicsTick*horizontalScale,
              (next.flying ? horizontalVelocity[1] : next.verticalVelocity) * PlayerPhysicsTick,

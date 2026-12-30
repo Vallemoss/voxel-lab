@@ -17,5 +17,49 @@ namespace {int run(){
  for(int i=0;i<60;++i)assert(advancePlayerPhysics(world,body,state,{6,0,0},false,PlayerPhysicsTick).status==PlayerPhysicsStatus::Completed);
  assert(state.verticalVelocity>-4&&body.feet[0]>6.4&&body.feet[0]<6.6);
  auto contact=waterContact(world,body);assert(contact.fraction>0);setPlayerFlying(state,true);assert(advancePlayerPhysics(world,body,state,{0,10,0},false,PlayerPhysicsTick).status==PlayerPhysicsStatus::Completed&&!state.swimming);
+ PlayerBody swimmer;
+ swimmer.feet={5,2,5};
+ PlayerPhysicsState fast;
+ auto step=[&](bool toggle,double dt=PlayerPhysicsTick,double pitch=0.,int forward=0){
+     const auto result=advancePlayerPhysics(world,swimmer,fast,{6.*forward,0,0},false,dt,
+        CollisionDefaultCellLimit,false,{toggle,pitch,forward});
+     assert(result.status==PlayerPhysicsStatus::Completed);
+ };
+ step(true,0.);
+ assert(fast.fastSwim && !fast.compactPose);
+ for(int i=0;i<60;++i)step(false,PlayerPhysicsTick,0.,1);
+ assert(fast.compactPose && swimmer.height==.6 && std::abs(swimmer.feet[0]-8)<1e-6);
+ const auto before=swimmer.feet;
+ assert(advancePlayerPhysics(world,swimmer,fast,{10,0,0},false,PlayerPhysicsTick,
+     CollisionDefaultCellLimit,true).status==PlayerPhysicsStatus::Completed);
+ const auto dx=swimmer.feet[0]-before[0],dy=swimmer.feet[1]-before[1];
+ assert(dx>0 && dy>0 && std::abs(std::hypot(dx,dy)-PlayerWalkSpeed*PlayerPhysicsTick)<1e-8);
+ const double y=swimmer.feet[1];
+ step(false,PlayerPhysicsTick,-.6,1);
+ assert(swimmer.feet[1]<y);
+ step(true);
+ assert(!fast.fastSwim && !fast.compactPose && swimmer.height==1.8);
+ step(true);
+ setPlayerFlying(fast,true);
+ step(false);
+ assert(!fast.fastSwim && !fast.compactPose && swimmer.height==1.8);
+ setPlayerFlying(fast,false);
+ swimmer.feet={5,.5,5};
+ step(true);
+ swimmer.feet={5,.5,5};
+ assert(setBlock(world,5,2,5,BlockType::Stone));
+ step(true);
+ assert(!fast.fastSwim && fast.compactPose && swimmer.height==.6);
+ assert(setBlock(world,5,2,5,BlockType::Air));
+ step(false);
+ assert(!fast.compactPose && swimmer.height==1.8);
+ swimmer.feet={5,3,5};
+ step(true);
+ assert(fast.fastSwim);
+ swimmer.feet={5,10,5};
+ step(false);
+ assert(!fast.fastSwim && !fast.compactPose && swimmer.height==1.8);
+ step(true);
+ assert(!fast.fastSwim && !fast.compactPose);
  return 0;
 }const bool registered=test_harness::add("water_immersion_source_surface_drag_swim_and_flight_are_independent",run);}
