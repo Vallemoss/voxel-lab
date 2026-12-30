@@ -50,6 +50,7 @@ int main(int argc,char** argv){
     int lakes=0;
     int fractured=0,porous=0;
     int pools[3]{},surface[3]{};
+    int rising=0;
     int rechargeChanges=0;
     int maxDrop=0;
     int eligible=0;int kinds[5]{};
@@ -151,6 +152,18 @@ int main(int argc,char** argv){
                     auto site=sampleGeologyFields(settings,x+b*dx+a*dz,z+b*dz-a*dx);
                     surface[f.springSize]+=site.drainageCandidate && site.height<site.waterY;
                 }
+                if(profile==TerrainProfile::GeologyV9){
+                    const int vent=2*(BasinSprings.sizes[f.springSize].radius+2*f.springSize)+3;
+                    int highest=f.waterY-1;
+                    for(int up=vent+2;up<=vent+21;++up)for(int side=-8;side<=8;++side){
+                        int u=x+up*dx+side*dz,v=z+up*dz-side*dx;
+                        auto col=sampleGeologyFields(settings,u,v);
+                        if(col.aquiferTop==-300)continue;
+                        if(col.aquiferTop>col.height-2 || col.aquiferTop<col.aquiferBottom)return 28;
+                        highest=std::max(highest,col.aquiferTop);
+                    }
+                    rising+=highest>f.waterY;
+                }
                 bool reached=false;
                 bool visited[17][32]{};
                 std::vector<std::array<int,3>> open{{0,0,f.waterY}};
@@ -186,6 +199,8 @@ int main(int argc,char** argv){
     if(profile==TerrainProfile::GeologyV9){
         std::cout<<"spring recharge changes "<<rechargeChanges<<std::endl;
         if(!rechargeChanges)return 27;
+        std::cout<<"rising head "<<rising<<std::endl;
+        if(!rising)return 29;
     }
     if(profile>=TerrainProfile::GeologyV8){
         std::cout<<"lake-fed "<<lakes<<std::endl;

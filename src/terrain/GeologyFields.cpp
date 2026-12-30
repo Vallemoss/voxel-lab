@@ -105,7 +105,7 @@ int supportedDrop(const drainage::Headwater& h,const SpringRules& rules,unsigned
 
 // A saturated contact feeds the vent from below. A narrow seam in
 // sediments and a wider fracture in rock share the same outlet head.
-void feedSpring(GeologyFields& f,const drainage::Headwater& h,SpringSize size){
+void feedSpring(GeologyFields& f,const drainage::Headwater& h,SpringSize size,bool catchments){
  const int vent=2*(size.radius+2*f.springSize)+3;
  const double run=h.upstream-vent;
  if(run<0)return;
@@ -121,6 +121,14 @@ void feedSpring(GeologyFields& f,const drainage::Headwater& h,SpringSize size){
  if(run<=1 && !f.springVent)return;
  if(!neck && dist>1.)return;
  f.aquiferTop=h.table-(run<=1?1:2);
+ if(catchments && run>1){
+  // The saturated contact climbs inland. A continuous bottom interval
+  // keeps successive columns connected even where cover limits the head.
+  const int resistance=h.lithology==0?2:1;
+  const int rise=std::clamp((h.basin.relief+h.recharge/5)*resistance/28,1,6);
+  const int head=h.table-1+int(std::min(1.,(run-1.)/length)*rise);
+  f.aquiferTop=std::clamp(head,h.table-2,std::max(h.table-2,f.height-2));
+ }
  f.aquiferBottom=h.table-3-int(std::max(0.,1.-dist)*width);
 }
 
@@ -210,7 +218,7 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  if(mountain && rules->adaptive && !chosen){
   if(up>0){
    springPool(f,h,size,grade);
-   if(rules->groundwater)feedSpring(f,h,size);
+   if(rules->groundwater)feedSpring(f,h,size,rules->catchments);
    if(f.sourceZone){
     f.recharge=h.recharge;
     f.fractured=h.lithology!=0;

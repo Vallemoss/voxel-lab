@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.269](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Model recharge catchments and elevation gradients.
+World milestone [3.270](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Vary hydraulic head along permeable contacts.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
