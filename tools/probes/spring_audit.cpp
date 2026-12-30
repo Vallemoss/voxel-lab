@@ -41,6 +41,7 @@ int main(int argc,char** argv){
     if(argc>2 || (argc==2 && std::string_view(argv[1])!="--legacy" && std::string_view(argv[1])!="--v7"))return 13;
     const auto profile=argc==1?TerrainProfile::GeologyV8:
         std::string_view(argv[1])=="--legacy"?TerrainProfile::GeologyV6:TerrainProfile::GeologyV7;
+    int pools[3]{},surface[3]{};
     int maxDrop=0;
     int eligible=0;int kinds[5]{};
     bool shown[5]{};
@@ -110,12 +111,17 @@ int main(int argc,char** argv){
                 // Follow face-adjacent wet intervals uphill from the river.
                 // No diagonal jumps or upward flow towards the outlet.
                 const auto settings=terrainPreset(profile,seed);
+                ++pools[f.springSize];
+                for(int b=1;b<30;++b)for(int a=-12;a<=12;++a){
+                    auto site=sampleGeologyFields(settings,x+b*dx+a*dz,z+b*dz-a*dx);
+                    surface[f.springSize]+=site.drainageCandidate && site.height<site.waterY;
+                }
                 bool reached=false;
-                bool visited[17][17]{};
+                bool visited[17][32]{};
                 std::vector<std::array<int,3>> open{{0,0,f.waterY}};
                 for(std::size_t j=0;j<open.size()&&!reached;++j){
                     auto [a,b,head]=open[j];
-                    if(a< -8||a>8||b<0||b>16||visited[a+8][b])continue;
+                    if(a< -8||a>8||b<0||b>31||visited[a+8][b])continue;
                     int u=x+b*dx+a*dz,v=z+b*dz-a*dx;
                     auto site=sampleGeologyFields(settings,u,v);
                     if(site.waterY<head||site.waterY>head+1)continue;
@@ -133,6 +139,11 @@ int main(int argc,char** argv){
             }
             ++counts[f.province][f.springSize];
         }
+    }
+    for(int i=0;i<3;++i){
+        if(!pools[i])return 17;
+        std::cout<<"size "<<i<<" pools "<<pools[i]<<" mean area "<<double(surface[i])/pools[i]<<std::endl;
+        if(i && profile==TerrainProfile::GeologyV8 && surface[i]*pools[i-1]<2*surface[i-1]*pools[i])return 18;
     }
     for(int i=1;i<=4;++i){
         std::cout<<"kind "<<i<<": "<<kinds[i]<<std::endl;

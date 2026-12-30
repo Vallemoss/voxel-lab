@@ -103,6 +103,35 @@ int supportedDrop(const drainage::Headwater& h,const SpringRules& rules,unsigned
  return std::min({rules.height,h.support,16+int((roll>>20)%33)});
 }
 
+// A pool widens behind its narrow outlet. The rear fissure stays at the
+// pool datum, even when a nearby reach crosses a different terrace.
+void springPool(GeologyFields& f,const drainage::Headwater& h,SpringSize size){
+ const int radius=size.radius+f.springSize*2;
+ const double up=h.upstream;
+ const int vent=2*radius+3;
+ const double center=.8*std::sin(h.phase+.27*up);
+ const double side=std::abs(h.across-center);
+ const double shore=std::hypot(side,(up-radius-1)*.92)-radius
+                    +.36*std::sin(h.phase+h.across*.74+.38*up);
+ const double edge=up<=vent+1?std::min(shore,side-(1.+.25*size.discharge)):shore;
+ if(edge>6)return;
+ f.sourceZone=true;
+ f.waterY=h.table;
+ f.sealY=h.table-10;
+ if(edge<0){
+  f.springVent=up>=vent;
+  f.drainageCandidate=true;
+  f.height=h.table+(f.springVent?3:-2-std::clamp(int(-shore*.6),0,2+f.springSize));
+  f.wetRock=f.springVent || shore>=-1.;
+  f.riverDistance=0;
+  f.bankDistance=int(std::floor(edge));
+ }else{
+  const int lip=h.table+1+int(edge*.2);
+  f.height=std::max(lip,lip+(f.height-lip)*smooth(int(edge*256/6))/256);
+  f.wetRock=edge<size.damp*.5;
+ }
+}
+
 // The local water table emerges through a short rock fissure. Blend the
 // uphill lip into the existing valley without damming another channel.
 void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules* rules,bool mountain){
@@ -118,6 +147,10 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
   const double side=std::abs(h.across);
   // Extend the seal past the downstream edge of the plunge pool.
   if(side<=12 && up>=-10 && up<=22)f.sealY=h.table-10;
+ }
+ if(mountain && rules->adaptive && !chosen){
+  if(up>0)springPool(f,h,size);
+  return;
  }
  if(rules && up>0 && std::abs(h.across)<12 && up<22){
   f.sourceZone=true;
