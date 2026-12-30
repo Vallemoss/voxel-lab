@@ -11,6 +11,7 @@
 #endif
 #include "Preview.hpp"
 #include "Worker.hpp"
+#include "History.hpp"
 using namespace studio;
 int main() {
     Recipe r;
@@ -77,4 +78,12 @@ int main() {
         latest = worker.take();
     }
     assert(latest && latest->recipe.bend == 34 && latest->step == 4);
+    History history(r);
+    for (int i = 1; i <= 3; i++)
+        assert(history.record(preset(i)));
+    Recipe edited;
+    assert(history.undo(edited) && edited == preset(2));
+    assert(history.redo(edited) && edited == preset(3));
+    assert(history.undo(edited) && history.record(r) && !history.redo(edited));
+    assert(!history.record(bad));
 }

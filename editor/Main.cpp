@@ -11,6 +11,7 @@
 #include "View.hpp"
 #include "Worker.hpp"
 #include "Maps.hpp"
+#include "History.hpp"
 #include <iostream>
 #include <fstream>
 #include <algorithm>
@@ -33,8 +34,8 @@ void theme() {
     c[ImGuiCol_WindowBg] = {.075, .115, .12, 1};
     c[ImGuiCol_MenuBarBg] = {.05, .085, .09, 1};
     c[ImGuiCol_Border] = {.22, .3, .29, 1};
-    for (auto i : {ImGuiCol_TitleBgActive, ImGuiCol_FrameBg, ImGuiCol_Tab, ImGuiCol_TabDimmed,
-                   ImGuiCol_Button, ImGuiCol_Header})
+    for (auto i : {ImGuiCol_TitleBg, ImGuiCol_TitleBgActive, ImGuiCol_FrameBg, ImGuiCol_Tab,
+                   ImGuiCol_TabDimmed, ImGuiCol_Button, ImGuiCol_Header})
         c[i] = {.13, .22, .22, 1};
     for (auto i : {ImGuiCol_TabSelected, ImGuiCol_TabDimmedSelected, ImGuiCol_FrameBgHovered,
                    ImGuiCol_ButtonHovered, ImGuiCol_HeaderHovered, ImGuiCol_TabHovered})
@@ -105,6 +106,19 @@ void layers(std::vector<Octave> &stack, const char *title) {
     ui::PopID();
 }
 void controls(Recipe &r) {
+    if (ui::BeginCombo("##preset", tr("Apply preset...", "Aplicar perfil..."))) {
+        int i = 0;
+        for (auto label : {tr("Valley of Springs", "Vale das Nascentes"), tr("Plains", "Planície"),
+                           tr("Meanders", "Meandros"), tr("Cavern peaks", "Picos cavernosos")}) {
+            if (ui::Selectable(label)) {
+                auto name = r.name;
+                r = preset(i);
+                r.name = name;
+            }
+            i++;
+        }
+        ui::EndCombo();
+    }
     char name[97] = {};
     std::copy(r.name.begin(), r.name.end(), name);
     ui::TextDisabled("%s", tr("BIOME NAME", "NOME DO BIOMA"));
@@ -205,6 +219,20 @@ void viewport(View &view) {
 }
 int run(bool smoke, GLFWwindow *window) {
     Recipe r;
+    const auto autosave = "studio-projects/autosave.vls";
+    const auto project = "studio-projects/biome.vls";
+    bool blocked = !smoke && std::filesystem::exists(autosave) && !load(autosave, r);
+    History history(r);
+    int feedback = blocked ? -1 : 0;
+    double until = blocked ? 1e9 : 0;
+    auto notify = [&](bool success) {
+        feedback = success ? 1 : -1;
+        until = glfwGetTime() + 3;
+    };
+    auto persist = [&]() {
+        if (!smoke && !blocked && !save(autosave, r))
+            notify(false);
+    };
     View view;
     if (!view.init())
         return 5;
@@ -226,15 +254,39 @@ int run(bool smoke, GLFWwindow *window) {
             ui::TextColored({1, .76, .43, 1}, "VOXEL LAB    /    WORLD STUDIO     ");
             if (ui::Button(pt ? "EN" : "PT"))
                 pt = !pt;
+            if (ui::BeginMenu(tr("File", "Arquivo"))) {
+                if (ui::MenuItem(tr("Save biome", "Salvar bioma"), "Ctrl+S"))
+                    notify(save(project, r));
+                if (ui::MenuItem(tr("Load biome", "Abrir bioma")))
+                    notify(load(project, r));
+                ui::EndMenu();
+            }
+            if (ui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S, ImGuiInputFlags_RouteGlobal))
+                notify(save(project, r));
+            if (ui::Button(tr("Undo", "Desfazer")) && history.undo(r))
+                persist();
+            if (ui::Button(tr("Redo", "Refazer")) && history.redo(r))
+                persist();
             force = ui::Button(tr("Generate", "Gerar"));
             ui::Checkbox("Manual", &manual);
             reset = ui::Button(tr("Layout", "Painéis"));
             ui::EndMainMenuBar();
         }
         layout(reset || (!frame && smoke));
-        if (ui::Begin(tr("Biome###layers", "Bioma###layers")))
+        if (ui::Begin(tr("Biome###layers", "Bioma###layers"))) {
+            if (glfwGetTime() < until)
+                ui::TextWrapped("%s", feedback == 1
+                                          ? tr("File saved or loaded", "Arquivo salvo ou carregado")
+                                          : tr("File error. Check studio-projects.",
+                                               "Erro de arquivo. Verifique studio-projects."));
+            if (blocked)
+                ui::TextWrapped("%s", tr("Unreadable autosave preserved. Save manually.",
+                                         "Salvamento inválido preservado. Salve manualmente."));
             controls(r);
+        }
         ui::End();
+        if (!ui::IsAnyItemActive() && history.record(r))
+            persist();
         const bool drag = ui::IsMouseDown(0) && ui::IsAnyItemActive();
         const auto now = glfwGetTime();
         if (valid(r) && (force || (!manual && (requested != r || (wasDraft && !drag))))) {
@@ -298,6 +350,8 @@ int run(bool smoke, GLFWwindow *window) {
         }
         glfwSwapBuffers(window);
     }
+    if (valid(r))
+        persist();
     return 0;
 }
 } // namespace
