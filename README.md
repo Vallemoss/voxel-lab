@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.245](https://github.com/Vallemoss/voxel-lab/wiki/Canopies-and-Springs) - Keep recessed water surfaces visible under ceilings.
+World milestone [3.246](https://github.com/Vallemoss/voxel-lab/wiki/Canopies-and-Springs) - Compare level flow with a finite channel prototype.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
@@ -151,6 +151,10 @@ Visual controls use F5 for the effects master switch, F6 to pause the day cycle,
 The current block textures are reconstructed directly from the approved ImageGen source through GIMP. Use --texture-quality high for the closest 64px rendition, or medium for 32px. All tiers are independently sampled from the same original crop, followed by narrow border corrections for continuous tiling. Resizing to a smaller grid necessarily removes detail. F5 disables optional lighting/sky/fog when comparing raw artwork.
 
 Environment art is packaged as one padded atlas PNG per quality. [Texture atlas and tile continuity](https://github.com/Vallemoss/voxel-lab/wiki/Texture-Atlas) documents the layout, validation and paired measurements. Its 77 active layers are uploaded to a single 2D texture array. Matching tile edges reduce hard seams, and a visible chunk uses one indexed terrain draw. The central artwork is preserved. Periodic motifs remain visible because one tile per material still repeats.
+
+## Water comparison
+
+Build the optional CPU probe with `cmake --build build/release --target water_comparison`. Run `.\build\release\water_comparison.exe` to compare the game and a finite slice over 240 steps. The player executable keeps its existing flow rules.
 
 ## Wide worlds
 

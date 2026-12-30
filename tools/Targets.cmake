@@ -2,6 +2,11 @@
 # SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 # See LICENSE for local-use permissions and redistribution restrictions.
 
+# A controlled, closed-channel experiment. Never linked into the game.
+add_executable(water_comparison EXCLUDE_FROM_ALL tools/probes/water_comparison.cpp)
+target_link_libraries(water_comparison PRIVATE voxel_world)
+target_compile_options(water_comparison PRIVATE -Wall -Wextra -Wpedantic)
+
 # CPU benchmarks
 
 # Headless meshing benchmark. Wall time is observational, never a test threshold.
