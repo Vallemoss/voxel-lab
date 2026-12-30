@@ -41,6 +41,7 @@ int main(int argc,char** argv){
     if(argc>2 || (argc==2 && std::string_view(argv[1])!="--legacy" && std::string_view(argv[1])!="--v7"))return 13;
     const auto profile=argc==1?TerrainProfile::GeologyV8:
         std::string_view(argv[1])=="--legacy"?TerrainProfile::GeologyV6:TerrainProfile::GeologyV7;
+    int fractured=0,porous=0;
     int pools[3]{},surface[3]{};
     int maxDrop=0;
     int eligible=0;int kinds[5]{};
@@ -129,6 +130,10 @@ int main(int argc,char** argv){
                     if(!sampleTerrainBlock(settings,{u,head,v},water)||!isWater(water))continue;
                     visited[a+8][b]=true;
                     reached=site.springVent;
+                    if(reached && profile==TerrainProfile::GeologyV8){
+                        if(site.recharge!=lip.recharge || site.fractured!=lip.fractured)return 19;
+                        if(site.fractured)++fractured;else ++porous;
+                    }
                     for(auto d:std::array<std::array<int,2>,4>{{{1,0},{-1,0},{0,1},{0,-1}}})
                         open.push_back({a+d[0],b+d[1],site.waterY});
                 }
@@ -139,6 +144,10 @@ int main(int argc,char** argv){
             }
             ++counts[f.province][f.springSize];
         }
+    }
+    if(profile==TerrainProfile::GeologyV8){
+        std::cout<<"fractured "<<fractured<<" porous "<<porous<<std::endl;
+        if(!fractured || !porous)return 20;
     }
     for(int i=0;i<3;++i){
         if(!pools[i])return 17;

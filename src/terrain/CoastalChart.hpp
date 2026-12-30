@@ -16,6 +16,7 @@ struct Headwater {
     int table=0;
     bool nearby=false;
     int rise=0,rock=0,support=0;
+    int recharge=0, lithology=0;
 };
 int shoulderRise(const Headwater&,const SpringRules&,double bank);
 struct Sample {
@@ -31,7 +32,7 @@ struct Chart {
     static constexpr int bin=128, side=span/bin;
     struct Reach {double x,z,dx,dz,inverse,r,dr;};
     std::array<std::vector<Reach>,side*side> bins;
-    struct Spring {double x, phase; int z,rise,rock,support;};
+    struct Spring {double x, phase; int z,rise,rock,support,recharge,lithology;};
     std::array<std::vector<Spring>,side*side> springs;
     unsigned rotation=0;
     static int cell(double p){return std::clamp(int((p+half)/bin),0,side-1);}
@@ -62,9 +63,13 @@ struct Chart {
                 const auto p=point(up,offset);
                 support=std::min(support,rockSupport(seed,p[0],p[1],cascadeLevel(c.start)));
             }
+            // One recharge estimate per source, sampled on the uphill side.
+            const auto catchment=point(32);
+            const int recharge=std::clamp(gradientNoise2D(seed^0x8a615u,catchment[0],catchment[1],512)*255/NoiseOne,0,255);
+            const int lithology=gradientNoise2D(seed^0x831c1u,lip[0],lip[1],768)*3/NoiseOne;
             for(int j=cell(c.start-96);j<=cell(c.start+96);++j)
                 for(int k=cell(sx-96);k<=cell(sx+96);++k)
-                    springs[j*side+k].push_back({sx,c.phase,c.start,rise,rock,support});
+                    springs[j*side+k].push_back({sx,c.phase,c.start,rise,rock,support,recharge,lithology});
             for(int z=c.start;z<c.end;z+=8){
                 int next=std::min(z+8,c.end);
                 double x=net.center(i,z), to=net.center(i,next);
@@ -92,12 +97,12 @@ struct Chart {
             s.center=std::min(s.center,d);
         }
         if(headwaters){
-            double best=32.*32.;
+            double best=rules && rules->adaptive?64.*64.:32.*32.;
             for(const auto& source:springs[cell(z)*side+cell(x)]){
                 double u=x-source.x,v=source.z-z,d2=u*u+v*v;
                 if(d2>=96.*96.)continue;
                 Headwater h{u,v,source.phase,rules?cascadeLevel(source.z):level(source.z),
-                            true,source.rise,source.rock,source.support};
+                            true,source.rise,source.rock,source.support,source.recharge,source.lithology};
                 // Only the nearest vent owns water, but every slope contributes.
                 if(rules && s.bank>0)s.shoulder=std::max(s.shoulder,shoulderRise(h,*rules,s.bank));
                 if(d2<best){best=d2;s.head=h;}

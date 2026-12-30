@@ -149,7 +149,13 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
   if(side<=12 && up>=-10 && up<=22)f.sealY=h.table-10;
  }
  if(mountain && rules->adaptive && !chosen){
-  if(up>0)springPool(f,h,size);
+  if(up>0){
+   springPool(f,h,size);
+   if(f.sourceZone){
+    f.recharge=h.recharge;
+    f.fractured=h.lithology!=0;
+   }
+  }
   return;
  }
  if(rules && up>0 && std::abs(h.across)<12 && up<22){

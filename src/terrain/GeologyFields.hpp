@@ -22,6 +22,10 @@ struct GeologyFields {
  int springSize=-1;
  int fallKind=0,fallBase=-300,recess=-300;
  bool sourceZone=false;
+ bool lake=false;
+ int recharge=0;
+ int aquiferTop=-300,aquiferBottom=-300;
+ bool fractured=false;
  int bankDistance=10000,coastDistance=10000;
  int sealY=256; // Lower bound of the rock shell around a waterfall.
  bool wetRock=false, springVent=false;
