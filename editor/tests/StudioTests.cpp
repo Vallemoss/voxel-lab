@@ -160,4 +160,17 @@ int main() {
                 assert(c.water - neighbor.water <= 1);
             }
         }
+
+    std::ofstream("legacy.vls") << "VLS 1 valley-of-springs \"Old\"\n1337 0 0 100 0 3 22 6\n0\n0\n";
+    Recipe migrated;
+    assert(load("legacy.vls", migrated) && migrated.name == "Old" && migrated.zones[0].enabled);
+    migrated.zones[0].label = "Mata Alta";
+    migrated.zones[2].lift = 23;
+    migrated.temperature = 90;
+    assert(save("new.vls", migrated) && load("new.vls", copy) && copy == migrated);
+    for (auto &h : migrated.zones)
+        h.enabled = false;
+    assert(!valid(migrated));
+    migrated.zones[2].enabled = true;
+    assert(column(migrated, 30, -20).zone == 2);
 }

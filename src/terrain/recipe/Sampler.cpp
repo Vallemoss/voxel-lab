@@ -10,6 +10,22 @@ namespace studio {
 Column column(const Recipe &r, int x, int z) {
     const int shift = (gradientNoise2D(r.seed ^ 0xb91u, x, z, 120) - 32768) * r.bend / 32768;
     const auto f = sampleGeologyFields(r.seed, x, z + shift, true);
+    auto climate = [](int value) { return std::clamp(value, 0, 255); };
+    const int heat = climate(f.temperature + r.temperature);
+    const int humidity = climate(f.moisture + r.moisture);
+    const int inland = climate(gradientNoise2D(r.seed ^ 0x9eb3u, x, z, 450) / 256 + r.continental);
+    const int valley = climate(272 - 5 * std::min(f.riverDistance, f.basinDistance) + humidity / 3);
+    const int peak = climate(f.highlandWeight + (inland - 128) / 2 + (128 - heat) / 2);
+    std::array<int, 3> weights = {1 + (255 - peak) * (255 - valley), 1 + 255 * valley,
+                                  1 + peak * (255 - valley)};
+    int total = 0, lift = 0;
+    for (int i = 0; i < 3; ++i) {
+        if (!r.zones[i].enabled)
+            weights[i] = 0;
+        total += weights[i];
+        lift += weights[i] * r.zones[i].lift;
+    }
+    const int dominant = int(std::max_element(weights.begin(), weights.end()) - weights.begin());
     int sum = 0;
     for (auto &o : r.surface)
         if (o.enabled)
@@ -17,7 +33,8 @@ Column column(const Recipe &r, int x, int z) {
     // Grade the bed into a dry rim before fading into the regional relief.
     const int d = std::min(f.riverDistance, f.basinDistance - 14);
     const int bank = std::clamp(d - 4, 0, 32);
-    int y = f.height + ((f.height - 12) * (r.relief - 100) / 100 + sum / 32768) * bank / 32;
+    int y = f.height + lift / std::max(total, 1) +
+            ((f.height - 12) * (r.relief - 100) / 100 + sum / 32768) * bank / 32;
     const int bed = f.waterY - r.depth;
     const int distance = std::max(0, d);
     if (distance < 28) {
@@ -32,7 +49,11 @@ Column column(const Recipe &r, int x, int z) {
         }
     }
     y = std::clamp(y, -220, 230);
-    return {y, d <= 14 ? std::max(y, f.waterY) : y, sum / 32768, f.highlandWeight};
+    return {y,           d <= 14 ? std::max(y, f.waterY) : y,
+            sum / 32768, f.highlandWeight,
+            heat,        humidity,
+            inland,      dominant,
+            weights};
 }
 BlockType cell(const Recipe &r, Column c, int x, int y, int z) {
     if (y > 256 || y < -256)

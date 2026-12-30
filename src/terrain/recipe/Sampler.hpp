@@ -7,6 +7,8 @@
 namespace studio {
 struct Column {
     int height, water, noise, mountain;
+    int heat = 0, humidity = 0, inland = 0, zone = 0;
+    std::array<int, 3> weights{};
     bool operator==(const Column &) const = default;
 };
 Column column(const Recipe &, int x, int z);

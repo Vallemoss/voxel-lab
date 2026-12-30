@@ -125,6 +125,32 @@ void layers(std::vector<Octave> &stack, const char *title, bool cave = false) {
     }
     ui::PopID();
 }
+void habitats(Recipe &r) {
+    if (!ui::CollapsingHeader(tr("Climate and biomes", "Clima e biomas")))
+        return;
+    slider(tr("Temperature offset", "Temperatura"), r.temperature, -100, 100);
+    slider(tr("Moisture offset", "Umidade"), r.moisture, -100, 100);
+    slider(tr("Continentality offset", "Continentalidade"), r.continental, -100, 100);
+    for (int i = 0; i < 3; ++i) {
+        auto &h = r.zones[i];
+        ui::PushID(i);
+        ui::SeparatorText(i == 0   ? tr("Plains", "Planície")
+                          : i == 1 ? tr("River valley", "Vale fluvial")
+                                   : tr("Mountains", "Montanhas"));
+        char label[97] = {};
+        std::copy(h.label.begin(), h.label.end(), label);
+        if (ui::InputText(tr("Name", "Nome"), label, sizeof label))
+            h.label = label;
+        ui::BeginDisabled(h.enabled && std::count_if(r.zones.begin(), r.zones.end(),
+                                                     [](auto &z) { return z.enabled; }) == 1);
+        ui::Checkbox(tr("Active", "Ativo"), &h.enabled);
+        ui::EndDisabled();
+        ui::BeginDisabled(!h.enabled);
+        slider(tr("Elevation offset", "Desnível"), h.lift, -50, 50);
+        ui::EndDisabled();
+        ui::PopID();
+    }
+}
 void controls(Recipe &r) {
     if (ui::BeginCombo("##preset", tr("Apply preset...", "Aplicar perfil..."))) {
         int i = 0;
@@ -156,6 +182,7 @@ void controls(Recipe &r) {
     ui::InputInt("Z", &r.z, 16, 128);
     r.x = std::clamp(r.x, -1000000, 1000000);
     r.z = std::clamp(r.z, -1000000, 1000000);
+    habitats(r);
     if (ui::CollapsingHeader(tr("Landforms", "Relevo e rios"), ImGuiTreeNodeFlags_DefaultOpen)) {
         slider(tr("Relief (%)", "Relevo (%)"), r.relief, 20, 180);
         slider(tr("River bend", "Curvatura do rio"), r.bend, 0, 120);
@@ -188,8 +215,9 @@ void diagnostics(Maps &maps, Snapshot p) {
         auto scale = [&](float u) { return std::clamp(int(u * p->side / w), 0, p->side - 1); };
         int x = scale(m.x - origin.x), z = scale(m.y - origin.y);
         auto c = p->columns[x + p->side * z];
-        ui::SetTooltip("X %d   Y %d   Z %d   /   %+d", p->recipe.x - 64 + x * p->step, c.height,
-                       p->recipe.z - 64 + z * p->step, c.noise);
+        ui::SetTooltip("%s\nX %d   Y %d   Z %d   /   %+d\nT %d    H %d    C %d",
+                       p->recipe.zones[c.zone].label.c_str(), p->recipe.x - 64 + x * p->step, c.height,
+                       p->recipe.z - 64 + z * p->step, c.noise, c.heat, c.humidity, c.inland);
         if (ui::IsMouseDown(0))
             line = z * p->step;
     }

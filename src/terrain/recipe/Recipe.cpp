@@ -37,6 +37,14 @@ bool save(const std::filesystem::path &path, const Recipe &r) {
         for (auto &o : *stack)
             out << o.id << ' ' << o.spacing << ' ' << o.amplitude << ' ' << o.enabled << '\n';
     }
+    out << r.temperature << ' ' << r.moisture << ' ' << r.continental << ' ' << r.erosion << ' ' << r.rock
+        << ' ' << r.arch << ' ' << r.lake << ' ' << r.width << '\n';
+    for (auto v : r.curve)
+        out << v << ' ';
+    out << '\n';
+    for (const auto &h : r.zones)
+        out << std::quoted(h.label) << ' ' << h.enabled << ' ' << h.lift << ' ' << h.soil << ' ' << h.cover
+            << ' ' << h.canopy << '\n';
     out.close();
     if (!out)
         return false;
@@ -59,7 +67,8 @@ bool load(const std::filesystem::path &path, Recipe &dst) {
     long long seed;
     if (!(in >> magic >> version >> key >> std::quoted(r.name) >> seed >> r.x >> r.z >> r.relief >>
           r.bend >> r.depth >> r.threshold >> r.roof) ||
-        magic != "VLS" || version != r.schema || key != r.biomeId || seed < 0 || seed > UINT32_MAX)
+        magic != "VLS" || (version != 1 && version != r.schema) || key != r.biomeId || seed < 0 ||
+        seed > UINT32_MAX)
         return false;
     r.seed = std::uint32_t(seed);
     for (auto *stack : {&r.surface, &r.caves}) {
@@ -71,22 +80,55 @@ bool load(const std::filesystem::path &path, Recipe &dst) {
             if (!(in >> o.id >> o.spacing >> o.amplitude >> o.enabled))
                 return false;
     }
+    if (version == 2) {
+        if (!(in >> r.temperature >> r.moisture >> r.continental >> r.erosion >> r.rock >> r.arch >>
+              r.lake >> r.width))
+            return false;
+        for (auto &v : r.curve)
+            if (!(in >> v))
+                return false;
+        for (auto &h : r.zones)
+            if (!(in >> std::quoted(h.label) >> h.enabled >> h.lift >> h.soil >> h.cover >> h.canopy))
+                return false;
+    }
     if (!(in >> std::ws).eof() || !valid(r))
         return false;
     dst = std::move(r);
     return true;
 }
 
-bool valid(const Recipe &r) {
+static bool labelValid(const std::string &s) {
+    if (s.empty() || s.size() > 96 || s.find_first_not_of(' ') == std::string::npos)
+        return false;
 #ifdef _WIN32
-    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, r.name.data(), int(r.name.size()), nullptr, 0))
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.data(), int(s.size()), nullptr, 0))
         return false;
 #endif
+    return std::none_of(s.begin(), s.end(), [](unsigned char c) { return c < 32 || c == 127; });
+}
+bool valid(const Recipe &r) {
+    bool active = false;
+    for (const auto &h : r.zones) {
+        if (!labelValid(h.label) || h.lift < -50 || h.lift > 50 || h.soil < 1 || h.soil > 12 ||
+            h.cover < 0 || h.cover > 100 || h.canopy < 0 || h.canopy > 100)
+            return false;
+        active |= h.enabled;
+    }
+    if (!active || !labelValid(r.name))
+        return false;
+    for (int v : {r.temperature, r.moisture, r.continental})
+        if (v < -100 || v > 100)
+            return false;
+    for (int v : r.curve)
+        if (v < -50 || v > 50)
+            return false;
+    if (r.erosion < 0 || r.erosion > 100 || r.rock < 20 || r.rock > 220 || r.arch < 0 || r.arch > 100 ||
+        r.lake < 0 || r.lake > 40 || r.width < 4 || r.width > 30)
+        return false;
+
     return stackValid(r.surface) && stackValid(r.caves) && r.relief >= 20 && r.relief <= 180 &&
            r.bend >= 0 && r.bend <= 120 && r.depth >= 0 && r.depth <= 20 && r.threshold >= 0 &&
-           r.threshold <= 75 && r.roof >= 2 && r.roof <= 24 && !r.name.empty() && r.name.size() <= 96 &&
-           r.name.find_first_not_of(' ') != std::string::npos &&
-           std::none_of(r.name.begin(), r.name.end(), [](unsigned char c) { return c < 32 || c == 127; }) &&
-           r.x >= -1000000 && r.x <= 1000000 && r.z >= -1000000 && r.z <= 1000000;
+           r.threshold <= 75 && r.roof >= 2 && r.roof <= 24 && r.x >= -1000000 && r.x <= 1000000 &&
+           r.z >= -1000000 && r.z <= 1000000;
 }
 } // namespace studio
