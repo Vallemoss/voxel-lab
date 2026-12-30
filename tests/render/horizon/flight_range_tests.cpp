@@ -30,6 +30,9 @@ int run(){
  assert(c.queue[5].key[0]<0);
  std::set<HorizonKey> unique;
  for(auto job:c.queue)assert(unique.insert(job.key).second);
+ f.reset(32);
+ f.exclude({-5,0},7.5,7.5);
+ assert(f.ready[0]==512 && f.ready[1]==70 && f.ready[2]==512 && f.ready[3]==512);
  HorizonCache spare;
  spare.exactVoxels=true;
  spare.spareBudget=25*1024;

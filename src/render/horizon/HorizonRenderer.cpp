@@ -147,6 +147,10 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
   }
  }
  r.horizonFogEnd=approachHorizonFog(r.horizonFogEnd,limit,elapsedSeconds);
+ for(int i=0;i<4;++i){
+  const float bound=c.exactVoxels?r.flight.ready[i]:limit;
+  r.flight.visible[i]=approachHorizonFog(r.flight.visible[i],bound,elapsedSeconds);
+ }
  r.horizonEnabled=true;r.farPlane=c.exactVoxels?float(std::hypot((radius+2)*16.*std::sqrt(2.),513.)+16):float((radius+3)*16);return true;
 }
 void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& counters) {

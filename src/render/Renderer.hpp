@@ -141,7 +141,7 @@ struct RendererState {
     TextureQuality textureQuality=TextureQuality::Low;
     Environment environment;
     bool submerged=false,cameraUnderground=false;
-    GLint fogLocation=-1,fogColorLocation=-1,fogRangeLocation=-1,readinessFogRangeLocation=-1,eyeLocation=-1;
+    GLint sectorLocation=-1,fogLocation=-1,fogColorLocation=-1,fogRangeLocation=-1,readinessFogRangeLocation=-1,eyeLocation=-1;
     GLint lightingLocation=-1,sunLocation=-1,ambientLocation=-1,sunColorLocation=-1;
     bool occlusionReady=false;
     GLuint localLightTexture=0,previousLightTexture=0,skyRoofTexture=0;

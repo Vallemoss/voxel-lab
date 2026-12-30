@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Flight milestone [3.224](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) — One extra ring retains up to 16 MiB of uploaded geometry outside the active view.
+Flight milestone [3.225](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) — Exact terrain uses horizontal distance and a directional readiness mask.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

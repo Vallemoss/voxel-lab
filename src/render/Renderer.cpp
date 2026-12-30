@@ -415,6 +415,17 @@ bool initializeRenderer(RendererState& renderer, World& world) {
     uniform bool debugMaterialOutput,debugLightOutput,exteriorHeightfield;
     uniform vec3 fogColor,cameraEye;
     uniform vec2 fogRange,readinessFogRange;
+    uniform vec4 sectorEnd;
+    float readinessMask(vec2 delta){
+        float d=length(delta);
+        if(sectorEnd.x<=0.)return smoothstep(readinessFogRange.x,readinessFogRange.y,d);
+        float x=delta.x>=0.?sectorEnd.x:sectorEnd.y;
+        float z=delta.y>=0.?sectorEnd.z:sectorEnd.w;
+        // Feather inward at diagonals without passing either missing edge.
+        float axis=abs(delta.x)-abs(delta.y);
+        float end=mix(min(x,z),axis>0.?x:z,smoothstep(0.,max(1.,.11*d),abs(axis)));
+        return smoothstep(max(0.,end-16.),end,d);
+    }
     uniform vec3 sunDirection,ambientLight,sunColor;
     uniform float caveVisibility;
     flat in uint material;
@@ -445,8 +456,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         }
         if(diagnosticPass==3){
             float xz=length(worldPosition.xz-cameraEye.xz);
-            float a=smoothstep(fogRange.x,fogRange.y,distantMesh?xz:length(worldPosition-cameraEye));
-            float b=horizonFog?smoothstep(readinessFogRange.x,readinessFogRange.y,xz):0.;
+            float a=smoothstep(fogRange.x,fogRange.y,horizonFog?xz:length(worldPosition-cameraEye));
+            float b=horizonFog?readinessMask(worldPosition.xz-cameraEye.xz):0.;
             FragColor=vec4(a,b,vertexSky>=0.?1.:0.,1.);
             return;
         }
@@ -490,8 +501,8 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             base.rgb=mix(linear*12.92,1.055*pow(max(linear,vec3(0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),linear));
         }
         if(fogEnabled) {
-            float atmosphere=smoothstep(fogRange.x,fogRange.y,(distantMesh?length(worldPosition.xz-cameraEye.xz):length(worldPosition-cameraEye)));
-            float readiness=horizonFog?smoothstep(readinessFogRange.x,readinessFogRange.y,length(worldPosition.xz-cameraEye.xz)):0.0;
+            float atmosphere=smoothstep(fogRange.x,fogRange.y,(horizonFog?length(worldPosition.xz-cameraEye.xz):length(worldPosition-cameraEye)));
+            float readiness=horizonFog?readinessMask(worldPosition.xz-cameraEye.xz):0.0;
             base.rgb=mix(base.rgb,fogColor,max(atmosphere,readiness));
         }
         FragColor = base;
@@ -529,6 +540,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
         renderer.fogLocation=glGetUniformLocation(renderer.shaderProgram,"fogEnabled");
         renderer.fogColorLocation=glGetUniformLocation(renderer.shaderProgram,"fogColor");
         renderer.fogRangeLocation=glGetUniformLocation(renderer.shaderProgram,"fogRange");
+        renderer.sectorLocation=glGetUniformLocation(renderer.shaderProgram,"sectorEnd");
         renderer.readinessFogRangeLocation=glGetUniformLocation(renderer.shaderProgram,"readinessFogRange");
         renderer.eyeLocation=glGetUniformLocation(renderer.shaderProgram,"cameraEye");
         renderer.lightingLocation=glGetUniformLocation(renderer.shaderProgram,"lightingEnabled");
@@ -771,6 +783,8 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     glUniform1i(renderer.horizonFogLocation,fog.readinessEnabled);
     glUniform3fv(renderer.fogColorLocation,1,fog.color.data());
     glUniform2fv(renderer.fogRangeLocation,1,fog.atmosphere.data());
+    const std::array<float,4> global{};
+    glUniform4fv(renderer.sectorLocation,1,renderer.horizon.exactVoxels?renderer.flight.visible.data():global.data());
     glUniform2fv(renderer.readinessFogRangeLocation,1,fog.readiness.data());
     glUniform3fv(renderer.eyeLocation,1,glm::value_ptr(camera.position));
     glUniform1i(renderer.lightingLocation,renderer.environment.effectsEnabled && renderer.environment.lightingEnabled);
