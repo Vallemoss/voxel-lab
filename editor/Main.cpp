@@ -55,6 +55,73 @@ void layout(bool reset) {
     }
     ui::DockSpaceOverViewport(dock, ui::GetMainViewport());
 }
+bool slider(const char *title, int &value, int lo, int hi) {
+    ui::TextUnformatted(title);
+    ui::SetNextItemWidth(-1);
+    ui::PushID(title);
+    bool changed = ui::SliderInt("##value", &value, lo, hi, "%d", ImGuiSliderFlags_AlwaysClamp);
+    ui::PopID();
+    return changed;
+}
+void layers(std::vector<Octave> &stack, const char *title) {
+    ui::PushID(title);
+    if (ui::CollapsingHeader(title, ImGuiTreeNodeFlags_DefaultOpen)) {
+        int remove = -1;
+        for (auto &o : stack) {
+            ui::PushID(o.id);
+            ui::Checkbox("##active", &o.enabled);
+            ui::SameLine();
+            ui::Text("%s %d", tr("Octave", "Oitava"), o.id);
+            ui::SameLine();
+            if (ui::SmallButton(tr("Remove", "Excluir")))
+                remove = o.id;
+            ui::BeginDisabled(!o.enabled);
+            slider(tr("Spacing", "Espaçamento"), o.spacing, 2, 512);
+            slider(tr("Amplitude", "Amplitude"), o.amplitude, 0, 100);
+            ui::EndDisabled();
+            ui::Separator();
+            ui::PopID();
+        }
+        std::erase_if(stack, [&](auto &o) { return o.id == remove; });
+        ui::BeginDisabled(stack.size() >= 8);
+        if (ui::Button(tr("+ Add octave", "+ Adicionar oitava"), {-1, 0})) {
+            int id = 1;
+            while (std::any_of(stack.begin(), stack.end(), [&](auto o) { return o.id == id; }))
+                ++id;
+            stack.push_back({id, 32, 5});
+        }
+        ui::EndDisabled();
+    }
+    ui::PopID();
+}
+void controls(Recipe &r) {
+    char name[97] = {};
+    std::copy(r.name.begin(), r.name.end(), name);
+    ui::TextDisabled("%s", tr("BIOME NAME", "NOME DO BIOMA"));
+    ui::SetNextItemWidth(-1);
+    if (ui::InputText("##name", name, sizeof name))
+        r.name = name;
+    if (!valid(r))
+        ui::TextColored({1, .5, .3, 1}, "%s", tr("Invalid recipe", "Receita inválida"));
+    ui::TextDisabled("ID    %s", r.biomeId);
+    ui::SetNextItemWidth(165);
+    ui::InputScalar(tr("Seed", "Semente"), ImGuiDataType_U32, &r.seed);
+    ui::SetNextItemWidth(165);
+    ui::InputInt("X", &r.x, 16, 128);
+    ui::SetNextItemWidth(165);
+    ui::InputInt("Z", &r.z, 16, 128);
+    r.x = std::clamp(r.x, -1000000, 1000000);
+    r.z = std::clamp(r.z, -1000000, 1000000);
+    if (ui::CollapsingHeader(tr("Landforms", "Relevo e rios"), ImGuiTreeNodeFlags_DefaultOpen)) {
+        slider(tr("Relief (%)", "Relevo (%)"), r.relief, 20, 180);
+        slider(tr("River bend", "Curvatura do rio"), r.bend, 0, 120);
+        slider(tr("Bed depth", "Profundidade do leito"), r.depth, 0, 20);
+        slider(tr("Cave threshold", "Limiar das cavernas"), r.threshold, 0, 75);
+        slider(tr("Minimum roof", "Teto mínimo"), r.roof, 2, 24);
+    }
+    layers(r.surface, tr("2D   /   Surface", "2D   /   Superfície"));
+    layers(r.caves, tr("3D   /   Caves", "3D   /   Cavernas"));
+}
 int run(bool smoke, GLFWwindow *window) {
     Recipe r;
     int frame = 0;
@@ -73,7 +140,7 @@ int run(bool smoke, GLFWwindow *window) {
         }
         layout(reset || (!frame && smoke));
         if (ui::Begin(tr("Biome###layers", "Bioma###layers")))
-            ui::TextUnformatted(r.name.c_str());
+            controls(r);
         ui::End();
         if (ui::Begin(tr("Terrain###view", "Terreno###view")))
             ui::Text("X %d    Z %d", r.x, r.z);
