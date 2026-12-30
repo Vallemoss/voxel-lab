@@ -11,7 +11,7 @@ namespace studio {
 static Column groundColumn(const Recipe &r, int x, int z) {
     const int shift = (gradientNoise2D(r.seed ^ 0xb91u, x, z, 120) - 32768) * r.bend / 32768;
     const int cross = r.schema>=3 ? (gradientNoise2D(r.seed ^ 0x6a1u, x, z, 210) - 32768) * r.bend / 65536 : 0;
-    const auto f = sampleGeologyFields(r.seed, x + cross, z + (r.schema>=3?shift/2:shift), true, r.schema>=3);
+    const auto f = sampleGeologyFields(r.seed, x + cross, z + (r.schema>=3?shift/2:shift), true, r.schema>=3, r.schema>=4, r.schema>=4);
     auto climate = [](int value) { return std::clamp(value, 0, 255); };
     const int heat = climate(f.temperature + r.temperature);
     const int humidity = climate(f.moisture + r.moisture);
@@ -48,6 +48,26 @@ static Column groundColumn(const Recipe &r, int x, int z) {
         const int loss = int(std::int64_t(flow) * flow * r.erosion * (humidity + 64) * 30 /
                              (16384LL * 16384 * 100 * 320));
         y -= loss;
+    }
+    if(r.schema>=4){
+        // Preserve the coastal datum through the wet cross-section. Fade authored
+        // relief back in over the dry banks, even at a rotated island boundary.
+        const int edge=f.bankDistance+14-w;
+        int blend=std::clamp(edge,0,32);
+        if(f.ocean||f.wetRock||f.springVent)blend=0;
+        int floor=f.height+(y-f.height)*blend/32;
+        if(!f.ocean&&!f.wetRock&&!f.springVent && edge<0)
+            floor=std::min(floor,f.waterY-std::max(1,r.depth+std::min(0,-edge-3)));
+        if(f.drainageCandidate&&!f.ocean&&!f.wetRock&&!f.springVent)
+            floor=std::min(floor,f.waterY-std::max(1,r.depth));
+        floor=std::clamp(floor,-220,230);
+        int top=geologyWaterHeight(f,floor);
+        if(edge<0&&!f.springVent)top=std::max(top,f.waterY);
+        Column c{floor,top,sum/32768,f.highlandWeight,(soil+total/2)/std::max(total,1),
+                 heat,humidity,inland,dominant,weights};
+        c.vent=f.springVent;
+        c.wetRock=f.wetRock;
+        return c;
     }
     const int bed = f.waterY - r.depth;
     const int distance = std::max(0, d);
@@ -109,6 +129,12 @@ BlockType cell(const Recipe &r, Column c, int x, int y, int z) {
     if (y > c.height)
         return y <= c.water ? BlockType::Water : c.oak.at(y);
     const int d = c.height - y;
+    if(c.vent && d<=5){
+        if(d==2)return BlockType::Air;
+        if(d==3||d==4)return BlockType::Water;
+        return BlockType::MossyStone;
+    }
+    if(c.wetRock && d<=2)return d==0?BlockType::MossyStone:BlockType::Stone;
     // Let density reach the dry flanks of ridges without puncturing the surface or the river bed.
     const int reach =
         (r.arch && c.height == c.water && c.height > 38) ? std::min(100, r.arch * (c.height - 38) / 50) : 0;

@@ -12,6 +12,7 @@ struct Column {
     int heat = 0, humidity = 0, inland = 0, zone = 0;
     std::array<int, 3> weights{};
     OakColumn oak{};
+    bool vent=false, wetRock=false;
     bool operator==(const Column &) const = default;
 };
 Column column(const Recipe &, int x, int z);

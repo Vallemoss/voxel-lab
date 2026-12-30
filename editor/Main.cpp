@@ -187,6 +187,9 @@ void controls(Recipe &r) {
     ui::InputInt("Z", &r.z, 16, 128);
     r.x = std::clamp(r.x, -1000000, 1000000);
     r.z = std::clamp(r.z, -1000000, 1000000);
+    if(r.schema<4){
+        if(ui::Button(tr("Upgrade to coastal drainage (VLS 4)", "Ativar drenagem costeira (VLS 4)")))r.schema=4;
+    }else ui::TextDisabled("VLS 4 / Coastal drainage");
     habitats(r);
     if (ui::CollapsingHeader(tr("Elevation curve", "Curva de altitude"))) {
         slider(tr("Lowlands   Y 0", "Baixadas   Y 0"), r.curve[0], -50, 50);

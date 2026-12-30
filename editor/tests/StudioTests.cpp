@@ -18,6 +18,19 @@
 #include "Play.hpp"
 using namespace studio;
 int main() {
+    Recipe coast;
+    coast.schema=4;
+    coast.x=-97;
+    coast.z=-1097;
+    Recipe restored;
+    assert(save("coast.vls",coast)&&load("coast.vls",restored)&&restored==coast);
+    auto preview=generate(coast,false);
+    assert(preview);
+    Study coastalStudy{restored,coast.x,coast.z};
+    for(int z=-6;z<=6;++z)for(int x=-6;x<=6;++x)
+        for(int y=-20;y<80;++y)
+            assert(preview->at(64+x,y,64+z)==coastalStudy.block(x,y,z));
+    assert(column(coast,2047,0).water==0);
     Recipe r;
     assert(valid(r));
     r.name = "Planície do Luar";

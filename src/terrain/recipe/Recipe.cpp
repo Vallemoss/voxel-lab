@@ -67,7 +67,7 @@ bool load(const std::filesystem::path &path, Recipe &dst) {
     long long seed;
     if (!(in >> magic >> version >> key >> std::quoted(r.name) >> seed >> r.x >> r.z >> r.relief >>
           r.bend >> r.depth >> r.threshold >> r.roof) ||
-        magic != "VLS" || (version < 1 || version > 3) || key != r.biomeId || seed < 0 ||
+        magic != "VLS" || (version < 1 || version > 4) || key != r.biomeId || seed < 0 ||
         seed > UINT32_MAX)
         return false;
     r.schema = std::max(2, version);
@@ -127,7 +127,7 @@ bool valid(const Recipe &r) {
         r.lake < 0 || r.lake > 40 || r.width < 4 || r.width > 30)
         return false;
 
-    return (r.schema == 2 || r.schema == 3) && stackValid(r.surface) && stackValid(r.caves) && r.relief >= 20 && r.relief <= 180 &&
+    return (r.schema == 2 || r.schema == 3 || r.schema == 4) && stackValid(r.surface) && stackValid(r.caves) && r.relief >= 20 && r.relief <= 180 &&
            r.bend >= 0 && r.bend <= 120 && r.depth >= 0 && r.depth <= 20 && r.threshold >= 0 &&
            r.threshold <= 75 && r.roof >= 2 && r.roof <= 24 && r.x >= -1000000 && r.x <= 1000000 &&
            r.z >= -1000000 && r.z <= 1000000;
