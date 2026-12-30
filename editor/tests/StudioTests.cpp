@@ -93,12 +93,12 @@ int main() {
     auto full = generate(r);
     assert(full && full->step == 1 && full->wet > 0 && full->high > 90);
     assert(play.enter(full));
-    assert(play.move(0, 0, false, false, .05) && play.physics.grounded);
-    const double feet = play.body.feet[1];
-    assert(play.move(0, 0, true, false, .05) && play.body.feet[1] > feet);
-    for (int i = 0; i < 120; i++)
-        assert(play.move(0, 0, false, false, 1. / 120));
-    assert(play.physics.grounded && std::abs(play.body.feet[1] - feet) < .0001);
+    assert(play.physics.flying);
+    const auto start = play.body.feet;
+    assert(play.fly(0, 0, 0, .1) && play.body.feet == start);
+    for (int i = 0; i < 60; i++)
+        assert(play.fly(0, 1, 0, 1. / 60));
+    assert(std::abs(play.body.feet[1] - start[1] - 20) < 1e-6);
     for (int z = 0; z < 128; z += 15)
         for (int x = 0; x < 128; x += 16) {
             auto c = column(r, r.x + x - 64, r.z + z - 64);
@@ -118,8 +118,22 @@ int main() {
             fixture->blocks[x + 128 * (z + 128 * 256)] = BlockType::Stone;
         }
     assert(play.enter(fixture));
+    for (int i = 0; i < 3; i++)
+        assert(play.fly(0, -1, 0, .1));
+    assert(std::abs(play.body.feet[1] - .5) < 1e-6);
     for (int i = 0; i < 100; i++)
-        assert(play.move(PlayerSprintSpeed, 0, false, false, .1));
+        assert(play.fly(1, 0, 0, .1));
     assert(play.body.feet[0] > 127 && play.body.feet[0] <= 127.201);
-    assert(play.physics.grounded);
+    assert(play.physics.flying);
+    for (auto &c : fixture->columns)
+        c.water = 6;
+    for (int y = 1; y <= 6; ++y)
+        fixture->blocks[64 + 128 * (64 + 128 * (y + 256))] = BlockType::Water;
+    assert(play.enter(fixture));
+    for (int i = 0; i < 4; ++i)
+        assert(play.fly(0, -1, 0, .1));
+    assert(play.body.feet[1] < 2 && play.physics.flying);
+    for (int i = 0; i < 4; ++i)
+        assert(play.fly(0, 1, 0, .1));
+    assert(play.body.feet[1] > 9);
 }

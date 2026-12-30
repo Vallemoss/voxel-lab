@@ -239,7 +239,7 @@ struct Session {
         if (failed)
             return false;
         v.walking = true;
-        yaw = std::atan2(64 - play.body.feet[0], play.body.feet[2] - 64);
+        yaw = .65;
         pitch = -.16;
         if (w) {
             glfwSetInputMode(w, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
@@ -258,10 +258,9 @@ struct Session {
             my = y;
         }
         const int f = key(GLFW_KEY_W) - key(GLFW_KEY_S), right = key(GLFW_KEY_D) - key(GLFW_KEY_A);
-        const double speed = (key(GLFW_KEY_LEFT_SHIFT) ? PlayerSprintSpeed : PlayerWalkSpeed) /
-                             std::max(1., std::hypot(f, right));
-        if (!play.move((sin(yaw) * f + cos(yaw) * right) * speed, (sin(yaw) * right - cos(yaw) * f) * speed,
-                       ui::IsKeyPressed(ImGuiKey_Space, false), key(GLFW_KEY_SPACE), ui::GetIO().DeltaTime))
+        const int up = key(GLFW_KEY_SPACE) - (key(GLFW_KEY_LEFT_SHIFT) || key(GLFW_KEY_RIGHT_SHIFT));
+        if (!play.fly(sin(yaw) * f + cos(yaw) * right, up, sin(yaw) * right - cos(yaw) * f,
+                      ui::GetIO().DeltaTime))
             return false;
         CollisionVector eye;
         if (!playerEyePosition(play.body, eye))
@@ -318,10 +317,10 @@ int run(bool smoke, GLFWwindow *window) {
                     auto *list = ui::GetForegroundDrawList();
                     list->AddImage(ImTextureID(view.color), {0, 0}, ui::GetIO().DisplaySize, {0, 1},
                                    {1, 0});
-                    list->AddRectFilled({10, 10}, {350, 45}, IM_COL32(15, 27, 26, 200), 4);
+                    list->AddRectFilled({10, 10}, {500, 45}, IM_COL32(15, 27, 26, 200), 4);
                     list->AddText({20, 16}, IM_COL32_WHITE,
-                                  tr("Play    /    WASD    Shift    Space    Esc to exit",
-                                     "Jogar    /    WASD    Shift    Espaço    Esc para sair"));
+                                  tr("Flight 2x   /   WASD   Space up   Shift down   Esc to exit",
+                                     "Voo 2x   /   WASD   Espaço sobe   Shift desce   Esc para sair"));
                 }
             }
         } else {

@@ -25,8 +25,9 @@ class Play {
         for (int y = here.y - 5; y <= here.y + 6; y++)
             for (int z = here.z - 3; z <= here.z + 3; z++)
                 for (int x = here.x - 3; x <= here.x + 3; x++) {
-                    auto t = x < 0 || z < 0 || x >= scene->side || z >= scene->side ? BlockType::Stone
-                                                                                    : scene->at(x, y, z);
+                    auto t = y > 300 || y < -256 || x < 0 || z < 0 || x >= scene->side || z >= scene->side
+                                 ? BlockType::Stone
+                                 : scene->at(x, y, z);
                     auto key = splitChunkPosition(splitBlockPosition({x, y, z}).chunk).region;
                     if (!ensureRegion(world, key))
                         return false;
@@ -43,34 +44,31 @@ class Play {
     PlayerBody body;
     PlayerPhysicsState physics;
     bool enter(Snapshot p) {
-        if (!p || p->step != 1)
+        if (!p || p->step != 1 || p->blocks.size() != 128 * 128 * 513 || p->columns.size() != 128 * 128)
             return false;
-        int best = INT_MAX;
         PlayerBody spawn;
-        for (int z = 1; z < p->side - 1; z++)
-            for (int x = 1; x < p->side - 1; x++) {
-                auto c = p->columns[x + z * p->side];
-                int y = c.height;
-                int d = (x - 64) * (x - 64) + (z - 64) * (z - 64);
-                if (d >= best || c.water > y || !isCollidableBlock(p->at(x, y, z)) ||
-                    p->at(x, y + 1, z) != BlockType::Air || p->at(x, y + 2, z) != BlockType::Air)
-                    continue;
-                best = d;
-                spawn.feet = {double(x), y + .5, double(z)};
-            }
-        if (best == INT_MAX)
-            return false;
+        const int cx = p->side / 2;
+        const auto c = p->columns[cx + p->side * cx];
+        spawn.feet = {double(cx), c.water + 3.5, double(cx)};
         body = spawn;
         physics = {};
+        setPlayerFlying(physics, true);
         scene = std::move(p);
         loaded = false;
         return sync();
     }
-    bool move(double x, double z, bool jump, bool swim, double dt) {
-        return scene && sync() &&
-               advancePlayerPhysics(world, body, physics, {x, 0, z}, jump, dt, CollisionDefaultCellLimit,
-                                    swim)
-                       .status == PlayerPhysicsStatus::Completed;
+    bool fly(double x, double y, double z, double dt) {
+        if (!scene || !std::isfinite(dt) || dt < 0)
+            return false;
+        const double speed = PlayerFlightSpeed / std::max(1., std::hypot(x, y, z));
+        // Two collision-checked flight steps preserve the runtime velocity limit.
+        for (int i = 0; i < 2; ++i) {
+            if (!sync() ||
+                advancePlayerPhysics(world, body, physics, {x * speed, y * speed, z * speed}, false, dt)
+                        .status != PlayerPhysicsStatus::Completed)
+                return false;
+        }
+        return true;
     }
 };
 } // namespace studio
