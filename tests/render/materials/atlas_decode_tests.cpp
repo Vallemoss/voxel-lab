@@ -31,16 +31,20 @@ int main(int argc,char** argv){
             assert(visible>n*n/2);
         }
         for(int layer=OreLayerBase;layer<OreLayerEnd;++layer){
-            int changed=0;
+            int changed=0,amber=0,cool=0;
             for(int i=0;i<n*n;++i){
                 const auto p=layers.begin()+4*(layer*n*n+i);
                 assert(p[3]==255);
                 if(!std::equal(p,p+3,layers.begin()+4*(3*n*n+i))){
-                    assert(i%n&&i%n!=n-1&&i/n&&i/n!=n-1);
+                    assert(std::min({i%n,n-1-i%n,i/n,n-1-i/n})>=n/8);
+                    amber+=p[0]>p[1]+50;
+                    cool+=p[2]>p[0]+8;
                     ++changed;
                 }
             }
-            assert(changed>n*n/2&&changed<=(n-2)*(n-2));
+            assert(changed>n*n/30&&changed<=9*n*n/16);
+            if(layer==70)assert(amber>n*n/20 && cool>0);
+            if(layer==71)assert(cool>n*n/16 && cool>amber);
         }
         for(int layer=0;layer<4;++layer){
             auto pixel=[&](int x,int y,int c){return layers[((layer*n+y)*n+x)*4+c];};
