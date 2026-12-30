@@ -109,17 +109,28 @@ void feedSpring(GeologyFields& f,const drainage::Headwater& h,SpringSize size,bo
  const int vent=2*(size.radius+2*f.springSize)+3;
  const double run=h.upstream-vent;
  if(run<0)return;
- const double side=std::abs(h.across-.8*std::sin(h.phase+.27*h.upstream));
+ const double across=h.across-.8*std::sin(h.phase+.27*h.upstream);
+ const double side=std::abs(across);
  const double length=7.+size.discharge+h.recharge/32;
  const double width=h.lithology==0?.75:1.2+.65*size.discharge+h.recharge/96.;
  const double dist=std::hypot(side/width,(run-.6*length)/(.48*length));
  const bool neck=f.springVent || (run<=length*.65 && side<=1.05);
  // Cover at least one dry neighbour even at the narrow, curved tip.
- if(side>width+3. || run>length+4)return;
+ // Class 1 represents a soluble bed. Two joint sets diverge from the
+ // saturated trunk and remain at least two cells wide at their tips.
+ const bool carbonate=catchments && h.lithology==1;
+ const double preferred=h.basin.aspect==0?1.:h.basin.aspect;
+ const double fork=std::max(0.,run-4.);
+ const double offset=across*preferred;
+ const bool joint=carbonate && run>=4 && run<=length &&
+     (std::abs(offset-.58*fork)<=1.1 ||
+      (run<=length*.9 && std::abs(offset+.49*fork)<=1.05));
+ if(side>(carbonate?std::max(width+3.,.58*fork+4.):width+3.) || run>length+4)return;
  f.sealY=h.table-12;
  f.sourceZone=true;
  if(run<=1 && !f.springVent)return;
- if(!neck && dist>1.)return;
+ if(!neck && dist>1. && !joint)return;
+ f.branch=joint && dist>1.;
  f.aquiferTop=h.table-(run<=1?1:2);
  if(catchments && run>1){
   // The saturated contact climbs inland. A continuous bottom interval

@@ -26,6 +26,8 @@ struct GeologyFields {
  int recharge=0;
  int aquiferTop=-300,aquiferBottom=-300;
  bool fractured=false;
+ bool branch=false,perched=false,seep=false,inlet=false,hanging=false;
+ int bar=0;
  int bankDistance=10000,coastDistance=10000;
  int sealY=256; // Lower bound of the rock shell around a waterfall.
  bool wetRock=false, springVent=false;

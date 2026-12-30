@@ -50,6 +50,7 @@ int main(int argc,char** argv){
     int lakes=0;
     int fractured=0,porous=0;
     int pools[3]{},surface[3]{};
+    int branches=0;
     int rising=0;
     int rechargeChanges=0;
     int maxDrop=0;
@@ -158,6 +159,12 @@ int main(int argc,char** argv){
                     for(int up=vent+2;up<=vent+21;++up)for(int side=-8;side<=8;++side){
                         int u=x+up*dx+side*dz,v=z+up*dz-side*dx;
                         auto col=sampleGeologyFields(settings,u,v);
+                        if(col.branch){
+                            if(!col.fractured || col.aquiferTop==-300)return 30;
+                            BlockType water;
+                            if(!sampleTerrainBlock(settings,{u,col.aquiferBottom,v},water)||!isWater(water))return 31;
+                            ++branches;
+                        }
                         if(col.aquiferTop==-300)continue;
                         if(col.aquiferTop>col.height-2 || col.aquiferTop<col.aquiferBottom)return 28;
                         highest=std::max(highest,col.aquiferTop);
@@ -201,6 +208,8 @@ int main(int argc,char** argv){
         if(!rechargeChanges)return 27;
         std::cout<<"rising head "<<rising<<std::endl;
         if(!rising)return 29;
+        std::cout<<"seam branch columns "<<branches<<std::endl;
+        if(!branches)return 32;
     }
     if(profile>=TerrainProfile::GeologyV8){
         std::cout<<"lake-fed "<<lakes<<std::endl;
