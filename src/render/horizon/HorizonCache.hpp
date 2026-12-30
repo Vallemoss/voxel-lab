@@ -10,7 +10,7 @@
 #include <set>
 using HorizonKey=std::array<int,2>;
 struct HorizonRequest {HorizonKey key;int step;};
-struct HorizonTile {HorizonMesh mesh;std::uint64_t serial=0,preparedRevision=0;};
+struct HorizonTile {HorizonMesh mesh;std::uint64_t serial=0,preparedRevision=0;std::size_t uploadedBytes=0;};
 struct HorizonCache {
  TerrainSettings settings;
  const TerrainRegionSet* source=nullptr;
@@ -21,6 +21,10 @@ struct HorizonCache {
  std::map<HorizonKey,HorizonTile> tiles;
  std::vector<HorizonRequest> queue;
  std::size_t cursor=0;
+ std::size_t spareBudget=0, spareBytes=0;
+ bool inView(HorizonKey k) const {
+  return !initialized || (std::abs(std::int64_t(k[0])-centerX)<=radius && std::abs(std::int64_t(k[1])-centerZ)<=radius);
+ }
 };
 bool requestHorizon(HorizonCache&,const TerrainSettings&,int centerChunkX,int centerChunkZ,int radius);
 enum class HorizonProgress {Pending,Ready,Failed};

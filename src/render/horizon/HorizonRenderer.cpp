@@ -68,8 +68,10 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  }else r.cameraUnderground=false;
  c.wantVolume=c.exactVoxels||r.cameraUnderground;
  const bool changed=c.wantVolume!=c.volumeMode||!c.initialized||c.centerX!=chunk.x||c.centerZ!=chunk.z||c.radius!=radius||c.settings.seed!=settings.seed||c.settings.profile!=settings.profile||c.settings.minimumSurfaceY!=settings.minimumSurfaceY||c.settings.maximumSurfaceY!=settings.maximumSurfaceY;
+ const auto previousRevision=c.revision;
+ c.spareBudget=c.exactVoxels?16u*1024*1024:0;
  if(!requestHorizon(c,settings,chunk.x,chunk.z,radius))return false;
- if(changed)for(auto it=r.horizonMeshes.begin();it!=r.horizonMeshes.end();) {
+ if(changed||previousRevision!=c.revision)for(auto it=r.horizonMeshes.begin();it!=r.horizonMeshes.end();) {
   if(!c.tiles.contains(it->first)){release(it->second);it=r.horizonMeshes.erase(it);}else ++it;
  }
  r.flight.clock+=std::max(0.,elapsedSeconds);
@@ -103,6 +105,7 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
   for(std::size_t i=first;i<c.cursor;++i){
    const auto key=c.queue[i].key;auto [it,inserted]=r.horizonMeshes.try_emplace(key);
    if(!upload(it->second,c.tiles.at(key))){if(inserted)r.horizonMeshes.erase(it);return false;}
+   c.tiles.at(key).uploadedBytes=it->second.bytes;
    if(!r.retainHorizonCpuPayload){auto& mesh=c.tiles.at(key).mesh;std::vector<HorizonVertex>{}.swap(mesh.vertices);std::vector<std::uint32_t>{}.swap(mesh.indices);}
   }
  }catch(const std::bad_alloc&){return false;}
@@ -129,6 +132,7 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  const double nearDistance=std::min({eye[0]-(double(detailedCenter.x)-1.0)*32+0.5,(double(detailedCenter.x)+1.0)*32-0.5-eye[0],eye[2]-(double(detailedCenter.z)-1.0)*32+0.5,(double(detailedCenter.z)+1.0)*32-0.5-eye[2]});
  const float limit=horizonFogLimit(radius,verifiedResidentHorizonCoverage(r.horizonCoverage),eye[0]-chunk.x*16.0,eye[2]-chunk.z*16.0,nearDistance,c.exactVoxels);
  r.flight.reset(radius);
+ if(c.spareBudget)r.flight.retention+=16;
  r.flight.oldest=0;
  r.flight.lastWait=0;
  for(auto i=first;i<c.cursor;++i){
@@ -152,6 +156,7 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
  glUniform3fv(r.detailMinLocation,1,r.detailedMin.data());glUniform3fv(r.detailMaxLocation,1,r.detailedMax.data());
  for(const auto& [key,tile]:r.horizonMeshes) {
   counters.horizonGpuBytes+=tile.bytes;
+  if(!r.horizon.inView(key))continue;
   if(publishedVolumeColumn(r,key))continue;
   Bounds3 bounds=tile.renderBounds;std::array<float,16> fallback;
   const float* model=tile.model.data();

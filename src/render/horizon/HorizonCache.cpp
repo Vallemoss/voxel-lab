@@ -47,8 +47,17 @@ bool requestHorizon(HorizonCache& c,const TerrainSettings& settings,int x,int z,
    auto rank=[&](auto k){int dx=k[0]-x,dz=k[1]-z;return std::tuple{std::max(std::abs(dx),std::abs(dz)),dx*dx+dz*dz,k};};
    return rank(a.key)<rank(b.key);
   });
+  c.spareBytes=0;
   if(changed){c.tiles.clear();c.dirty.clear();}
-  else for(auto it=c.tiles.begin();it!=c.tiles.end();)if(!inside(it->first,x,z,radius))it=c.tiles.erase(it);else ++it;
+  else for(auto it=c.tiles.begin();it!=c.tiles.end();){
+   if(inside(it->first,x,z,radius)){++it;continue;}
+   const auto bytes=it->second.uploadedBytes;
+   if(c.exactVoxels && c.radius==radius && !c.dirty.contains(it->first) &&
+      inside(it->first,x,z,radius+1) && bytes && bytes<=c.spareBudget-c.spareBytes){
+    c.spareBytes+=bytes;
+    ++it;
+   }else it=c.tiles.erase(it);
+  }
   for(auto it=c.dirty.begin();it!=c.dirty.end();)if(!inside(*it,x,z,radius))it=c.dirty.erase(it);else ++it;
   c.settings=settings;c.centerX=x;c.centerZ=z;c.radius=radius;c.coverage=-1;c.initialized=true;c.volumeMode=c.wantVolume;c.plannedExactVoxels=c.exactVoxels;
   c.queue.swap(queue);c.cursor=0;++c.revision;c.plannedEditRevision=c.editRevision;

@@ -30,6 +30,25 @@ int run(){
  assert(c.queue[5].key[0]<0);
  std::set<HorizonKey> unique;
  for(auto job:c.queue)assert(unique.insert(job.key).second);
+ HorizonCache spare;
+ spare.exactVoxels=true;
+ spare.spareBudget=25*1024;
+ TerrainSettings settings;
+ for(int i=0;i<=20;++i){
+    assert(requestHorizon(spare,settings,i%2,0,12));
+    assert(spare.queue.size()==(i==0?625:i==1?25:0));
+    for(auto job:spare.queue){
+        auto& tile=spare.tiles[job.key];
+        tile.mesh.step=1;
+        tile.uploadedBytes=1024;
+    }
+    assert(spare.spareBytes<=spare.spareBudget);
+ }
+ invalidateHorizon(spare,{13*16,0,0});
+ assert(requestHorizon(spare,settings,0,0,12));
+ assert(!spare.tiles.contains({13,0}));
+ assert(requestHorizon(spare,settings,0,0,16));
+ assert(!spare.spareBytes);
  return 0;
 }
 const bool registered=test_harness::add("flight_range_tests",run);
