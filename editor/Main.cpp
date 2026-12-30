@@ -269,16 +269,23 @@ void diagnostics(Maps &maps, Snapshot p) {
         }
         ui::TreePop();
     }
-    static bool noise = false;
+    static bool noise = false, hydro = false;
     static int line = 64;
     ui::TextDisabled("%s", tr("SURFACE", "SUPERFÍCIE"));
-    if (ui::RadioButton(tr("Height", "Altura"), !noise))
-        noise = false;
+    if (ui::RadioButton(tr("Height", "Altura"), !noise && !hydro))
+        noise = hydro = false;
     ui::SameLine();
-    if (ui::RadioButton(tr("Noise", "Ruído"), noise))
+    if (ui::RadioButton(tr("Noise", "Ruído"), noise && !hydro)){
         noise = true;
+        hydro = false;
+    }
+    ui::SameLine();
+    if(ui::RadioButton(tr("Water","Água"), hydro))
+        hydro = true;
     int row = line / p->step;
-    maps.refresh(p, row, noise);
+    maps.refresh(p, row, noise, hydro);
+    if(hydro)ui::TextWrapped("%s",tr("Gold: vent / Mint: lake / Violet: groundwater",
+                                    "Ouro: fonte / Menta: lago / Violeta: subsolo"));
     float w = std::max(1.f, std::min(ui::GetContentRegionAvail().x, 300.f));
     auto origin = ui::GetCursorScreenPos();
     ui::Image(ImTextureID(maps.surface), {w, w});
@@ -293,6 +300,10 @@ void diagnostics(Maps &maps, Snapshot p) {
         ui::SetTooltip("%s\nX %d   Y %d   Z %d   /   %+d\nT %d    H %d    C %d",
                        p->recipe.zones[c.zone].label.c_str(), p->recipe.x - 64 + x * p->step, c.height,
                        p->recipe.z - 64 + z * p->step, c.noise, c.heat, c.humidity, c.inland);
+        if(hydro && c.aquiferTop!=-300)
+            ui::SetTooltip("X %d   Z %d\n%s   Y %d .. %d",p->recipe.x-64+x*p->step,p->recipe.z-64+z*p->step,
+                           c.fractured?tr("Fracture","Fratura"):tr("Porous layer","Camada porosa"),
+                           c.aquiferBottom,c.aquiferTop);
         if (ui::IsMouseDown(0))
             line = z * p->step;
     }

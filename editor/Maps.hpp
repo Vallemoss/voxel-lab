@@ -12,7 +12,7 @@ struct Maps {
     GLuint surface = 0, cut = 0;
     Snapshot source;
     int row = -1;
-    bool noise = false;
+    bool noise = false, hydrology = false;
     ~Maps() {
         glDeleteTextures(1, &surface);
         glDeleteTextures(1, &cut);
@@ -23,6 +23,7 @@ struct Maps {
             return {156, 191, 76};
         case BlockType::Sand:
             return {236, 198, 123};
+        case BlockType::WaterFalling:
         case BlockType::Water:
             return {44, 155, 193};
         case BlockType::Dirt:
@@ -43,11 +44,19 @@ struct Maps {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, w, h, 0, GL_RGB, GL_UNSIGNED_BYTE, data.data());
     }
-    void refresh(Snapshot p, int z, bool field) {
+    void refresh(Snapshot p, int z, bool field, bool water) {
         int n = p->side;
-        if (source != p || noise != field) {
+        if (source != p || noise != field || hydrology != water) {
             std::vector<RGB> pixels;
             for (auto c : p->columns) {
+                if(water){
+                    if(c.vent)pixels.push_back({255,199,98});
+                    else if(c.lake)pixels.push_back({64,237,218});
+                    else if(c.aquiferTop!=-300)pixels.push_back({181,139,255});
+                    else if(c.water>c.height)pixels.push_back(color(BlockType::Water));
+                    else pixels.push_back({32,53,53});
+                    continue;
+                }
                 float t = field ? std::clamp(.5f + c.noise / 24.f, 0.f, 1.f)
                                 : float(c.height - p->low) / std::max(1, p->high - p->low);
                 auto channel = [&](int a, int b) { return static_cast<unsigned char>(a + (b - a) * t); };
@@ -57,6 +66,7 @@ struct Maps {
             }
             upload(surface, n, n, pixels);
             noise = field;
+            hydrology = water;
         }
         if (source != p || row != z) {
             std::vector<RGB> pixels;

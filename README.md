@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.265](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Expose lake and groundwater settings in World Studio.
+World milestone [3.266](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Map source types and aquifer sections in the editor.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

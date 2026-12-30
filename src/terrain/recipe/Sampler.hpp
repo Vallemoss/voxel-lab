@@ -13,6 +13,7 @@ struct Column {
     std::array<int, 3> weights{};
     OakColumn oak{};
     int aquiferTop=-300,aquiferBottom=-300;
+    bool lake=false, fractured=false;
     bool vent=false, wetRock=false;
     int fallBase=-300,recess=-300,sealY=256;
     bool operator==(const Column &) const = default;

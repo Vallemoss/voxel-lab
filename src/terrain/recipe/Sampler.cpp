@@ -79,6 +79,8 @@ static Column groundColumn(const Recipe &r, int x, int z) {
         if(!f.ocean && edge>=0 && edge<3)c.sealY=std::min(c.sealY,f.waterY-r.depth-3);
         c.fallBase=f.fallBase;
         c.recess=f.recess;
+        c.lake=f.lake;
+        c.fractured=f.fractured;
         c.vent=f.springVent;
         c.aquiferTop=f.aquiferTop;
         c.aquiferBottom=f.aquiferBottom;
