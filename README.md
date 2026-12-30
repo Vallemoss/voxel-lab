@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Watershed milestone [3.232](https://github.com/Vallemoss/voxel-lab/wiki/Coastal-Drainage) - Register six additional canopy and rock tiles.
+Watershed milestone [3.233](https://github.com/Vallemoss/voxel-lab/wiki/Coastal-Drainage) - Replace gravel with river pebbles and match cobble to stone.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

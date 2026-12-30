@@ -4,6 +4,7 @@
 
 #include "render/materials/Atlas.hpp"
 #include "render/geometry/PackedVertex.hpp"
+#include "render/materials/BlockMaterials.hpp"
 #include <cassert>
 #include <algorithm>
 #include <string>
@@ -15,6 +16,12 @@ int main(int argc,char** argv){
         const int n=pair.second;
         assert(loadAtlasLayers(path.c_str(),n,layers));
         assert(layers.size()==std::size_t(AtlasActiveLayers*n*n*4));
+        static_assert(blockFaceLayer(BlockType::Gravel,2)==5);
+        for(int c=0;c<3;c++){
+            int drift=0;
+            for(int i=0;i<n*n;i++)drift+=layers[4*(12*n*n+i)+c]-layers[4*(3*n*n+i)+c];
+            assert(std::abs(drift)<2*n*n);
+        }
         int gaps=0;
         for(int i=0;i<n*n;++i)gaps+=layers[4*(8*n*n+i)+3]==0;
         assert(gaps>0 && gaps<n*n/4);
