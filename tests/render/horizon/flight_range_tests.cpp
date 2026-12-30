@@ -18,6 +18,18 @@ int run(){
     f.exclude({-1,-1},-.5,-.5);
     for(float d:f.ready) assert(d==.25f);
  }
+ HorizonCache c;
+ c.revision=1;
+ for(int i=-10;i<=10;++i)c.queue.push_back({{i,0},1});
+ f.heading={1,0};
+ f.prioritize(c);
+ assert(c.queue[0].key[0]==0 && c.queue[5].key[0]>0);
+ c.cursor=5;
+ f.heading={-1,0};
+ f.prioritize(c);
+ assert(c.queue[5].key[0]<0);
+ std::set<HorizonKey> unique;
+ for(auto job:c.queue)assert(unique.insert(job.key).second);
  return 0;
 }
 const bool registered=test_harness::add("flight_range_tests",run);

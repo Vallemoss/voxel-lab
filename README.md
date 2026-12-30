@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Flight milestone [3.222](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) — Flight captures distinguish requested distance from unfinished columns on each axis.
+Flight milestone [3.223](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) — Nearby geometry leads the flight queue, with age and rear-view service for pending columns.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

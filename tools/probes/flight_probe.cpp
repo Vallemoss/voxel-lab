@@ -96,7 +96,7 @@ int main(int argc,char** argv){
     LocalLighting light;
     std::ofstream log(out/"flight.csv");
     log<<"# "<<sessionFileSignature(argv[1])<<" radius="<<radius<<" night_torch="<<nightTorch<<" gpu="<<glGetString(GL_RENDERER)<<"\n";
-    log<<"pass,frame,x,y,z,yaw,pitch,fov,coverage,far_pending,native_pending,roof_pending,light_ms,host_ms,triangles,source_ms,roof_ms,compose_ms,upload_ms,worker_ms,completion_ms,native_hits,view_blocks,prefetch_blocks,retention_blocks,ready_px,ready_nx,ready_pz,ready_nz\n";
+    log<<"pass,frame,x,y,z,yaw,pitch,fov,coverage,far_pending,native_pending,roof_pending,light_ms,host_ms,triangles,source_ms,roof_ms,compose_ms,upload_ms,worker_ms,completion_ms,native_hits,view_blocks,prefetch_blocks,retention_blocks,ready_px,ready_nx,ready_pz,ready_nz,oldest_s,ready_batch_max_s,cancelled,stale\n";
     CameraState camera;
     std::ofstream audit(out/"pixels.csv");
     audit<<"pass,frame,dark_pixels,native_dark,distant_dark,roof_unlit,depth_missing\n";
@@ -107,6 +107,8 @@ int main(int argc,char** argv){
         auto q=worldToRenderPoint(eye);camera.position={q[0],q[1],q[2]};
         camera.yawDegrees=float(p.yaw);camera.pitchDegrees=float(p.pitch);r.verticalFovDegrees=float(p.fov);
         assert(updateVolumeRenderer(r,source,center,eye,8,1));
+        const auto look=cameraForward(camera);
+        r.flight.heading={look.x,look.z};
         assert(updateHorizonRenderer(r,settings,center,eye,radius,8,1./60));
         auto t=Clock::now();
         assert(light.updateAsync(r,source.active,&source,eye,nightTorch,false,1./60));
@@ -120,6 +122,7 @@ int main(int argc,char** argv){
            <<std::max(0.,light.lastFieldMilliseconds-light.lastSourceMilliseconds)<<','<<light.lastUploadMilliseconds<<','
            <<light.lastWorkerMilliseconds<<','<<1000*light.completionSeconds<<','<<light.lastNativeHits<<','<<r.flight.view<<','<<r.flight.prefetch<<','<<r.flight.retention;
         for(float d:r.flight.ready)log<<','<<d;
+        log<<','<<r.flight.oldest<<','<<r.flight.lastWait<<','<<r.horizonCancelledJobs<<','<<r.horizonStaleJobs;
         log<<'\n';
         if(pass>=0&&(i%30==0||i==65||i==int(route.size())-2)){
             const auto base=out/(std::to_string(pass)+"-"+std::to_string(i));

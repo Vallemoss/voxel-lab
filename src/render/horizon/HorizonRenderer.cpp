@@ -72,6 +72,8 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  if(changed)for(auto it=r.horizonMeshes.begin();it!=r.horizonMeshes.end();) {
   if(!c.tiles.contains(it->first)){release(it->second);it=r.horizonMeshes.erase(it);}else ++it;
  }
+ r.flight.clock+=std::max(0.,elapsedSeconds);
+ if(c.exactVoxels) r.flight.prioritize(c);
  const auto first=c.cursor;
  if(r.asyncHorizonEnabled){
   try{
@@ -127,6 +129,13 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  const double nearDistance=std::min({eye[0]-(double(detailedCenter.x)-1.0)*32+0.5,(double(detailedCenter.x)+1.0)*32-0.5-eye[0],eye[2]-(double(detailedCenter.z)-1.0)*32+0.5,(double(detailedCenter.z)+1.0)*32-0.5-eye[2]});
  const float limit=horizonFogLimit(radius,verifiedResidentHorizonCoverage(r.horizonCoverage),eye[0]-chunk.x*16.0,eye[2]-chunk.z*16.0,nearDistance,c.exactVoxels);
  r.flight.reset(radius);
+ r.flight.oldest=0;
+ r.flight.lastWait=0;
+ for(auto i=first;i<c.cursor;++i){
+  auto entry=r.flight.since.extract(c.queue[i].key);
+  if(entry)r.flight.lastWait=std::max(r.flight.lastWait,r.flight.clock-entry.mapped());
+ }
+ for(const auto& item:r.flight.since)r.flight.oldest=std::max(r.flight.oldest,r.flight.clock-item.second);
  if(c.exactVoxels){
   for(auto i=c.cursor;i<c.queue.size();++i){
    const auto key=c.queue[i].key;

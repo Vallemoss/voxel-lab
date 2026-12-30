@@ -580,6 +580,7 @@ int main(int argc,char* argv[]) {
         if(terrain&&hasSignedTerrain(terrainSettings.profile)&&!updateVolumeRenderer(renderer,stream.regions,stream.center,view.eye,liveBudget.nativeSlices,NativeLiveBudgetMilliseconds)){applicationFailed=true;break;}
         stage(4);
         if(terrain){renderer.horizon.source=&stream.regions;renderer.horizon.exactVoxels=true;renderer.retainHorizonCpuPayload=false;renderer.asyncHorizonEnabled=true;}
+        renderer.flight.heading={forward.x,forward.z};
         if(terrain && !updateHorizonRenderer(renderer,terrainSettings,stream.center,view.eye,input.viewDistance,liveBudget.horizonJobs,input.frameSeconds)) {
             std::cerr << "Failed to prepare distant terrain\n";applicationFailed=true;break;
         }
