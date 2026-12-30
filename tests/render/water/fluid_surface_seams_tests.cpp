@@ -13,7 +13,7 @@ int run(){
  auto first=buildFluidSurface(source,{0,0,0}),next=buildFluidSurface(source,{1,0,0});
  assert(first.ready&&next.ready&&first.waterIndices==30&&next.waterIndices==30);
  assert(setBlock(source.active,14,5,8,BlockType::Stone));first=buildFluidSurface(source,{0,0,0});assert(first.waterIndices==24);
- assert(setBlock(source.active,15,6,8,BlockType::Lava));first=buildFluidSurface(source,{0,0,0});assert(first.waterIndices==18&&first.lavaIndices==36);
+ assert(setBlock(source.active,15,6,8,BlockType::Lava));first=buildFluidSurface(source,{0,0,0});assert(first.waterIndices==24&&first.lavaIndices==36);
  for(auto index:first.indices)assert(index<first.vertices.size());
 return 0;
 }

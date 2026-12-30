@@ -4,7 +4,7 @@
 
 #include "FluidSurface.hpp"
 #include "render/materials/BlockMaterials.hpp"
-#include "world/Fluid.hpp"
+#include "render/water/FluidFace.hpp"
 #include <algorithm>
 #include <map>
 namespace {
@@ -45,7 +45,7 @@ FluidMeshData buildFluidSurface(const TerrainRegionSet& source,GridPosition key,
    for(unsigned n=0;n<6;++n){
     auto d=Steps[n+1];int nx=x+d.x,ny=y+d.y,nz=z+d.z;
     auto neighbor=isInsideChunk(nx,ny,nz)?getChunkBlock(chunks[0],nx,ny,nz):getChunkBlock(chunks[n+1],(nx+16)%16,(ny+16)%16,(nz+16)%16);
-    if(isOpaqueFullCube(neighbor))continue;
+    if(occludesFluidFace(cell,neighbor,n,height))continue;
     const bool same=type==BlockType::Water?isWater(neighbor):neighbor==type;
     if(same){
      if(n==2||n==3||type==BlockType::Lava)continue;
@@ -61,8 +61,6 @@ FluidMeshData buildFluidSurface(const TerrainRegionSet& source,GridPosition key,
      if(otherHeight>=height)continue;
      face(result,x,y,z,n,cell,height,otherHeight);continue;
     }
-    // Water/lava contact is owned by lava, avoiding coplanar duplicate interfaces.
-    if(type==BlockType::Water&&neighbor==BlockType::Lava)continue;
     face(result,x,y,z,n,cell,height);
    }
   }

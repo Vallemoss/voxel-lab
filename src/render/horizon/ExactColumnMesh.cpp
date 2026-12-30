@@ -6,7 +6,7 @@
 #include "CaveColumnCache.hpp"
 #include "render/materials/BlockMaterials.hpp"
 #include "terrain/TerrainRegions.hpp"
-#include "world/Fluid.hpp"
+#include "render/water/FluidFace.hpp"
 #include <algorithm>
 #include <array>
 #include <climits>
@@ -108,7 +108,7 @@ HorizonMesh meshExactCells(HorizonMesh mesh,const std::vector<BlockType>& cells)
   const auto type=at(x,y,z);if(!isFluid(type))continue;
   const float height=float(fluidHeight(type,at(x,y+1,z)));
   for(unsigned normal=0;normal<6;++normal){const auto d=delta[normal];const auto neighbor=at(x+d[0],y+d[1],z+d[2]);
-   if(isOpaqueFullCube(neighbor)||(isWater(type)&&neighbor==BlockType::Lava))continue;
+   if(occludesFluidFace(type,neighbor,normal,height))continue;
    float low=0;const bool same=isWater(type)?isWater(neighbor):neighbor==type;
    if(same){if(normal==2||normal==3||type==BlockType::Lava)continue;low=float(fluidHeight(neighbor,at(x+d[0],y+1,z+d[2])));if(low>=height)continue;}
    quad(mesh,normal,blockFaceLayer(type,normal),x-.5f,x+.5f,y-.5f+low,y-.5f+height,z-.5f,z+.5f,direct(x,y,z,normal));

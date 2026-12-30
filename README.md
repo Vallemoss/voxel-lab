@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.244](https://github.com/Vallemoss/voxel-lab/wiki/Canopies-and-Springs) - Connect tributaries to hillside springs in Geology V5.
+World milestone [3.245](https://github.com/Vallemoss/voxel-lab/wiki/Canopies-and-Springs) - Keep recessed water surfaces visible under ceilings.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
