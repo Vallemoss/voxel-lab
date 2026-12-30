@@ -3,21 +3,25 @@
 
 #pragma once
 #include "Drainage.hpp"
+#include "Springs.hpp"
 #include "NoiseFields.hpp"
 #include <vector>
 
 namespace drainage {
+// Minimum uncut relief under the crest, its shoulders and the source.
+int rockSupport(unsigned seed,int x,int z,int table);
 // Local coordinates relative to a source. Upstream is positive.
 struct Headwater {
     double across=0, upstream=0, phase=0;
     int table=0;
     bool nearby=false;
-    int rise=0,rock=0;
+    int rise=0,rock=0,support=0;
 };
+int shoulderRise(const Headwater&,const SpringRules&,double bank);
 struct Sample {
     Headwater head;
     double bank=128, center=128;
-    int seaDistance=0, water=0;
+    int seaDistance=0, water=0, shoulder=0;
     unsigned tested=0;
 };
 
@@ -27,7 +31,7 @@ struct Chart {
     static constexpr int bin=128, side=span/bin;
     struct Reach {double x,z,dx,dz,inverse,r,dr;};
     std::array<std::vector<Reach>,side*side> bins;
-    struct Spring {double x, phase; int z,rise,rock;};
+    struct Spring {double x, phase; int z,rise,rock,support;};
     std::array<std::vector<Spring>,side*side> springs;
     unsigned rotation=0;
     static int cell(double p){return std::clamp(int((p+half)/bin),0,side-1);}
@@ -39,9 +43,9 @@ struct Chart {
         for(int i=0;i<net.count;i++){
             auto c=net.streams[i];
             const double sx=net.center(i,c.start);
-            // A single slope and lithology sample drives the entire spring.
-            const auto point=[&](int up){
-                int a=int(std::round(sx)),b=c.start-up;
+            // Preserve the original toe and lip measurements for legacy saves.
+            const auto point=[&](int up,int sideOffset=0){
+                int a=int(std::round(sx))+sideOffset,b=c.start-up;
                 for(unsigned r=0;r<rotation;++r){int temp=a;a=-b;b=temp;}
                 return std::array<int,2>{int(std::int64_t(tx)*span+a),int(std::int64_t(tz)*span+b)};
             };
@@ -52,9 +56,15 @@ struct Chart {
             };
             const int rise=relief(lip)-relief(toe);
             const int rock=gradientNoise2D(seed^0x831c1u,lip[0],lip[1],768)*3/NoiseOne;
-            for(int j=cell(c.start-32);j<=cell(c.start+32);++j)
-                for(int k=cell(sx-32);k<=cell(sx+32);++k)
-                    springs[j*side+k].push_back({sx,c.phase,c.start,rise,rock});
+            // Evaluate once per source. A neighboring peak alone cannot support a fall.
+            int support=200;
+            for(int up:{5,18,25})for(int offset:{-7,0,7}){
+                const auto p=point(up,offset);
+                support=std::min(support,rockSupport(seed,p[0],p[1],cascadeLevel(c.start)));
+            }
+            for(int j=cell(c.start-96);j<=cell(c.start+96);++j)
+                for(int k=cell(sx-96);k<=cell(sx+96);++k)
+                    springs[j*side+k].push_back({sx,c.phase,c.start,rise,rock,support});
             for(int z=c.start;z<c.end;z+=8){
                 int next=std::min(z+8,c.end);
                 double x=net.center(i,z), to=net.center(i,next);
@@ -67,18 +77,9 @@ struct Chart {
         }
     }
 
-    Sample evaluate(int x,int z,bool headwaters=false) const {
+    Sample evaluate(int x,int z,bool headwaters=false,const SpringRules* rules=nullptr) const {
         Sample s;
         s.water=level(z);
-        if(headwaters){
-            double best=32.*32.;
-            for(const auto& source:springs[cell(z)*side+cell(x)]){
-                double u=x-source.x,v=source.z-z,d2=u*u+v*v;
-                if(d2>=best)continue;
-                best=d2;
-                s.head={u,v,source.phase,level(source.z),true,source.rise,source.rock};
-            }
-        }
         for(const auto& a:bins[cell(z)*side+cell(x)]){
             ++s.tested;
             double u=x-a.x,v=z-a.z;
@@ -90,11 +91,23 @@ struct Chart {
             s.bank=std::min(s.bank,d-a.r-t*a.dr);
             s.center=std::min(s.center,d);
         }
+        if(headwaters){
+            double best=32.*32.;
+            for(const auto& source:springs[cell(z)*side+cell(x)]){
+                double u=x-source.x,v=source.z-z,d2=u*u+v*v;
+                if(d2>=96.*96.)continue;
+                Headwater h{u,v,source.phase,rules?cascadeLevel(source.z):level(source.z),
+                            true,source.rise,source.rock,source.support};
+                // Only the nearest vent owns water, but every slope contributes.
+                if(rules && s.bank>0)s.shoulder=std::max(s.shoulder,shoulderRise(h,*rules,s.bank));
+                if(d2<best){best=d2;s.head=h;}
+            }
+        }
         return s;
     }
 };
 
-inline Sample sample(unsigned seed,int x,int z,bool headwaters=false){
+inline Sample sample(unsigned seed,int x,int z,bool headwaters=false,const SpringRules* rules=nullptr){
     auto tile=[](int a){return int(std::floor((double(a)+half)/span));};
     int tx=tile(x),tz=tile(z);
     int u=int(x-std::int64_t(tx)*span),v=int(z-std::int64_t(tz)*span);
@@ -108,7 +121,8 @@ inline Sample sample(unsigned seed,int x,int z,bool headwaters=false){
         e.seed=seed;e.x=tx;e.z=tz;e.valid=true;
     }
     for(unsigned i=0;i<e.chart.rotation;++i){int tmp=u;u=v;v=-tmp;}
-    auto result=e.chart.evaluate(u,v,headwaters);
+    auto result=e.chart.evaluate(u,v,headwaters,rules);
+    if(rules)result.water=cascadeLevel(v);
     int coast=(gradientNoise2D(seed^0x71dd1u,x,z,512)-32768)/174
              +(gradientNoise2D(seed^0x2ab76u,x,z,112)-32768)/850;
     // The open shelf wraps every island. All tile edges meet in deep water.

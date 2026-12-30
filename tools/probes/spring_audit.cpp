@@ -4,7 +4,11 @@
 #include "terrain/CoastalChart.hpp"
 #include "terrain/GeologyFields.hpp"
 #include <iostream>
-int main(){
+#include <string_view>
+int main(int argc,char** argv){
+    if(argc>2 || (argc==2 && std::string_view(argv[1])!="--legacy"))return 13;
+    const auto profile=argc==2?TerrainProfile::GeologyV6:TerrainProfile::GeologyV7;
+    int maxDrop=0;
     int eligible=0;int kinds[5]{};
     bool shown[5]{};
     int counts[3][3]{};
@@ -15,15 +19,21 @@ int main(){
             int z=net.streams[i].start;
             int x=int(std::round(net.center(i,z)));
             for(unsigned j=0;j<net.rotation;++j){int t=x;x=-z;z=t;}
-            auto f=sampleGeologyFields(terrainPreset(TerrainProfile::GeologyV6,seed),x,z);
+            auto f=sampleGeologyFields(terrainPreset(profile,seed),x,z);
             if(f.springSize<0||f.height>=f.waterY)return 1;
             int dx=0,dz=-1;
             for(unsigned j=0;j<net.rotation;++j){int t=dx;dx=-dz;dz=t;}
-            auto lip=sampleGeologyFields(terrainPreset(TerrainProfile::GeologyV6,seed),x+dx*6,z+dz*6);
+            auto lip=sampleGeologyFields(terrainPreset(profile,seed),x+dx*6,z+dz*6);
             if(lip.fallKind && !shown[lip.fallKind]){
                 std::cout<<"site "<<lip.fallKind<<" seed "<<seed<<" x "<<x+dx*6
                          <<" z "<<z+dz*6<<" base "<<f.waterY<<std::endl;
                 shown[lip.fallKind]=true;
+            }
+            if(lip.fallKind && profile==TerrainProfile::GeologyV7){
+                auto support=drainage::sample(seed,x,z,true).head.support;
+                if(support<24)return 14;
+                auto vent=sampleGeologyFields(terrainPreset(profile,seed),x+dx*18,z+dz*18);
+                if(!vent.springVent || vent.waterY>f.waterY+support)return 15;
             }
             if(!index)continue;
             eligible+=lip.fallKind!=0;
@@ -32,18 +42,18 @@ int main(){
             if(lip.fallKind){
                 int previous=f.waterY;
                 int curtains=0;
-                auto s=terrainPreset(TerrainProfile::GeologyV6,seed);
+                auto s=terrainPreset(profile,seed);
                 for(int up=0;up<=18;++up){
                     int u=x+up*dx,v=z+up*dz;
                     auto field=sampleGeologyFields(s,u,v);
-                    std::array<BlockType,24> cells;
+                    std::array<BlockType,52> cells;
                     if(!sampleTerrainRange(s,u,v,f.waterY,cells))return 3;
-                    for(int k=0;k<24;++k){
+                    for(int k=0;k<52;++k){
                         BlockType b;
                         if(!sampleTerrainBlock(s,{u,f.waterY+k,v},b)||cells[k]!=b)return 4;
                     }
                     const int index=field.waterY-f.waterY;
-                    if(index<0||index>=24||!isWater(cells[index])){
+                    if(index<0||index>=52||!isWater(cells[index])){
                         std::cerr<<"broken source "<<seed<<" "<<i<<" "<<up<<" "<<index<<std::endl;
                         return 5;
                     }
@@ -61,11 +71,12 @@ int main(){
                     }
                     if(up==7 && (cells[2]==BlockType::Air)!=(lip.fallKind==1))return 7;
                 }
+                maxDrop=std::max(maxDrop,previous-f.waterY);
                 if(curtains!=(lip.fallKind==3?3:1))return 10;
             }else{
                 // Follow face-adjacent wet intervals uphill from the river.
                 // No diagonal jumps or upward flow towards the outlet.
-                const auto settings=terrainPreset(TerrainProfile::GeologyV6,seed);
+                const auto settings=terrainPreset(profile,seed);
                 bool reached=false;
                 bool visited[17][17]{};
                 std::vector<std::array<int,3>> open{{0,0,f.waterY}};
@@ -94,7 +105,8 @@ int main(){
         std::cout<<"kind "<<i<<": "<<kinds[i]<<std::endl;
         if(!kinds[i])return 11;
     }
-    std::cerr<<"selected falls "<<eligible<<std::endl;
+    std::cout<<"tallest "<<maxDrop<<std::endl;
+    std::cout<<"selected falls "<<eligible<<std::endl;
     std::cout<<"province,small,medium,large\n";
     for(int i=0;i<3;++i)std::cout<<i<<','<<counts[i][0]<<','<<counts[i][1]<<','<<counts[i][2]<<'\n';
 }

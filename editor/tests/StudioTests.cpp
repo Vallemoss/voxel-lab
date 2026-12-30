@@ -33,13 +33,52 @@ int main() {
         for(int y=-20;y<80;++y)
             assert(preview->at(64+x,y,64+z)==coastalStudy.block(x,y,z));
     assert(column(coast,2047,0).water==0);
+    // Reproduce the authored Vale das Nascentes coast without relying on a local file.
+    Recipe shore;
+    shore.schema=4;
+    shore.relief=40;
+    shore.bend=41;
+    shore.depth=17;
+    shore.threshold=42;
+    shore.roof=18;
+    shore.surface={{1,193,69},{2,372,43},{3,65,38}};
+    shore.caves={{1,384,99},{2,12,66},{3,486,53}};
+    shore.temperature=82;
+    shore.moisture=94;
+    shore.continental=9;
+    shore.erosion=44;
+    shore.rock=107;
+    shore.arch=64;
+    shore.lake=31;
+    shore.width=9;
+    shore.curve={4,-12,20};
+    shore.zones[1].lift=6;
+    shore.zones[2].lift=18;
+    auto beach=generate(shore,false);
+    assert(beach && beach->wet==8786);
+    for(int z=0;z<127;++z)for(int x=0;x<127;++x){
+        const int i=x+128*z;
+        const auto& a=beach->columns[i];
+        assert(a.height>=0 || a.water==0);
+        for(int offset:{1,128}){
+            const auto& b=beach->columns[i+offset];
+            assert(std::abs(a.height-b.height)<=4);
+            if((a.water>a.height)!=(b.water>b.height))
+                assert(std::abs(a.height-b.height)<=2);
+        }
+    }
     Recipe springs=coast;
     springs.springs.shape=4;
     springs.springs.grade=75;
+    springs.springs.height=48;
     springs.springs.fallChance=100;
     springs.springs.sizes[0].weight=0;
     springs.springs.sizes[1].weight=0;
     assert(springs.springs.select(12)==2);
+    for(const auto& [x,z]:{std::pair{-468,-926},std::pair{-428,-795}}){
+        auto low=sampleGeologyFields(1337,x,z,true,true,true,true,&springs.springs);
+        assert(low.sourceZone && !low.fallKind);
+    }
     assert(save("springs.vls",springs)&&load("springs.vls",restored)&&restored==springs);
     // Exercise the authored presets at one eligible vent, independent of spawn.
     drainage::Network network(springs.seed);

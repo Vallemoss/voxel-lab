@@ -16,6 +16,16 @@ namespace {int run(){
  assert(setBlock(world,28,1,16,BlockType::Water));simulation.notify({28,1,16});for(int i=0;i<40;++i)simulation.advance(world,.25,4096);assert(world.regions.size()==1);
  WaterSimulation conversion;assert(setBlock(world,16,1,16,BlockType::Water)&&setBlock(world,18,1,16,BlockType::Water));conversion.notify({17,1,16});for(int i=0;i<10;++i)conversion.advance(world,.25,4096);assert(getBlock(world,17,1,16)==BlockType::Water);
  conversion.notify({INT32_MAX,INT32_MIN,0});auto before=conversion.queued();assert(conversion.advance(world,-1).processed==0&&conversion.queued()==before);
+ // A one-cell hole in a deep pool still refills when all four sides feed it.
+ World pool;
+ assert(ensureRegion(pool,{0,0,0}));
+ for(int z=0;z<32;++z)for(int x=0;x<32;++x)for(int y=0;y<2;++y)
+  assert(setBlock(pool,x,y,z,BlockType::Water));
+ assert(setBlock(pool,16,1,16,BlockType::Air));
+ WaterSimulation fill;
+ fill.notify({16,1,16});
+ fill.advance(pool,.25,4096);
+ assert(getBlock(pool,16,1,16)==BlockType::Water);
  // Negative seam. Wake the missing target without another source edit.
  World edge;
  assert(ensureRegion(edge,{0,0,0}));

@@ -12,6 +12,14 @@ constexpr int span=4096, half=span/2;
 constexpr int seaReach=1300;
 constexpr int level(int z){return std::max(0,seaReach-z)/68;}
 
+// Keep every confluence on one datum. Group the original three unit drops
+// into a short riffle separated by longer reaches of quiet water.
+constexpr int cascadeLevel(int z){
+    const int run=std::max(0,seaReach-z);
+    const int tail=run%204;
+    return (run/204)*3+(tail>=196)+(tail>=200);
+}
+
 struct Channel {
     int start, end, parent;
     double extent, phase, width;

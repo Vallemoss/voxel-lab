@@ -55,7 +55,14 @@ static Column groundColumn(const Recipe &r, int x, int z) {
         const int edge=f.bankDistance+14-w;
         int blend=std::clamp(edge,0,32);
         if(f.ocean||f.wetRock||f.springVent||f.sourceZone)blend=0;
+        // Fade authored erosion and uplift to zero at the actual warped shoreline.
+        const int coast=std::clamp(f.coastDistance,0,80);
+        blend=blend*coast*coast*(240-2*coast)/(80*80*80);
         int floor=f.height+(y-f.height)*blend/32;
+        if(!f.ocean && !f.drainageCandidate && edge>=0){
+            floor=std::max(floor,std::min(0,(96-f.coastDistance)/3));
+            if(!f.sourceZone && edge<4)floor=std::max(floor,f.waterY+1);
+        }
         if(!f.sourceZone&&!f.ocean&&!f.wetRock&&!f.springVent && edge<0)
             floor=std::min(floor,f.waterY-std::max(1,r.depth+std::min(0,-edge-3)));
         if(!f.sourceZone&&f.drainageCandidate&&!f.ocean&&!f.wetRock&&!f.springVent)
@@ -65,6 +72,8 @@ static Column groundColumn(const Recipe &r, int x, int z) {
         if(edge<0&&!f.springVent&&!f.sourceZone)top=std::max(top,f.waterY);
         Column c{floor,top,sum/32768,f.highlandWeight,(soil+total/2)/std::max(total,1),
                  heat,humidity,inland,dominant,weights};
+        c.sealY=f.sealY;
+        if(!f.ocean && edge>=0 && edge<3)c.sealY=std::min(c.sealY,f.waterY-r.depth-3);
         c.fallBase=f.fallBase;
         c.recess=f.recess;
         c.vent=f.springVent;
@@ -163,7 +172,7 @@ BlockType cell(const Recipe &r, Column c, int x, int y, int z) {
     const int reach =
         (r.arch && c.height == c.water && c.height > 38) ? std::min(100, r.arch * (c.height - 38) / 50) : 0;
     const int roof = std::max(1, r.roof - (r.roof - 1) * reach / 100);
-    if (d >= roof && y > -256) {
+    if (d >= roof && y > -256 && y < c.sealY) {
         int density = 0;
         for (auto &o : r.caves)
             if (o.enabled && o.amplitude)

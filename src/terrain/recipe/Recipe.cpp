@@ -148,7 +148,7 @@ static bool labelValid(const std::string &s) {
 }
 bool valid(const Recipe &r) {
     const auto& a=r.springs;
-    if(a.fallChance<0||a.fallChance>100||a.grade<0||a.grade>150||a.height<4||a.height>18||
+    if(a.fallChance<0||a.fallChance>100||a.grade<0||a.grade>150||a.height<4||a.height>48||
         a.width<1||a.width>4||a.ledge<1||a.ledge>3||a.plunge<2||a.plunge>7||a.shape<0||a.shape>4)return false;
     for(auto s:r.springs.sizes)
         if(s.weight<0||s.weight>100||s.discharge<1||s.discharge>6||

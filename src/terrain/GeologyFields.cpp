@@ -15,8 +15,28 @@ std::uint32_t mix(std::uint32_t n){n^=n>>16;n*=0x7feb352du;n^=n>>15;n*=0x846ca68
 std::uint32_t hash(std::uint32_t seed,std::int64_t x,std::int64_t z){return mix(seed^mix(std::uint32_t(x))^mix(std::uint32_t(z)+0xb71ad23u));}
 int smooth(int t){t=std::clamp(t,0,256);return t*t*(768-2*t)/(256*256);}
 
+GeologyFields upland(unsigned seed,int x,int z,bool refined,bool modern){
+ GeologyFields f;
+ const int region=gradientNoise2D(seed^0x56193u,x,z,2048);
+ f.highlandWeight=smooth((region-22000)*256/22000);
+ f.province=f.highlandWeight<80?0:f.highlandWeight<192?1:2;
+ f.lithology=gradientNoise2D(seed^0x831c1u,x,z,768)*3/NoiseOne;
+ f.moisture=std::clamp(gradientNoise2D(seed^0x8a615u,x,z,512)*255/NoiseOne,0,255);
+ const int ridge=NoiseOne-std::abs(2*fractalNoise2D(seed^0x72a91u,x,z,512,3)-NoiseOne);
+ const int hills=(fractalNoise2D(seed^0x49311u,x,z,192,3)-32768)/2600;
+ const int broad=(gradientNoise2D(seed^0x18173u,x,z,1024)-32768)/3200;
+ // Continuous province blends: low rolling foothills and long folded crests, no height bands.
+ const int relief=refined?8+int(std::int64_t(ridge)*ridge/NoiseOne*ridge*110/NoiseOne/NoiseOne):18+int(std::int64_t(ridge)*ridge*88/NoiseOne/NoiseOne);
+ f.height=refined?44+broad+hills*(128+f.highlandWeight)/256+relief*f.highlandWeight/256:56+broad+hills+relief*f.highlandWeight/256;
+ if(modern){
+  const int spur=(gradientNoise2D(seed^0x3741u,x,z,72)-32768)/2700;
+  f.height+=spur*f.highlandWeight/256;
+ }
+ return f;
+}
+
 // The downstream pool always meets the existing network at the same level.
-bool waterfall(GeologyFields& f,const drainage::Headwater& h,const SpringRules& r,SpringSize size){
+bool waterfall(GeologyFields& f,const drainage::Headwater& h,const SpringRules& r,SpringSize size,bool mountain){
  const int up=int(h.upstream),base=h.table;
  const double side=std::abs(h.across);
  const bool steps=f.fallKind==3, broad=f.fallKind==4;
@@ -24,12 +44,18 @@ bool waterfall(GeologyFields& f,const drainage::Headwater& h,const SpringRules& 
  const int stage=steps?std::clamp((up-4)/5,0,2):0;
  const int crest=steps?4+5*stage:6;
  const double width=.5*std::min(r.width,size.discharge+1)+.05;
- const double pool=std::hypot(side,(up-4)*.75);
+ const double pool=std::hypot(side,(up-4)*.75)
+     +(mountain?.55*std::sin(.73*h.across+.65*up+h.phase):0.);
  const int landing=base+(steps?r.height*stage/3:0);
  const int top=base+(steps?r.height*(stage+1)/3:r.height);
  const int lane=int(std::round(side));
  const int span=1+std::min(4,r.width+size.discharge/2);
- const bool channel=broad?lane<=span:side<=width;
+ // Taper the feeder above the lip and break up straight pool edges.
+ const double taper=mountain?std::clamp((up-crest-1.)/8.,0.,1.):0.;
+ const double bend=.62*taper*std::sin(h.phase+up*.53);
+ const double feeder=std::abs(h.across-bend);
+ const bool channel=broad?(mountain?feeder<span+.5-taper*(span-1.5):lane<=span):
+     feeder<=width+taper*(.78+.35*std::sin(.65*up+h.phase));
  const bool curtainLane=broad?channel&&lane!=1:channel;
  const bool curtain=up==crest && curtainLane;
  const bool inlet=up>crest && up<=17 && (channel ||
@@ -50,6 +76,16 @@ bool waterfall(GeologyFields& f,const drainage::Headwater& h,const SpringRules& 
  }
  // Keep the plunge pool open downstream. Feather the escarpment into dry rock.
  if(up<crest && f.drainageCandidate)return false;
+ if(mountain){
+  // Vary the rock line along each bank. Seal the upstream end of the vent.
+  const double shoulder=std::sin(.73*h.across+h.phase)+std::sin(.47*up-h.phase);
+  const int freeboard=1+int(std::round(1.5+.75*shoulder));
+  const int lip=up>=crest ? top+freeboard+(up>=17?2:0) : base+1;
+  if(side<=span+1 || (steps && side<=4.) || side<=width+2.5)f.height=std::max(f.height,lip);
+  f.drainageCandidate=false;
+  f.wetRock=side<=width+size.damp+.7*shoulder;
+  return true;
+ }
  const double rim=std::clamp((12.-side)/7.,0.,1.)*std::clamp((22.-up)/3.,0.,1.);
  const int lip=up>=crest?top+1+(up>=17?2:0):base+1;
  f.height=std::max(f.height,int(std::round(f.height+(lip-f.height)*rim)));
@@ -58,21 +94,42 @@ bool waterfall(GeologyFields& f,const drainage::Headwater& h,const SpringRules& 
  return true;
 }
 
+unsigned springRoll(const drainage::Headwater& h){
+ return mix(unsigned(std::round(h.phase*100))+0xf127u);
+}
+
+int supportedDrop(const drainage::Headwater& h,const SpringRules& rules,unsigned roll){
+ if(h.support<24 || int((roll>>8)%100)>=rules.fallChance)return 0;
+ return std::min({rules.height,h.support,16+int((roll>>20)%33)});
+}
+
 // The local water table emerges through a short rock fissure. Blend the
 // uphill lip into the existing valley without damming another channel.
-void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules* rules){
- const auto roll=mix(unsigned(std::round(h.phase*100))+0xf127u);
+void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules* rules,bool mountain){
+ const auto roll=springRoll(h);
  f.springSize=rules?rules->select(roll):-1;
  if(rules && f.springSize<0)return;
  const SpringSize size=rules?rules->sizes[f.springSize]:SpringSize{1,2,4,2};
  const double up=h.upstream;
- const int grade=rules?std::clamp((h.rise+h.rock)*rules->grade/100,0,4):0;
+ const int grade=rules?std::clamp((h.rise+h.rock)*rules->grade/100,0,mountain?1:4):0;
+ const int dropHeight=mountain?supportedDrop(h,*rules,roll):0;
+ const bool chosen=mountain?dropHeight>0:rules && int((roll>>8)%100)<rules->fallChance && h.rise+h.rock>=1;
+ if(mountain){
+  const double side=std::abs(h.across);
+  // Extend the seal past the downstream edge of the plunge pool.
+  if(side<=12 && up>=-10 && up<=22)f.sealY=h.table-10;
+ }
  if(rules && up>0 && std::abs(h.across)<12 && up<22){
   f.sourceZone=true;
-  if(h.rise+h.rock>=1 && int((roll>>8)%100)<rules->fallChance)
+  if(chosen){
    f.fallKind=rules->shape?rules->shape:1+int((roll>>16)%(size.discharge>=3?4:3));
+  }
  }
- if(f.fallKind && waterfall(f,h,*rules,size))return;
+ if(f.fallKind){
+  auto drop=*rules;
+  if(mountain)drop.height=dropHeight;
+  if(waterfall(f,h,drop,size,mountain))return;
+ }
  const int datum=h.table+int(grade*std::clamp(up/8.,0.,1.));
 
  const double run=9.+std::round(2.*std::sin(h.phase));
@@ -93,12 +150,34 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
   f.wetRock=pool>=-1.8;
  }else if(!f.drainageCandidate && rim>0){
   const double rise=std::clamp((up-run+6.)/6.,0.,1.);
-  const int lip=int(std::round(rim*rim*(2.+5.*rise+std::sin(h.phase+h.across*.7))));
+  const int lip=int(std::round(rim*rim*(2.+(mountain?1.:5.)*rise+std::sin(h.phase+h.across*.7))));
   f.height=std::max(f.height,datum+lip);
   f.wetRock=(bank<(rules?size.damp:2.5) && up>0) || distance<5;
  }
 }
 }
+int drainage::shoulderRise(const Headwater& h,const SpringRules& rules,double bank){
+ const auto roll=springRoll(h);
+ const int drop=supportedDrop(h,rules,roll);
+ if(!drop || rules.select(roll)<0)return 0;
+ const double side=std::abs(h.across),up=h.upstream;
+ const double radius=std::hypot(side,up);
+ const double scallop=std::sin(h.phase+.53*h.across)+.8*std::sin(.47*up-h.phase);
+ const int face=smooth(int((up+side*.49+scallop+3.)*256/11));
+ const int ridge=drop+4+int(std::max(0.,radius-12.)*.44+scallop);
+ const int reconnect=smooth(int((96.-radius)*256/44));
+ // Widen the transition near other channels, without flattening the crest.
+ const int margin=smooth(int(bank*256/std::max(5.,radius*.52)));
+ return ridge*(face*reconnect/256)*margin/65536;
+}
+
+int drainage::rockSupport(unsigned seed,int x,int z,int table){
+ const auto site=upland(seed,x,z,true,true);
+ if(site.height<70 || site.highlandWeight<128 ||
+    (site.lithology==0 && site.highlandWeight<200))return 0;
+ return std::max(0,site.height-table-5);
+}
+
 WatershedNode watershedNode(std::uint32_t seed,std::int64_t cx,std::int64_t cz){
  const auto bx=divide(cx,8),bz=divide(cz,8);auto basin=hash(seed^0x91627u,bx,bz);
  const auto ox=bx*8+2+int(basin%4),oz=bz*8+2+int((basin>>4)%4);
@@ -109,26 +188,12 @@ WatershedNode watershedNode(std::uint32_t seed,std::int64_t cx,std::int64_t cz){
  if(!n.terminal){if(cx!=ox&&(cz==oz||(h&1)))n.parentX+=cx>ox?-1:1;else n.parentZ+=cz>oz?-1:1;}
  return n;
 }
-GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bool modern,bool coastal,bool springs,const SpringRules* rules){
+GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bool modern,bool coastal,bool springs,const SpringRules* rules,bool legacyFalls){
 
- GeologyFields f;
- const int region=gradientNoise2D(seed^0x56193u,x,z,2048);
- f.highlandWeight=smooth((region-22000)*256/22000);
- f.province=f.highlandWeight<80?0:f.highlandWeight<192?1:2;
- f.lithology=gradientNoise2D(seed^0x831c1u,x,z,768)*3/NoiseOne;
- f.moisture=std::clamp(gradientNoise2D(seed^0x8a615u,x,z,512)*255/NoiseOne,0,255);
- const int ridge=NoiseOne-std::abs(2*fractalNoise2D(seed^0x72a91u,x,z,512,3)-NoiseOne);
- const int hills=(fractalNoise2D(seed^0x49311u,x,z,192,3)-32768)/2600;
- const int broad=(gradientNoise2D(seed^0x18173u,x,z,1024)-32768)/3200;
- // Continuous province blends: low rolling foothills and long folded crests, no height bands.
- const int relief=refined?8+int(std::int64_t(ridge)*ridge/NoiseOne*ridge*110/NoiseOne/NoiseOne):18+int(std::int64_t(ridge)*ridge*88/NoiseOne/NoiseOne);
- f.height=refined?44+broad+hills*(128+f.highlandWeight)/256+relief*f.highlandWeight/256:56+broad+hills+relief*f.highlandWeight/256;
- if(modern){
-  const int spur=(gradientNoise2D(seed^0x3741u,x,z,72)-32768)/2700;
-  f.height+=spur*f.highlandWeight/256;
- }
+ auto f=upland(seed,x,z,refined,modern);
  if(coastal){
-  const auto route=drainage::sample(seed,x,z,springs);
+  const bool mountain=rules && !legacyFalls;
+  const auto route=drainage::sample(seed,x,z,springs,mountain?rules:nullptr);
   f.segmentsEvaluated=route.tested;
   f.riverDistance=int(route.center);
   f.bankDistance=int(std::floor(route.bank));
@@ -138,11 +203,13 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bo
 
   // Match the channel bed to the shelf without raising the sea floor.
   const int shelf=route.seaDistance;
+  f.coastDistance=shelf;
   if(f.ocean)f.height=-1+std::max(-48,shelf/5);
   else if(shelf<180){
    const int beach=1+shelf/7;
    f.height=beach+(f.height-beach)*smooth(shelf*256/180)/256;
   }
+  const int uncut=f.height;
   if(route.bank<0){
    // Overlap water across a one-block drop, even in a narrow spring.
    const int depth=std::max(2,1+std::min(6,int(-route.bank*.55)));
@@ -151,7 +218,14 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bo
    const int bank=f.waterY+int(route.bank*.17);
    f.height=bank+(f.height-bank)*smooth(int(route.bank*256/96))/256;
   }
-  if(route.head.nearby && !f.ocean)shapeSpring(f,route.head,rules);
+  if(route.shoulder>0 && !f.ocean)
+   f.height=std::max(f.height,std::min(uncut,f.waterY+route.shoulder));
+  // A dry shoulder must reach the upstream level even across a diagonal step.
+  if(mountain && route.bank>=0 && route.bank<4 && !f.ocean)
+   f.height=std::max(f.height,f.waterY+1+int(route.bank*.4));
+  if(mountain && !f.ocean && route.bank>=0 && route.bank<3)
+   f.sealY=f.waterY-9;
+  if(route.head.nearby && !f.ocean)shapeSpring(f,route.head,rules,mountain);
   f.height=std::clamp(f.height,-200,200);
   f.temperature=std::clamp(100+gradientNoise2D(seed^0x51c17u,x,z,1024)*100/NoiseOne-f.height/2,0,255);
   return f;
@@ -238,9 +312,9 @@ GeologyFields sampleGeologyFields(const TerrainSettings& s,int x,int z){
  struct Entry {std::uint32_t seed=0;int x=0,z=0;bool valid=false;int springs=0;GeologyFields fields;};
  thread_local std::array<Entry,32*32> cache;
  auto& slot=cache[(unsigned(x)&31u)+32*(unsigned(z)&31u)];
- const int springs=s.profile==TerrainProfile::GeologyV6?2:s.profile==TerrainProfile::GeologyV5?1:0;
+ const int springs=s.profile==TerrainProfile::GeologyV7?3:s.profile==TerrainProfile::GeologyV6?2:s.profile==TerrainProfile::GeologyV5?1:0;
  if(!slot.valid || slot.springs!=springs || slot.x!=x || slot.z!=z || slot.seed!=s.seed){
-  slot={s.seed,x,z,true,springs,sampleGeologyFields(s.seed,x,z,true,true,true,springs!=0,springs==2?&DefaultSprings:nullptr)};
+  slot={s.seed,x,z,true,springs,sampleGeologyFields(s.seed,x,z,true,true,true,springs!=0,springRules(springs),springs==2)};
  }
  return slot.fields;
 }

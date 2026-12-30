@@ -22,10 +22,11 @@ struct GeologyFields {
  int springSize=-1;
  int fallKind=0,fallBase=-300,recess=-300;
  bool sourceZone=false;
- int bankDistance=10000;
+ int bankDistance=10000,coastDistance=10000;
+ int sealY=256; // Lower bound of the rock shell around a waterfall.
  bool wetRock=false, springVent=false;
 };
-GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined=false,bool modern=false,bool coastal=false,bool springs=false,const SpringRules* rules=nullptr);
+GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined=false,bool modern=false,bool coastal=false,bool springs=false,const SpringRules* rules=nullptr,bool legacyFalls=false);
 GeologyFields sampleGeologyFields(const TerrainSettings& s,int x,int z);
 
 // Dry columns return their terrain height; standing water exists only in graph valleys/basins.

@@ -82,16 +82,27 @@ WaterStep WaterSimulation::advance(World& world,double seconds,std::size_t budge
    }else saturated=true;
    continue;
   }
-  if(!replaceable(current))continue;auto desired=current.type;
+  if(!replaceable(current))continue;
+  auto desired=current.type;
   if(current.type!=BlockType::Water){
    const auto above=read(world,add(p,{0,1,0}));
    if(isWater(above.type))desired=BlockType::WaterFalling;
-   else{unsigned strength=0,sources=0;
-    for(auto d:Sides){const auto neighbor=add(p,d);const auto q=read(world,neighbor);if(q.type==BlockType::Water)++sources;
+   else{unsigned strength=0,sources=0,submergedSources=0;
+    const auto below=read(world,add(p,{0,-1,0}));
+    // An adjacent pool one cell lower already receives a channel's flow.
+    // Do not create a second sheet across the pool or renew it into a source.
+    const bool pool=below.status==BlockQueryStatus::Available && below.type==BlockType::Water;
+    for(auto d:Sides){const auto neighbor=add(p,d);const auto q=read(world,neighbor);
+     if(pool && isWater(q.type) && isWater(read(world,add(neighbor,{0,-1,0})).type)){
+      submergedSources+=q.type==BlockType::Water;
+      continue;
+     }
+     if(q.type==BlockType::Water)++sources;
      if(isWater(q.type)&&chosen(neighbor,p))strength=std::max(strength,waterStrength(q.type));
     }
-    const auto below=read(world,add(p,{0,-1,0}));
-    if(sourceConversion&&sources>=2&&below.status==BlockQueryStatus::Available&&(isOpaqueFullCube(below.type)||below.type==BlockType::Water))desired=BlockType::Water;
+    // A hole surrounded by a single continuous pool can still refill.
+    if(sourceConversion && pool && submergedSources+sources==4)desired=BlockType::Water;
+    else if(sourceConversion&&sources>=2&&below.status==BlockQueryStatus::Available&&(isOpaqueFullCube(below.type)||below.type==BlockType::Water))desired=BlockType::Water;
     else desired=strength>1?flowingWater(9-strength):BlockType::Air;
    }
   }

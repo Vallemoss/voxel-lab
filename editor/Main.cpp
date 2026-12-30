@@ -212,12 +212,12 @@ void controls(Recipe &r) {
     }else ui::TextDisabled(tr("VLS 4 / Coastal drainage","VLS 4 / Drenagem costeira"));
     if(r.schema>=4 && ui::CollapsingHeader(tr("Springs","Nascentes"))){
         ui::Combo(tr("Fall type","Tipo de queda"),&r.springs.shape,tr("Auto\0Free drop\0Attached\0Stepped\0Broad\0","Auto\0Salto\0Cachoeira\0Cascata\0Catarata\0"));
-        slider(tr("Drop height","Altura da queda"),r.springs.height,4,18);
+        slider(tr("Maximum drop","Altura máxima da queda"),r.springs.height,4,48);
         slider(tr("Curtain width","Largura da cortina"),r.springs.width,1,4);
         slider(tr("Ledge offset","Recuo da parede"),r.springs.ledge,1,3);
         slider(tr("Plunge depth","Profundidade do poço"),r.springs.plunge,2,7);
-        ui::TextWrapped("%s",tr("At seed 1337 and zero bend, try X -97, Z -1103.",
-                                 "Na semente 1337 sem curvatura extra, teste X -97, Z -1103."));
+        ui::TextWrapped("%s",tr("At seed 1337 and zero bend, try X -396, Z 18.",
+                                 "Na semente 1337 sem curvatura extra, teste X -396, Z 18."));
         slider(tr("Channel grade (%)","Declive do canal (%)"),r.springs.grade,0,150);
         slider(tr("Waterfall chance (%)","Chance de queda (%)"),r.springs.fallChance,0,100);
         int index=0;
@@ -389,8 +389,9 @@ struct Session {
         return true;
     }
 };
-int run(bool smoke, GLFWwindow *window) {
+int run(bool smoke, GLFWwindow *window, const char* fixture) {
     Recipe r;
+    if(fixture && !load(fixture,r))return 10;
     const auto autosave = "studio-projects/autosave.vls";
     const auto project = "studio-projects/biome.vls";
     bool blocked = !smoke && std::filesystem::exists(autosave) && !load(autosave, r);
@@ -590,7 +591,7 @@ int run(bool smoke, GLFWwindow *window) {
 } // namespace
 int main(int argc, char **argv) {
     dragCheck.enabled = argc == 2 && std::string_view(argv[1]) == "--drag-check";
-    bool smoke = dragCheck.enabled || (argc == 2 && std::string_view(argv[1]) == "--smoke");
+    bool smoke = dragCheck.enabled || ((argc == 2 || argc == 3) && std::string_view(argv[1]) == "--smoke");
     if (argc > 1 && !smoke)
         return 1;
     if (!glfwInit())
@@ -623,7 +624,7 @@ int main(int argc, char **argv) {
     theme();
     if (!ImGui_ImplGlfw_InitForOpenGL(window, true) || !ImGui_ImplOpenGL3_Init("#version 330 core"))
         return 2;
-    const int status = run(smoke, window);
+    const int status = run(smoke, window, argc==3?argv[2]:nullptr);
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
     ui::DestroyContext();

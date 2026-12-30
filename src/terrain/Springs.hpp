@@ -22,3 +22,7 @@ struct SpringRules {
     bool operator==(const SpringRules&) const = default;
 };
 inline constexpr SpringRules DefaultSprings{};
+inline constexpr SpringRules MountainSprings{.height=32};
+inline constexpr const SpringRules* springRules(int version){
+    return version==3?&MountainSprings:version==2?&DefaultSprings:nullptr;
+}
