@@ -96,7 +96,7 @@ int main(int argc,char** argv){
     LocalLighting light;
     std::ofstream log(out/"flight.csv");
     log<<"# "<<sessionFileSignature(argv[1])<<" radius="<<radius<<" night_torch="<<nightTorch<<" gpu="<<glGetString(GL_RENDERER)<<"\n";
-    log<<"pass,frame,x,y,z,yaw,pitch,fov,coverage,far_pending,native_pending,roof_pending,light_ms,host_ms,triangles,source_ms,roof_ms,compose_ms,upload_ms,worker_ms,completion_ms,native_hits\n";
+    log<<"pass,frame,x,y,z,yaw,pitch,fov,coverage,far_pending,native_pending,roof_pending,light_ms,host_ms,triangles,source_ms,roof_ms,compose_ms,upload_ms,worker_ms,completion_ms,native_hits,view_blocks,prefetch_blocks,retention_blocks,ready_px,ready_nx,ready_pz,ready_nz\n";
     CameraState camera;
     std::ofstream audit(out/"pixels.csv");
     audit<<"pass,frame,dark_pixels,native_dark,distant_dark,roof_unlit,depth_missing\n";
@@ -118,7 +118,9 @@ int main(int argc,char** argv){
            <<(r.volumePendingKey?33-r.volumeNextIndex:0)<<','<<light.pendingColumns<<','
            <<lighting<<','<<elapsed(start)<<','<<submittedTriangles(counters)<<','<<light.lastSourceMilliseconds<<','<<light.lastRoofMilliseconds<<','
            <<std::max(0.,light.lastFieldMilliseconds-light.lastSourceMilliseconds)<<','<<light.lastUploadMilliseconds<<','
-           <<light.lastWorkerMilliseconds<<','<<1000*light.completionSeconds<<','<<light.lastNativeHits<<'\n';
+           <<light.lastWorkerMilliseconds<<','<<1000*light.completionSeconds<<','<<light.lastNativeHits<<','<<r.flight.view<<','<<r.flight.prefetch<<','<<r.flight.retention;
+        for(float d:r.flight.ready)log<<','<<d;
+        log<<'\n';
         if(pass>=0&&(i%30==0||i==65||i==int(route.size())-2)){
             const auto base=out/(std::to_string(pass)+"-"+std::to_string(i));
             capture(base.string()+".ppm");

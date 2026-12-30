@@ -126,6 +126,13 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  for(int i=0;i<3;++i){r.detailedMin[i]=float(low[i]);r.detailedMax[i]=r.meshes.empty()?r.detailedMin[i]:float(high[i]);}
  const double nearDistance=std::min({eye[0]-(double(detailedCenter.x)-1.0)*32+0.5,(double(detailedCenter.x)+1.0)*32-0.5-eye[0],eye[2]-(double(detailedCenter.z)-1.0)*32+0.5,(double(detailedCenter.z)+1.0)*32-0.5-eye[2]});
  const float limit=horizonFogLimit(radius,verifiedResidentHorizonCoverage(r.horizonCoverage),eye[0]-chunk.x*16.0,eye[2]-chunk.z*16.0,nearDistance,c.exactVoxels);
+ r.flight.reset(radius);
+ if(c.exactVoxels){
+  for(auto i=c.cursor;i<c.queue.size();++i){
+   const auto key=c.queue[i].key;
+   if(!currentVolumeColumn(r,key,settings,c.source))r.flight.exclude(key,eye[0],eye[2]);
+  }
+ }
  r.horizonFogEnd=approachHorizonFog(r.horizonFogEnd,limit,elapsedSeconds);
  r.horizonEnabled=true;r.farPlane=c.exactVoxels?float(std::hypot((radius+2)*16.*std::sqrt(2.),513.)+16):float((radius+3)*16);return true;
 }

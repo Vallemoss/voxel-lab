@@ -6,6 +6,7 @@
 #define VOXEL_LAB_RENDERER_HPP
 
 #include <glad/gl.h>
+#include "horizon/FlightRange.hpp"
 #include "render/geometry/Mesh.hpp"
 #include "Environment.hpp"
 #include "render/horizon/HorizonCache.hpp"
@@ -130,6 +131,7 @@ struct RendererState {
  std::map<HorizonKey,GpuHorizonTile> horizonMeshes;
  bool horizonEnabled=false;
  float horizonFogEnd=0;
+ FlightRange flight;
  GLint horizonFogLocation=-1;
  GLint distantLocation=-1,exteriorLocation=-1,detailMinLocation=-1,detailMaxLocation=-1;
  std::array<float,3> detailedMin{},detailedMax{};
