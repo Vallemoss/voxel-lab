@@ -123,7 +123,7 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  const double y1=std::min(hasSignedTerrain(settings.profile)?double(WorldMaximumY)+0.5:double((detailedCenter.y+2)*32)-0.5,double((detailedCenter.y+2)*32)-0.5);
  const auto low=worldToRenderPoint({((double(detailedCenter.x)-1.0)*32)-0.5,y0,((double(detailedCenter.z)-1.0)*32)-0.5});
  const auto high=worldToRenderPoint({((double(detailedCenter.x)+1.0)*32)-0.5,y1,((double(detailedCenter.z)+1.0)*32)-0.5});
- for(int i=0;i<3;++i){r.detailedMin[i]=float(low[i]);r.detailedMax[i]=float(high[i]);}
+ for(int i=0;i<3;++i){r.detailedMin[i]=float(low[i]);r.detailedMax[i]=r.meshes.empty()?r.detailedMin[i]:float(high[i]);}
  const double nearDistance=std::min({eye[0]-(double(detailedCenter.x)-1.0)*32+0.5,(double(detailedCenter.x)+1.0)*32-0.5-eye[0],eye[2]-(double(detailedCenter.z)-1.0)*32+0.5,(double(detailedCenter.z)+1.0)*32-0.5-eye[2]});
  const float limit=horizonFogLimit(radius,verifiedResidentHorizonCoverage(r.horizonCoverage),eye[0]-chunk.x*16.0,eye[2]-chunk.z*16.0,nearDistance,c.exactVoxels);
  r.horizonFogEnd=approachHorizonFog(r.horizonFogEnd,limit,elapsedSeconds);
@@ -136,7 +136,7 @@ void drawHorizon(const RendererState& r,const Frustum& frustum,RenderCounters& c
  glUniform3fv(r.detailMinLocation,1,r.detailedMin.data());glUniform3fv(r.detailMaxLocation,1,r.detailedMax.data());
  for(const auto& [key,tile]:r.horizonMeshes) {
   counters.horizonGpuBytes+=tile.bytes;
-  if(r.volumeColumns.contains(key))continue;
+  if(publishedVolumeColumn(r,key))continue;
   Bounds3 bounds=tile.renderBounds;std::array<float,16> fallback;
   const float* model=tile.model.data();
   if(!tile.placementReady){

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
+#include "render/streaming/VolumeRenderer.hpp"
 #include "FluidRenderer.hpp"
 #include "render/SceneSpace.hpp"
 #include "render/materials/TextureAnimation.hpp"
@@ -38,10 +39,10 @@ void drawFluids(const RendererState& r,const std::array<float,3>& eye,const Frus
   if(r.frustumCullingEnabled&&translateBounds(mesh.fluid.bounds,{mesh.translation[0],mesh.translation[1],mesh.translation[2]},bounds)&&!mayIntersectFrustum(frustum,bounds))return;
   float distance=0;for(int i=0;i<3;++i){float d=mesh.translation[i]+7.5f-eye[i];distance+=d*d;}entries.push_back({&mesh,nullptr,distance});
  };
- for(const auto& mesh:r.meshes)if(!r.volumeColumns.contains({mesh.chunk.x,mesh.chunk.z}))append(mesh);
- for(const auto& [key,meshes]:r.volumeColumns){(void)key;for(const auto& mesh:meshes)append(mesh);}
+ for(const auto& mesh:r.meshes)if(!publishedVolumeColumn(r,{mesh.chunk.x,mesh.chunk.z}))append(mesh);
+ for(const auto& [key,meshes]:r.volumeColumns){if(!publishedVolumeColumn(r,key))continue;for(const auto& mesh:meshes)append(mesh);}
  for(const auto& [key,tile]:r.horizonMeshes){
-  if(r.volumeColumns.contains(key)||(!tile.waterCount&&!tile.lavaCount))continue;
+  if(publishedVolumeColumn(r,key)||(!tile.waterCount&&!tile.lavaCount))continue;
   if(r.frustumCullingEnabled&&tile.renderBounds.present&&!mayIntersectFrustum(frustum,tile.renderBounds))continue;
   const float dx=tile.model[12]+7.5f-eye[0],dz=tile.model[14]+7.5f-eye[2];entries.push_back({nullptr,&tile,dx*dx+dz*dz});
  }

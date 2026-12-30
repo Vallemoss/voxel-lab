@@ -43,13 +43,16 @@ bool currentVolumeColumn(const RendererState& r,HorizonKey key,const TerrainSett
  if(actual.seed!=settings.seed||actual.profile!=settings.profile||actual.minimumSurfaceY!=settings.minimumSurfaceY||actual.maximumSurfaceY!=settings.maximumSurfaceY)return false;
  const auto& s=*r.volumeSettings;
  if(s.seed!=settings.seed||s.profile!=settings.profile||s.minimumSurfaceY!=settings.minimumSurfaceY||s.maximumSurfaceY!=settings.maximumSurfaceY)return false;
+ return publishedVolumeColumn(r,key);
+}
+bool publishedVolumeColumn(const RendererState& r,HorizonKey key){
  auto current=r.volumeColumnRevisions.find(key),committed=r.volumeCommittedRevisions.find(key);
  return r.volumeColumns.contains(key)&&current!=r.volumeColumnRevisions.end()&&committed!=r.volumeCommittedRevisions.end()&&current->second==committed->second;
 }
 bool volumeWindowReady(const RendererState& r,GridPosition center) {
  const auto target=r.volumeTarget.value_or(VisualColumnWindow{(center.x-1)*2,(center.x+1)*2-1,(center.z-1)*2,(center.z+1)*2-1});
  for(int z=target.minZ;z<=target.maxZ;++z)for(int x=target.minX;x<=target.maxX;++x)
-  if(!r.volumeColumns.contains({x,z}))return false;
+  if(!publishedVolumeColumn(r,{x,z}))return false;
  return true;
 }
 bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPosition center,const std::array<double,3>& eye,std::size_t budget,double cpuBudgetMilliseconds) {
@@ -61,7 +64,7 @@ bool updateVolumeRenderer(RendererState& r,const TerrainRegionSet& source,GridPo
   r.nativeSnapshotMilliseconds=0;
   if(r.nativeWorker)if(auto result=r.nativeWorker->poll()){
    ++r.nativeCompletedJobs;r.nativeWorkerMilliseconds+=result->milliseconds;
-   if(result->revision!=r.nativeEpoch){++r.nativeStaleJobs;}
+   if(result->revision!=r.nativeEpoch||result->column!=r.volumePendingKey||!desired(r,result->column,center)){++r.nativeStaleJobs;}
    else{
     if(!result->ready)return false;
     r.volumeCpuCache.settings=source.settings;

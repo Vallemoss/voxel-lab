@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Flight milestone [3.214](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Skylight) — The flight probe captures four render passes and raw depth without advancing simulation.
+Flight milestone [3.215](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Skylight) — Solid and fluid draws share the same column handoff.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

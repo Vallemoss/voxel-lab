@@ -148,6 +148,14 @@ int main(int argc,char** argv){
     auto start=Clock::now();
     int count=0;
     do{run(-1,count++,route.front());}while((r.horizonCoverage.presented<radius||!light.roofReady||!volumeWindowReady(r,{}))&&elapsed(start)<90000);
+    assert(volumeWindowReady(r,{}));
+    const auto key=r.volumeColumns.begin()->first;
+    auto& revision=r.volumeCommittedRevisions.at(key);
+    const auto published=revision;
+    for(auto trial:{published+1,published-1,published}){
+        revision=trial;
+        assert(publishedVolumeColumn(r,key)==(trial==published));
+    }
     std::cout<<"warmup_ms="<<elapsed(start)<<" coverage="<<r.horizonCoverage.presented<<" frames="<<route.size()<<"\n";
     for(int n=0;n<passes;++n)for(std::size_t i=0;i<route.size();++i)run(n,int(i),route[i]);
     log.flush();assert(log);

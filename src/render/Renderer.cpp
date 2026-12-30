@@ -800,8 +800,8 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
             recordIndexedDraw(counters,count);
         }
         };
-    for(const auto& mesh:renderer.meshes)if(!renderer.volumeColumns.contains({mesh.chunk.x,mesh.chunk.z}))submitMesh(mesh);
-    for(const auto& [key,meshes]:renderer.volumeColumns){(void)key;for(const auto& mesh:meshes)submitMesh(mesh);}
+    for(const auto& mesh:renderer.meshes)if(!publishedVolumeColumn(renderer,{mesh.chunk.x,mesh.chunk.z}))submitMesh(mesh);
+    for(const auto& [key,meshes]:renderer.volumeColumns){if(!publishedVolumeColumn(renderer,key))continue;for(const auto& mesh:meshes)submitMesh(mesh);}
     if(renderer.horizonEnabled){
         counters.viewDistanceChunks=renderer.horizonCoverage.requested;counters.horizonCoverageChunks=renderer.horizonCoverage.presented;
         counters.horizonPreparedChunks=renderer.horizonCoverage.prepared;counters.horizonFallbackChunks=renderer.horizonCoverage.fallback;
