@@ -31,25 +31,36 @@ Column column(const Recipe &r, int x, int z) {
         if (o.enabled)
             sum += (gradientNoise2D(r.seed ^ (o.id * 0x9e3779b9u), x, z, o.spacing) - 32768) * o.amplitude;
     // Grade the bed into a dry rim before fading into the regional relief.
-    const int d = std::min(f.riverDistance, f.basinDistance - 14);
+    const int d = std::min(f.riverDistance, f.basinDistance - r.lake);
+    const int w = r.width;
     const int bank = std::clamp(d - 4, 0, 32);
     int y = f.height + lift / std::max(total, 1) +
             ((f.height - 12) * (r.relief - 100) / 100 + sum / 32768) * bank / 32;
+    // Three signed control points define a piecewise linear elevation remap.
+    const int band = std::clamp(y, 0, 160), left = std::min(1, band / 80), t = band - 80 * left;
+    y += (r.curve[left] * (80 - t) + r.curve[left + 1] * t) / 80;
+    // Approximate fluvial incision with a ridged tributary field weighted by moisture.
+    if (r.erosion) {
+        const int flow = std::max(0, 16384 - std::abs(gradientNoise2D(r.seed ^ 0xa17u, x, z, 72) - 32768));
+        const int loss = int(std::int64_t(flow) * flow * r.erosion * (humidity + 64) * 30 /
+                             (16384LL * 16384 * 100 * 320));
+        y -= loss;
+    }
     const int bed = f.waterY - r.depth;
     const int distance = std::max(0, d);
-    if (distance < 28) {
+    if (distance < w + 14) {
         const int crest = f.waterY + 2;
-        int grade = bed + (distance * distance * (r.depth + 2)) / 196;
-        if (distance <= 14) {
+        int grade = bed + (distance * distance * (r.depth + 2)) / (w * w);
+        if (distance <= w) {
             // A high bank can displace water. The center follows the drainage datum.
-            y = std::max(grade, bed + (y - bed) * distance / 14);
+            y = std::max(grade, bed + (y - bed) * distance / w);
         } else {
-            const int skirt = crest - (distance - 14) / 5;
+            const int skirt = crest - (distance - w) / 5;
             y = std::max(y, skirt);
         }
     }
     y = std::clamp(y, -220, 230);
-    return {y,           d <= 14 ? std::max(y, f.waterY) : y,
+    return {y,           d <= w ? std::max(y, f.waterY) : y,
             sum / 32768, f.highlandWeight,
             heat,        humidity,
             inland,      dominant,

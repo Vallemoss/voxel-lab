@@ -183,9 +183,19 @@ void controls(Recipe &r) {
     r.x = std::clamp(r.x, -1000000, 1000000);
     r.z = std::clamp(r.z, -1000000, 1000000);
     habitats(r);
+    if (ui::CollapsingHeader(tr("Elevation curve", "Curva de altitude"))) {
+        slider(tr("Lowlands   Y 0", "Baixadas   Y 0"), r.curve[0], -50, 50);
+        slider(tr("Slopes   Y 80", "Encostas   Y 80"), r.curve[1], -50, 50);
+        slider(tr("Peaks   Y 160", "Picos   Y 160"), r.curve[2], -50, 50);
+        float values[] = {float(r.curve[0]), 80.f + r.curve[1], 160.f + r.curve[2]};
+        ui::PlotLines("##remap", values, 3, 0, nullptr, -50, 210, {-1, 70});
+        slider(tr("Erosion", "Erosão"), r.erosion, 0, 100);
+    }
     if (ui::CollapsingHeader(tr("Landforms", "Relevo e rios"), ImGuiTreeNodeFlags_DefaultOpen)) {
         slider(tr("Relief (%)", "Relevo (%)"), r.relief, 20, 180);
         slider(tr("River bend", "Curvatura do rio"), r.bend, 0, 120);
+        slider(tr("River half-width", "Meia largura do rio"), r.width, 4, 30);
+        slider(tr("Basin extension", "Extensão dos lagos"), r.lake, 0, 40);
         slider(tr("Bed depth", "Profundidade do leito"), r.depth, 0, 20);
         slider(tr("Cave threshold", "Limiar das cavernas"), r.threshold, 0, 75);
         slider(tr("Minimum roof", "Teto mínimo"), r.roof, 2, 24);

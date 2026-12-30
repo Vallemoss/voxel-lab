@@ -173,4 +173,23 @@ int main() {
     assert(!valid(migrated));
     migrated.zones[2].enabled = true;
     assert(column(migrated, 30, -20).zone == 2);
+
+    Recipe broad = r;
+    broad.width = 30;
+    broad.lake = 40;
+    Recipe narrow = r;
+    narrow.width = 4;
+    narrow.lake = 0;
+    assert(generate(broad, true)->wet > generate(narrow, true)->wet);
+    Recipe lifted = r;
+    lifted.curve = {10, 10, 10};
+    Recipe eroded = r;
+    eroded.erosion = 100;
+    int lower = 0, raised = 0;
+    for (int x = -300; x <= 300; ++x) {
+        auto base = column(r, x, 0);
+        lower += column(eroded, x, 0).height < base.height;
+        raised += column(lifted, x, 0).height > base.height;
+    }
+    assert(lower && raised);
 }

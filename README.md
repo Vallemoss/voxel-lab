@@ -40,7 +40,7 @@ Current performance/terrain milestone: **3.190**. Exact visibility and water now
 
 ## World Studio
 
-Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. The studio blends three editable habitats using temperature, humidity, continentality and drainage. Play always starts in collision-aware flight at 20 blocks/s. Space ascends, Shift descends and Esc returns to editing. Live slider previews include cave density. Octave descriptions track spacing and layer state. The preview composites animated, translucent water over the riverbed and tints submerged views.
+Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. Three named habitats blend using climate and drainage. A three-point curve, erosion, river width, lake extent and per-octave controls update the live preview. Play always starts in collision-aware flight at 20 blocks/s. Space ascends, Shift descends and Esc returns to editing.
 
 ```powershell
 cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DVOXEL_BUILD_EDITOR=ON
