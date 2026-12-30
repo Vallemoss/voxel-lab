@@ -221,7 +221,9 @@ bool LocalLighting::updateAsync(RendererState& r,const World& world,const Terrai
  workerSettings=settings;workerProcedural=source!=nullptr;
  const GridPosition anchor{int(std::floor(eye[0]/4))*4,int(std::floor(eye[1]/4))*4,int(std::floor(eye[2]/4))*4};
  const bool jump=requestedAnchor&&(std::abs(static_cast<long long>(anchor.x)-requestedAnchor->x)>8||std::abs(static_cast<long long>(anchor.z)-requestedAnchor->z)>8);
- if(jump){invalidateWorker(false);conservativeNeeded=true;}
+ // A horizontal jump invalidates the request, not the world-space roof
+ // samples that still overlap the next view. Keep the old texture at its origin.
+ if(jump){invalidateWorker(false);conservativeNeeded|=!roofCoverageRetained;}
  requestedAnchor=anchor;
  if(!roofWorker){roofWorker=std::make_unique<RoofWorker>();roofWorker->cancel(contentRevision);}
  if((conservativeNeeded||!editedRoofs.empty())&&!conservative(r,anchor,conservativeNeeded))return false;

@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Flight milestone [3.215](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Skylight) — Solid and fluid draws share the same column handoff.
+Flight milestone [3.216](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Skylight) — Camera jumps preserve valid world-space lighting.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

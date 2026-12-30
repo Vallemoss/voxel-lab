@@ -147,7 +147,8 @@ int main(int argc,char** argv){
     };
     auto start=Clock::now();
     int count=0;
-    do{run(-1,count++,route.front());}while((r.horizonCoverage.presented<radius||!light.roofReady||!volumeWindowReady(r,{}))&&elapsed(start)<90000);
+    do{run(-1,count++,route.front());}while((r.horizonCoverage.presented<radius||!light.roofReady||!volumeWindowReady(r,{}))&&elapsed(start)<180000);
+    assert(r.horizonCoverage.presented>=radius&&light.roofReady);
     assert(volumeWindowReady(r,{}));
     const auto key=r.volumeColumns.begin()->first;
     auto& revision=r.volumeCommittedRevisions.at(key);

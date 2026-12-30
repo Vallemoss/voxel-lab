@@ -46,6 +46,15 @@ bool currentVolumeColumn(const RendererState& r,HorizonKey key,const TerrainSett
  return publishedVolumeColumn(r,key);
 }
 bool publishedVolumeColumn(const RendererState& r,HorizonKey key){
+ // Outside the native window, prefer the exact tile with its own measured
+ // skylight. Retain native coverage until the matching upload has landed.
+ if(r.volumeTarget&&!r.volumeTarget->contains(key)&&r.horizonEnabled){
+  const auto gpu=r.horizonMeshes.find(key);
+  if(gpu!=r.horizonMeshes.end()&&gpu->second.exactVoxels&&gpu->second.vao&&gpu->second.vbo&&gpu->second.ebo){
+   const auto cpu=r.horizon.tiles.find(key);
+   if(cpu!=r.horizon.tiles.end()&&cpu->second.serial==gpu->second.serial)return false;
+  }
+ }
  auto current=r.volumeColumnRevisions.find(key),committed=r.volumeCommittedRevisions.find(key);
  return r.volumeColumns.contains(key)&&current!=r.volumeColumnRevisions.end()&&committed!=r.volumeCommittedRevisions.end()&&current->second==committed->second;
 }
