@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.248](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Compare scheduled and finite flow in a branching 3D basin.
+World milestone [3.249](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Resume budgeted water updates across region seams.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

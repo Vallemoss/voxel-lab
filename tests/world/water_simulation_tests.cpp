@@ -16,5 +16,17 @@ namespace {int run(){
  assert(setBlock(world,28,1,16,BlockType::Water));simulation.notify({28,1,16});for(int i=0;i<40;++i)simulation.advance(world,.25,4096);assert(world.regions.size()==1);
  WaterSimulation conversion;assert(setBlock(world,16,1,16,BlockType::Water)&&setBlock(world,18,1,16,BlockType::Water));conversion.notify({17,1,16});for(int i=0;i<10;++i)conversion.advance(world,.25,4096);assert(getBlock(world,17,1,16)==BlockType::Water);
  conversion.notify({INT32_MAX,INT32_MIN,0});auto before=conversion.queued();assert(conversion.advance(world,-1).processed==0&&conversion.queued()==before);
+ // Negative seam. Wake the missing target without another source edit.
+ World edge;
+ assert(ensureRegion(edge,{0,0,0}));
+ assert(setBlock(edge,0,3,4,BlockType::Water));
+ assert(setBlock(edge,0,2,4,BlockType::Stone));
+ WaterSimulation border;
+ border.notify({-1,3,4});
+ for(int i=0;i<8;++i)assert(border.advance(edge,.25,1).processed<=1);
+ assert(border.deferred()>0);
+ assert(ensureRegion(edge,{-1,0,0}));
+ for(int i=0;i<30;++i)assert(border.advance(edge,.25,2).processed<=2);
+ assert(isWater(getBlock(edge,-1,3,4)));
  return 0;
 }const bool registered=test_harness::add("scheduled_water_spreads_seven_drains_falls_converts_and_respects_unknown",run);}

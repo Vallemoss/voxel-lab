@@ -52,13 +52,37 @@ void WaterSimulation::observe(const World& world,std::size_t budget){
 WaterStep WaterSimulation::advance(World& world,double seconds,std::size_t budget){
  WaterStep result;if(!std::isfinite(seconds)||seconds<0||budget>4096){result.queued=pending.size();return result;}
  accumulator+=std::min(seconds,.5);while(accumulator+1e-12>=WaterTickSeconds){accumulator-=WaterTickSeconds;++tick;}
+ // Visit resident keys only. A distant frontier must not starve local edits.
+ std::size_t wakeBudget=std::min<std::size_t>(budget,64);
+ for(const auto& entry:world.regions){
+  auto it=sleeping.find(entry.first);
+  if(it==sleeping.end())continue;
+  auto& cells=it->second;
+  while(wakeBudget && !cells.empty() && pending.size()<QueueLimit){
+   const auto k=cells.front();
+   schedule({k[0],k[1],k[2]});
+   cells.pop_front();
+   --wakeBudget;
+   --sleepingCells;
+  }
+  if(cells.empty())sleeping.erase(it);
+ }
  std::map<ChunkKey,std::array<bool,4>> paths;
  const auto chosen=[&](GridPosition from,GridPosition to){const ChunkKey key{from.x,from.y,from.z};auto it=paths.find(key);if(it==paths.end())it=paths.emplace(key,outlets(world,from)).first;
   for(int i=0;i<4;++i)if(samePosition(add(from,Sides[i]),to))return it->second[i];
   return false;
  };
  while(result.processed<budget&&!events.empty()&&events.top().tick<=tick){const auto event=events.top();events.pop();pending.erase(event.key);++result.processed;const GridPosition p{event.key[0],event.key[1],event.key[2]};
-  const auto current=read(world,p);if(!replaceable(current))continue;auto desired=current.type;
+  const auto current=read(world,p);
+  if(current.status==BlockQueryStatus::RegionMissing){
+   if(sleepingCells<QueueLimit){
+    auto r=splitChunkPosition(splitBlockPosition(p).chunk).region;
+    sleeping[{r.x,r.y,r.z}].push_back(event.key);
+    ++sleepingCells;
+   }else saturated=true;
+   continue;
+  }
+  if(!replaceable(current))continue;auto desired=current.type;
   if(current.type!=BlockType::Water){
    const auto above=read(world,add(p,{0,1,0}));
    if(isWater(above.type))desired=BlockType::WaterFalling;
@@ -78,7 +102,10 @@ WaterStep WaterSimulation::advance(World& world,double seconds,std::size_t budge
   const auto down=add(p,{0,-1,0});const auto below=read(world,down);
   if(replaceable(below)&&below.type!=BlockType::Water){if(below.type!=BlockType::WaterFalling)schedule(down);continue;}
   if(waterStrength(desired)<=1)continue;
-  const auto directions=outlets(world,p);for(int i=0;i<4;++i)if(directions[i]){const auto next=add(p,Sides[i]);const auto q=read(world,next);if(q.status==BlockQueryStatus::Available&&!isWater(q.type))schedule(next);}
+  auto path=paths.find(event.key);
+  if(path==paths.end())path=paths.emplace(event.key,outlets(world,p)).first;
+  const auto& directions=path->second;
+  for(int i=0;i<4;++i)if(directions[i]){const auto next=add(p,Sides[i]);const auto q=read(world,next);if(q.status==BlockQueryStatus::Available&&!isWater(q.type))schedule(next);}
  }
  result.queued=pending.size();result.saturated=saturated;return result;
 }
