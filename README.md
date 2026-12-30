@@ -4,6 +4,8 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
+Flight milestone [3.212](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Skylight) — Session CSV v4 records camera orientation, FOV and mesh and lighting revisions.
+
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
 - A fantasy pixel-art hotbar, faithful floor/wall torches, cached volumetric fire, bounded smoke and animated held-torch light.

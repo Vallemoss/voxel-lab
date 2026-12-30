@@ -338,7 +338,14 @@ int main(int argc,char* argv[]) {
     if(!torches.initialize()||!torches.rebuild(world)){hotbarOverlay.release();detachInput(window,input);shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
     SessionLog sessionLog;
     std::ostringstream sessionContext;
-    sessionContext<<"# format=voxel-session-v3; timings=raw host milliseconds; swap includes presentation wait\n"
+#ifdef VOXEL_STUDIO_RECIPES
+    if(recipePath){
+        const auto* study=studio::study(terrainSettings);
+        sessionContext<<"# recipe="<<sessionFileSignature(recipePath)<<"; origin_x="<<study->originX
+                      <<"; origin_z="<<study->originZ<<"; recipe_schema="<<studio::Recipe::schema<<"\n";
+    }
+#endif
+    sessionContext<<"# format=voxel-session-v4; timings=raw host milliseconds; swap includes presentation wait\n"
         <<"# executable="<<sessionExecutableIdentity(argv[0])<<"\n# build="<<VoxelBuildConfiguration
         <<"; configure_revision="<<VoxelSourceRevisionAtConfigure<<"; configure_tree="<<VoxelSourceTreeAtConfigure
         <<"\n# renderer="<<glGetString(GL_RENDERER)<<"; driver="<<glGetString(GL_VERSION)
@@ -646,6 +653,8 @@ int main(int argc,char* argv[]) {
         sessionFrame.lightReads=localLighting.sourceChunkReads-lightReadsBefore;sessionFrame.lightRebuilds=localLighting.rebuilds-lightRebuildsBefore;
         sessionFrame.roofPending=localLighting.pendingColumns;sessionFrame.nativePending=renderer.volumePendingKey?33-renderer.volumeNextIndex:0;sessionFrame.farPending=renderer.horizon.queue.size()-renderer.horizon.cursor;
         sessionFrame.staticLight={double(staticLighting.stats.knownSources),double(staticLighting.stats.selectedSources),double(staticLighting.stats.catalogCandidates),double(staticLighting.stats.catalogDrops),double(staticLighting.stats.unsupportedSources),double(staticLighting.stats.sourceOverflow),double(staticLighting.stats.outsideWindow),double(staticLighting.stats.pendingSources),double(staticLighting.stats.pendingPages),double(staticLighting.stats.pages),double(staticLighting.stats.pageOverflow),double(staticLighting.stats.pageCapacity),double(staticLighting.stats.sourceBuilds),double(staticLighting.stats.pageUploads),double(staticLighting.stats.sourceEvictions),double(staticLighting.stats.pageEvictions),double(staticLighting.stats.scannedCells),double(staticLighting.stats.composedCells),double(staticLighting.stats.cpuPayloadBytes),double(staticLighting.stats.gpuPayloadBytes),double(staticLighting.stats.discoveryMilliseconds),double(staticLighting.stats.buildMilliseconds),double(staticLighting.stats.pageMilliseconds)};
+        sessionFrame.flight={camera.yawDegrees,camera.pitchDegrees,renderer.verticalFovDegrees,
+            double(renderer.volumeRevision),double(localLighting.lightRevision()),double(localLighting.skyRevision())};
         sessionFrame.motion={renderer.environment.clock.phase,physics.verticalVelocity,double(physics.grounded),double(physics.flying),double(physics.support==GroundSupport::Unknown||simulation.motion.unknown[1]),double(simulation.ticks),double(renderer.volumeCpuCache.primedColumns>=nativePrimedBefore?renderer.volumeCpuCache.primedColumns-nativePrimedBefore:renderer.volumeCpuCache.primedColumns)};
         sessionLog.record(sessionFrame);
         // Swap-return cadence includes event/input/render work and presentation waits

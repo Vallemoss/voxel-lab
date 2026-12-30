@@ -24,6 +24,7 @@ std::string header(){
  for(auto name:SessionStageNames)text+=std::string(",")+name+"_ms";
  for(auto name:SessionStaticNames)text+=std::string(",")+name;
  for(auto name:SessionMotionNames)text+=std::string(",")+name;
+ for(auto name:SessionFlightNames)text+=std::string(",")+name;
  return text+"\n";
 }
 }
@@ -41,7 +42,7 @@ bool SessionLog::start(const std::filesystem::path& path,std::string context){
  close();try{directory=path;
  const auto now=std::chrono::system_clock::now();const auto time=std::chrono::system_clock::to_time_t(now);std::ostringstream identity;
  identity<<"# start_utc="<<std::put_time(std::gmtime(&time),"%Y-%m-%dT%H:%M:%SZ")<<"; session_id="<<std::chrono::duration_cast<std::chrono::microseconds>(now.time_since_epoch()).count()<<'\n';
- metadata=identity.str()+"# schema=voxel-session-v3\n"+context.substr(0,8192);started=std::chrono::steady_clock::now();if(!metadata.empty()&&metadata.back()!='\n')metadata+='\n';
+ metadata=identity.str()+"# schema=voxel-session-v4\n"+context.substr(0,8192);started=std::chrono::steady_clock::now();if(!metadata.empty()&&metadata.back()!='\n')metadata+='\n';
 
   std::filesystem::create_directories(directory);
   auto oldest=std::filesystem::file_time_type::max();slot=0;
@@ -64,6 +65,7 @@ void SessionLog::record(const SessionFrame& f){
   for(auto value:f.stages)s<<','<<value;
   for(auto value:f.staticLight)s<<','<<value;
   for(auto value:f.motion)s<<','<<value;
+  for(auto value:f.flight)s<<','<<value;
   s<<'\n';const auto line=s.str();buffer+=line;
   // Keep stalls even when display/physics sampling rejects a long interval.
   if(f.rawInterval>=.25||std::accumulate(f.stages.begin(),f.stages.end(),0.)>=250){stallBuffer+=line;}
@@ -88,9 +90,14 @@ std::string sessionExecutableIdentity(const std::filesystem::path& input){
 #ifdef _WIN32
   std::array<wchar_t,32768> module{};const auto length=GetModuleFileNameW(nullptr,module.data(),DWORD(module.size()));if(length&&length<module.size())path=std::filesystem::path(std::wstring(module.data(),length));
 #endif
+  return path.string()+"; "+sessionFileSignature(path);
+ }catch(...){return "unavailable";}
+}
+std::string sessionFileSignature(const std::filesystem::path& path){
+ try{
   std::ifstream in(path,std::ios::binary);if(!in)return "unavailable";
   std::uint64_t hash=14695981039346656037ull;std::array<char,65536> data;
   while(in){in.read(data.data(),data.size());for(std::streamsize i=0;i<in.gcount();++i){hash^=static_cast<unsigned char>(data[i]);hash*=1099511628211ull;}}
-  std::ostringstream s;s<<path.string()<<"; bytes="<<std::filesystem::file_size(path)<<"; fnv1a64="<<std::hex<<hash;return s.str();
+  std::ostringstream s;s<<"bytes="<<std::filesystem::file_size(path)<<"; fnv1a64="<<std::hex<<hash;return s.str();
  }catch(...){return "unavailable";}
 }
