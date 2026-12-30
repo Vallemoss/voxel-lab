@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 
 #include "View.hpp"
+#include <algorithm>
+#include <GLFW/glfw3.h>
 #include "render/materials/Atlas.hpp"
 #include "render/ShaderProgram.hpp"
 #include <glm/gtc/matrix_transform.hpp>
@@ -28,11 +30,21 @@ bool View::init() {
  flat in int layer;
  flat in float shade;
  uniform sampler2DArray atlas;
+ uniform float seconds;
+ uniform bool submerged;
  out vec4 color;
  void main(){
  vec3 tex=texture(atlas,vec3(uv,float(layer))).rgb;
- if(layer==14)tex=mix(tex,vec3(.07,.52,.62),.74);
- color=vec4(tex*shade,1.);
+ float alpha=1.;
+ if(layer==14){
+ vec3 a=texture(atlas,vec3(uv*.45+vec2(.025,.042)*seconds,14.)).rgb;
+ vec3 b=texture(atlas,vec3(uv.yx*.73-vec2(.055,.019)*seconds,14.)).rgb;
+ tex=mix(.5*(a+b),vec3(.055,.56,.68),.54);
+ alpha=.48;
+ }
+ vec3 lit=tex*shade;
+ if(submerged)lit=mix(lit,vec3(.025,.29,.34),.24+.73*(1.-exp(-.061/gl_FragCoord.w)));
+ color=vec4(lit,alpha);
  })gl");
     std::vector<unsigned char> data;
     if (!program || !loadAtlasLayers(STUDIO_ATLAS, 16, data))
@@ -70,7 +82,12 @@ void View::upload(Snapshot next) {
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
     glBufferData(GL_ARRAY_BUFFER, g.vertices.size() * sizeof(HorizonVertex), g.vertices.data(),
                  GL_STATIC_DRAW);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, g.indices.size() * sizeof(std::uint32_t), g.indices.data(),
+    std::vector<std::uint32_t> sorted = g.indices;
+    // All three vertices of each triangle have the same atlas layer.
+    auto middle = std::stable_partition(sorted.begin(), sorted.end(),
+                                        [&](auto i) { return ((g.vertices[i].flags >> 3) & 255) != 14; });
+    solidCount = GLsizei(middle - sorted.begin());
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sorted.size() * sizeof(std::uint32_t), sorted.data(),
                  GL_STATIC_DRAW);
     glBindVertexArray(0);
     focus.y = (shown->low + shown->high) * .5f;
@@ -108,8 +125,33 @@ bool View::draw(int width, int height) {
     glUniformMatrix4fv(glGetUniformLocation(program, "vp"), 1, GL_FALSE, glm::value_ptr(vp));
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D_ARRAY, atlas);
+    glUniform1f(glGetUniformLocation(program, "seconds"), float(std::fmod(glfwGetTime(), 3600.)));
+    const auto camera = walking ? eyes : eye;
+    const int ix = int(std::floor((camera.x + .5f) / shown->step)),
+              iz = int(std::floor((camera.z + .5f) / shown->step));
+    const int iy = int(std::floor(camera.y + .5f));
+    const bool submerged =
+        isWater(shown->at(ix, iy, iz)) && (camera.y < iy + .4f || isWater(shown->at(ix, iy + 1, iz)));
+    glUniform1i(glGetUniformLocation(program, "submerged"), submerged);
     glBindVertexArray(vao);
-    glDrawElements(GL_TRIANGLES, GLsizei(shown->geometry.indices.size()), GL_UNSIGNED_INT, nullptr);
+    glDrawElements(GL_TRIANGLES, solidCount, GL_UNSIGNED_INT, nullptr);
+    const GLsizei water = GLsizei(shown->geometry.indices.size()) - solidCount;
+    if (water) {
+        // Resolve the nearest liquid surface before compositing it once over the opaque bed.
+        auto offset = reinterpret_cast<void *>(std::size_t(solidCount) * sizeof(std::uint32_t));
+        glDisable(GL_CULL_FACE);
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        glDrawElements(GL_TRIANGLES, water, GL_UNSIGNED_INT, offset);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glDepthFunc(GL_EQUAL);
+        glDepthMask(GL_FALSE);
+        glEnable(GL_BLEND);
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        glDrawElements(GL_TRIANGLES, water, GL_UNSIGNED_INT, offset);
+        glDisable(GL_BLEND);
+        glDepthMask(GL_TRUE);
+        glDepthFunc(GL_LESS);
+    }
     glBindVertexArray(0);
     glUseProgram(0);
     glDisable(GL_DEPTH_TEST);

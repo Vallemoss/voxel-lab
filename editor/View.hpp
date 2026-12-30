@@ -7,6 +7,7 @@
 #include <glm/glm.hpp>
 namespace studio {
 struct View {
+    GLsizei solidCount = 0;
     GLuint program = 0, vao = 0, vbo = 0, ebo = 0, atlas = 0, color = 0, depth = 0, fbo = 0;
     int w = 0, h = 0;
     float angle = .62f, pitch = .78f, distance = 216;

@@ -442,6 +442,13 @@ int run(bool smoke, GLFWwindow *window) {
             if (smoke && view.shown && !playTested) {
                 if (!session.enter(view, nullptr) || !session.walk(view, nullptr) || !view.draw(480, 320))
                     return 7;
+                if (view.solidCount <= 0 ||
+                    std::size_t(view.solidCount) >= view.shown->geometry.indices.size() ||
+                    view.solidCount % 3)
+                    return 8;
+                view.eyes = {64, view.shown->columns[64 + 128 * 64].water - .2f, 64};
+                if (!view.draw(480, 320))
+                    return 9;
                 view.walking = false;
                 playTested = true;
             }
