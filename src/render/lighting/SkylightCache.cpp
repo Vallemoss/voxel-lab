@@ -37,13 +37,14 @@ void SkylightCache::publish(const LightVolume& field){
   if(changed)dirty.insert(key);
  }
 }
-void SkylightCache::invalidate(GridPosition p){
+void SkylightCache::invalidate(GridPosition p,bool shaft){
  for(auto& [key,page]:pages){
   if(std::abs(static_cast<long long>(key[0])*16+7-p.x)>23||std::abs(static_cast<long long>(key[2])*16+7-p.z)>23||static_cast<long long>(key[1])*16>static_cast<long long>(p.y)+15)continue;
   bool changed=false;
   for(int z=0;z<16;++z)for(int x=0;x<16;++x){
-   if(std::abs(static_cast<long long>(key[0])*16+x-p.x)+std::abs(static_cast<long long>(key[2])*16+z-p.z)>15)continue;
-   for(int y=0;y<16;++y)if(static_cast<long long>(key[1])*16+y<=static_cast<long long>(p.y)+15){auto& cell=page.cells[x+16*(y+16*z)];if(cell!=255){cell=255;changed=true;}}
+   const auto horizontal=std::abs(static_cast<long long>(key[0])*16+x-p.x)+std::abs(static_cast<long long>(key[2])*16+z-p.z);
+   if(horizontal>14)continue;
+   for(int y=0;y<16;++y)if(const auto dy=static_cast<long long>(key[1])*16+y-p.y;horizontal+(shaft?std::max(0LL,dy):std::abs(dy))<=14){auto& cell=page.cells[x+16*(y+16*z)];if(cell!=255){cell=255;changed=true;}}
   }
   if(changed)dirty.insert(key);
  }

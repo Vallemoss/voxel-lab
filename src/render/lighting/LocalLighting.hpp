@@ -52,7 +52,7 @@ public:
  bool updateBounded(RendererState&,const World&,const TerrainRegionSet*,std::array<double,3> eye,bool held,bool dirty,double activeSeconds=.15,std::size_t columnBudget=512,double milliseconds=1);
  bool update(RendererState&,const World&,const TerrainRegionSet*,std::array<double,3> eye,bool held,bool dirty,double activeSeconds=.15);
  void invalidate(GridPosition p,BlockType before,BlockType after){
-  if(isOpaqueFullCube(before)!=isOpaqueFullCube(after))skylight.invalidate(p);
+  const bool opacityChanged=isOpaqueFullCube(before)!=isOpaqueFullCube(after);
   bool roofChanged=true;
   if(isKnownBlock(before)&&isKnownBlock(after)){
    const bool wasOpaque=isOpaqueFullCube(before),isOpaque=isOpaqueFullCube(after);
@@ -63,6 +63,10 @@ public:
     else{const long long x=static_cast<long long>(p.x)-lastRoofMinimum.x,z=static_cast<long long>(p.z)-lastRoofMinimum.z;if(roofCoverageRetained&&!roofPublicationNeeded&&x>=0&&x<RoofSide&&z>=0&&z<RoofSide&&publishedRoofs.size()==RoofSide*RoofSide)roof=publishedRoofs[std::size_t(x+RoofSide*z)];}
     if(roof!=INT_MAX)roofChanged=isOpaque?p.y>roof:p.y>=roof;
    }
+  }
+  if(opacityChanged){
+   skylight.invalidate(p,roofChanged);
+   if(!roofChanged)invalidateWorker(false);
   }
   invalidate(p,roofChanged);
  }

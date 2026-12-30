@@ -22,7 +22,7 @@ public:
  std::uint64_t mappingRevision=0;
  explicit SkylightCache(std::size_t limit=PageLimit):capacity(std::min(limit,PageLimit)){}
  void publish(const LightVolume&);
- void invalidate(GridPosition);
+ void invalidate(GridPosition,bool shaft=true);
  void clear(){pages.clear();dirty.clear();++mappingRevision;}
  std::optional<unsigned> sample(GridPosition)const;
 private:
