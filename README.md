@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.264](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Route highland lakes over supported waterfall lips.
+World milestone [3.265](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Expose lake and groundwater settings in World Studio.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

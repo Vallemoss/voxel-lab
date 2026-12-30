@@ -70,6 +70,10 @@ int main() {
     Recipe springs=coast;
     springs.springs.shape=4;
     springs.springs.grade=75;
+    springs.springs.lakeChance=101;
+    assert(!valid(springs));
+    springs.springs.lakeChance=85;
+    springs.springs.groundwater=false;
     springs.springs.height=48;
     springs.springs.fallChance=100;
     springs.springs.sizes[0].weight=0;

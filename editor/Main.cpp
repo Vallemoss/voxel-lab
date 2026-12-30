@@ -220,6 +220,10 @@ void controls(Recipe &r) {
                                  "Na semente 1337 sem curvatura extra, teste X -396, Z 18."));
         slider(tr("Channel grade (%)","Declive do canal (%)"),r.springs.grade,0,150);
         slider(tr("Waterfall chance (%)","Chance de queda (%)"),r.springs.fallChance,0,100);
+        slider(tr("Lake outlets (%)","Saídas de lagos (%)"),r.springs.lakeChance,0,100);
+        ui::Checkbox(tr("Groundwater","Água subterrânea"),&r.springs.groundwater);
+        ui::TextWrapped("%s",tr("Only highland sites with space for a basin can feed falls from a lake.",
+                                "Apenas locais altos com espaço para uma bacia podem receber lagos."));
         int index=0;
         for(auto name:{tr("Small","Pequena"),tr("Medium","Média"),tr("Large","Grande")}){
             auto& s=r.springs.sizes[index++];
