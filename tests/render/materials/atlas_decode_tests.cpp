@@ -5,6 +5,7 @@
 #include "render/materials/Atlas.hpp"
 #include "render/geometry/PackedVertex.hpp"
 #include <cassert>
+#include <algorithm>
 #include <string>
 int main(int argc,char** argv){
     assert(argc==2);
@@ -14,6 +15,18 @@ int main(int argc,char** argv){
         const int n=pair.second;
         assert(loadAtlasLayers(path.c_str(),n,layers));
         assert(layers.size()==std::size_t(AtlasActiveLayers*n*n*4));
+        for(int layer=OreLayerBase;layer<AtlasActiveLayers;++layer){
+            int changed=0;
+            for(int i=0;i<n*n;++i){
+                const auto p=layers.begin()+4*(layer*n*n+i);
+                assert(p[3]==255);
+                if(!std::equal(p,p+3,layers.begin()+4*(3*n*n+i))){
+                    assert(i%n&&i%n!=n-1&&i/n&&i/n!=n-1);
+                    ++changed;
+                }
+            }
+            assert(changed>n*n/20&&changed<n*n/2);
+        }
         for(int layer=0;layer<4;++layer){
             auto pixel=[&](int x,int y,int c){return layers[((layer*n+y)*n+x)*4+c];};
             for(int i=0;i<n;++i)for(int c=0;c<4;++c){

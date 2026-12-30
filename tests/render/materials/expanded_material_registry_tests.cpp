@@ -9,6 +9,7 @@
 #include "player/BlockInventory.hpp"
 #include "persistence/Save.hpp"
 #include <cassert>
+#include "render/horizon/HorizonMesh.hpp"
 #include <limits>
 namespace voxel_tests::expanded_material_registry {
 int run(){
@@ -18,6 +19,27 @@ int run(){
   PackedVertex p;assert(packVertex(v,p)&&packedX(p)==0&&packedY(p)==16&&packedZ(p)==1&&packedUV(p)==1&&packedNormal(p)==normal&&packedMaterial(p)==material);
  }
  assert(blockFaceLayer(BlockType::Stone,2)==3&&blockFaceLayer(BlockType::Cobblestone,2)==12&&blockFaceLayer(BlockType::OakLog,2)==7&&blockFaceLayer(BlockType::OakLog,0)==6);
+ for(unsigned i=0;i<8;++i){
+  const auto type=BlockType(unsigned(BlockType::CoalOre)+i);
+  World world;
+  assert(ensureRegion(world,{0,0,0})&&setBlock(world,1,1,1,type));
+  auto mesh=buildChunkMesh(world,{0,0,0});
+  assert(mesh.indices.size()==36);
+  for(auto& v:mesh.vertices){
+   PackedVertex packed;
+   assert(packVertex(v,packed)&&packedMaterial(packed)==OreLayerBase+i);
+  }
+ }
+ std::vector<BlockType> voxels(18*18*515,BlockType::Air);
+ for(unsigned i=0;i<8;++i)voxels[1+2*i+18*(1+18*257)]=BlockType(unsigned(BlockType::CoalOre)+i);
+ auto horizon=meshExactCells({},voxels);
+ std::array<int,8> faces{};
+ for(const auto& vertex:horizon.vertices){
+  auto layer=(vertex.flags>>3)&255u;
+  assert(layer>=OreLayerBase&&layer<AtlasActiveLayers);
+  ++faces[layer-OreLayerBase];
+ }
+ for(auto count:faces)assert(count==24);
  BlockInventory inventory;assert(collectBrokenBlock(inventory,BlockType::Stone));assert(inventory.counts[4]==1);
  assert(!craftOakPlanks(inventory));assert(collectBrokenBlock(inventory,BlockType::OakLog)&&craftOakPlanks(inventory));assert(inventory.counts[5]==4&&inventory.counts[6]==0);
  inventory.counts[6]=1;inventory.counts[5]=std::numeric_limits<std::uint32_t>::max();auto previous=inventory.counts;assert(!craftOakPlanks(inventory)&&inventory.counts==previous);

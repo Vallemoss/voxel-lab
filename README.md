@@ -10,13 +10,14 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
 - A fantasy pixel-art hotbar, faithful floor/wall torches, cached volumetric fire, bounded smoke and animated held-torch light.
 - Occluded skylight, persistent world-anchored sky observations and placed/held RGB emission; diffuse-bounce GI remains planned.
+- Eight crystal veins embedded in smooth Stone across Geology, Geology V2 and Studio recipes. [Ore distribution and art](https://github.com/Vallemoss/voxel-lab/wiki/Surface-Materials-and-Fluids#embedded-crystals).
 - Reference-derived 16/32/64 block textures and cached exposed-face meshes with tight spatial bounds.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
 - Player-driven 3D terrain streaming, safe spawn, back-face culling and frustum culling.
 - Exact voxel geometry throughout the requested 12–32 chunk visual radius, including caves and translucent water; edge fog follows verified resident coverage.
-- 149 assertion-enabled C++ regression cases across subsystem suites, asset/capture validation and explicit OpenGL integration probes. [Current test matrix](https://github.com/Vallemoss/voxel-lab/wiki/Testing).
+- 151 assertion-enabled C++ regression cases across subsystem suites, asset/capture validation and explicit OpenGL integration probes. [Current test matrix](https://github.com/Vallemoss/voxel-lab/wiki/Testing).
 
 The opt-in geological generator uses profile 14 with contextual soil, static watersheds and sparse habitats. [Lighting, coverage and geology](https://github.com/Vallemoss/voxel-lab/wiki/Lighting-Coverage-and-Geology) records its contracts and measured limits.
 
@@ -148,7 +149,7 @@ Visual controls use F5 for the effects master switch, F6 to pause the day cycle,
 
 The current block textures are reconstructed directly from the approved ImageGen source through GIMP. Use --texture-quality high for the closest 64px rendition, or medium for 32px. All tiers are independently sampled from the same original crop, followed by narrow border corrections for continuous tiling. Resizing to a smaller grid necessarily removes detail. F5 disables optional lighting/sky/fog when comparing raw artwork.
 
-Environment art is packaged as one padded atlas PNG per quality. [Texture atlas and tile continuity](https://github.com/Vallemoss/voxel-lab/wiki/Texture-Atlas) documents the layout, validation and paired measurements. Its 69 active layers are uploaded to a single 2D texture array. Matching tile edges reduce hard seams, and a visible chunk uses one indexed terrain draw. The central artwork is preserved. Periodic motifs remain visible because one tile per material still repeats.
+Environment art is packaged as one padded atlas PNG per quality. [Texture atlas and tile continuity](https://github.com/Vallemoss/voxel-lab/wiki/Texture-Atlas) documents the layout, validation and paired measurements. Its 77 active layers are uploaded to a single 2D texture array. Matching tile edges reduce hard seams, and a visible chunk uses one indexed terrain draw. The central artwork is preserved. Periodic motifs remain visible because one tile per material still repeats.
 
 ## Wide worlds
 

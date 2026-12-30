@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 // See LICENSE for local-use permissions and redistribution restrictions.
 
+#include "Ore.hpp"
 #include "TerrainChunk.hpp"
 #ifdef VOXEL_STUDIO_RECIPES
 #include "terrain/recipe/Study.hpp"
@@ -275,7 +276,7 @@ bool sampleTerrainColumn(const TerrainSettings& settings, GridPosition base, Ter
         const int last=int(lastWide);
         const auto top=isGeologicalTerrain(settings.profile)?soil.surface:isBiomeTerrain(settings.profile)?groundSurface(settings,base.x,base.z,height):
             sampleClimate(settings.seed,base.x,base.z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
-        for(int y=first;y<=last;++y)column[y-base.y]=isGeologicalTerrain(settings.profile)&&y<=height?geologySoilLayer(soil,y,height):y>height?BlockType::Water:y==height?top:y<=height-4||(natural&&top==BlockType::Stone)?BlockType::Stone:natural&&top==BlockType::Sand?BlockType::Sand:BlockType::Dirt;
+        for(int y=first;y<=last;++y)column[y-base.y]=isGeologicalTerrain(settings.profile)&&y<=height?embeddedOre(geologySoilLayer(soil,y,height),settings.seed,base.x,y,base.z,height):y>height?BlockType::Water:y==height?top:y<=height-4||(natural&&top==BlockType::Stone)?BlockType::Stone:natural&&top==BlockType::Sand?BlockType::Sand:BlockType::Dirt;
         int y=std::max(first,WorldMinimumY+3);
         const bool surfaceEntry=!natural && isBiomeTerrain(settings.profile) &&
             sampleBiomeFields(settings.seed,base.x,base.z,biomeMode(settings.profile)).entranceCandidate;
@@ -339,7 +340,7 @@ BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& posi
             if(caveOpening(cavePlane(settings.seed,position.x,position.z,int(axis.cell)),
                            cavePlane(settings.seed,position.x,position.z,int(axis.cell)+1),int(axis.local)))return natural&&position.y<=-232&&gradientNoise2D(settings.seed^0x7137u,position.x,position.z,32)>38000?BlockType::Lava:BlockType::Air;
         }
-        if(isGeologicalTerrain(settings.profile))return geologySoilLayer(sampleGeologySoil(settings,position.x,position.z,height),position.y,height);
+        if(isGeologicalTerrain(settings.profile))return embeddedOre(geologySoilLayer(sampleGeologySoil(settings,position.x,position.z,height),position.y,height),settings.seed,position.x,position.y,position.z,height);
         if(position.y==height)return isBiomeTerrain(settings.profile)?groundSurface(settings,position.x,position.z,height):
             sampleClimate(settings.seed,position.x,position.z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
         const auto top=natural?groundSurface(settings,position.x,position.z,height):BlockType::Grass;
@@ -390,7 +391,7 @@ bool sampleTerrainRange(const TerrainSettings& settings,int x,int z,int firstY,s
  auto top=isGeologicalTerrain(settings.profile)?soil.surface:isBiomeTerrain(settings.profile)?groundSurface(settings,x,z,height):sampleClimate(settings.seed,x,z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
  for(int y=first;y<=last;++y){
   if(y>height){if(y<=waterHeight)output[y-firstY]=BlockType::Water;continue;}
-  output[y-firstY]=isGeologicalTerrain(settings.profile)?geologySoilLayer(soil,y,height):y==height?top:y<=height-4||(natural&&top==BlockType::Stone)?BlockType::Stone:natural&&top==BlockType::Sand?BlockType::Sand:BlockType::Dirt;
+  output[y-firstY]=isGeologicalTerrain(settings.profile)?embeddedOre(geologySoilLayer(soil,y,height),settings.seed,x,y,z,height):y==height?top:y<=height-4||(natural&&top==BlockType::Stone)?BlockType::Stone:natural&&top==BlockType::Sand?BlockType::Sand:BlockType::Dirt;
  }
  const bool entry=!natural&&isBiomeTerrain(settings.profile)&&sampleBiomeFields(settings.seed,x,z,biomeMode(settings.profile)).entranceCandidate;
  int end=std::min(last,isBiomeTerrain(settings.profile)&&!entry?height-6:height);

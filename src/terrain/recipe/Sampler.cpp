@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Vallemoss
 // SPDX-License-Identifier: LicenseRef-Voxel-Lab-Local-Use-1.1
 
+#include "terrain/Ore.hpp"
 #include "Sampler.hpp"
 #include "terrain/GeologyFields.hpp"
 #include "terrain/NoiseFields.hpp"
@@ -94,7 +95,7 @@ BlockType cell(const Recipe &r, Column c, int x, int y, int z) {
             return BlockType::Air;
     }
     if (d >= c.soil)
-        return BlockType::Stone;
+        return embeddedOre(BlockType::Stone, r.seed, x, y, z, c.height);
     if (c.water > c.height)
         return BlockType::Sand;
     const int seam = (gradientNoise2D(r.seed ^ 0xe86u, x, z, 28) - 32768) / 3000;

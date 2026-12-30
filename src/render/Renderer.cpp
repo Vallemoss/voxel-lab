@@ -482,6 +482,11 @@ bool initializeRenderer(RendererState& renderer, World& world) {
                 illumination=voxelIllumination(light,normal,worldPosition,illumination);
             }
             linear*=illumination;
+            // Keep the host rock dark. Only rare crystal pixels have a soft sheen.
+            if(material>=74u&&material<=76u){
+                vec3 rock=texture(blockAtlas,vec3(uv,3.0)).rgb;
+                if(any(notEqual(rock,base.rgb)))linear+=base.rgb*base.rgb*.012;
+            }
             base.rgb=mix(linear*12.92,1.055*pow(max(linear,vec3(0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),linear));
         }
         if(fogEnabled) {

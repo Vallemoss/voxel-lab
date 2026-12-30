@@ -7,7 +7,8 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[2]
 spec=json.loads((root/'assets/textures/quality.json').read_text())
 atlas=json.loads((root/'assets/textures/atlas.json').read_text())
-assert len(atlas['tiles'])==69 and atlas['active_layers']==69
+assert len(atlas['tiles'])==77 and atlas['active_layers']==77
+assert len({t['name'] for t in atlas['tiles']})==atlas['active_layers']
 assert [x['name'] for x in atlas['tiles'][:4]]==['grass_side','grass_top','dirt','stone']
 for tier,size in spec['environment'].items():
     b=(root/f'assets/textures/{tier}/atlas.png').read_bytes()

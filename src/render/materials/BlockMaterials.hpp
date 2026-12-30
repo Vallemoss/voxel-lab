@@ -6,6 +6,7 @@
 #include "world/Block.hpp"
 #include "Atlas.hpp"
 constexpr unsigned blockFaceLayer(BlockType type,unsigned normal) {
+ if(isOre(type))return OreLayerBase+unsigned(type)-unsigned(BlockType::CoalOre);
  if(isWater(type))return 14;
  switch(type){
  case BlockType::Grass:return normal==2?1:normal==3?2:0;

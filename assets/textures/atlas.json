@@ -1,8 +1,8 @@
 {
   "columns": 4,
-  "rows": 18,
+  "rows": 20,
   "gutter": 2,
-  "active_layers": 69,
+  "active_layers": 77,
   "tiles": [
     {
       "id": 0,
@@ -78,7 +78,7 @@
     },
     {
       "id": 9,
-      "name": "coal_ore",
+      "name": "legacy_coal_ore",
       "column": 1,
       "row": 2,
       "alpha": "opaque",
@@ -86,7 +86,7 @@
     },
     {
       "id": 10,
-      "name": "copper_ore",
+      "name": "legacy_copper_ore",
       "column": 2,
       "row": 2,
       "alpha": "opaque",
@@ -555,6 +555,70 @@
       "row": 17,
       "alpha": "blend",
       "repeat": false
+    },
+    {
+      "id": 69,
+      "name": "coal_ore",
+      "column": 1,
+      "row": 17,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 70,
+      "name": "copper_ore",
+      "column": 2,
+      "row": 17,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 71,
+      "name": "iron_ore",
+      "column": 3,
+      "row": 17,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 72,
+      "name": "silver_ore",
+      "column": 0,
+      "row": 18,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 73,
+      "name": "gold_ore",
+      "column": 1,
+      "row": 18,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 74,
+      "name": "emerald_ore",
+      "column": 2,
+      "row": 18,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 75,
+      "name": "diamond_ore",
+      "column": 3,
+      "row": 18,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 76,
+      "name": "platinum_ore",
+      "column": 0,
+      "row": 19,
+      "alpha": "opaque",
+      "repeat": true
     }
   ],
   "animations": {
