@@ -43,8 +43,8 @@ int main(int argc,char** argv){
                 }
             }
             assert(changed>n*n/30&&changed<=9*n*n/16);
-            if(layer==70)assert(amber>n*n/20 && cool>0);
-            if(layer==71)assert(cool>n*n/16 && cool>amber);
+            if(layer==70)assert(amber>n*n/12 && amber>4*cool);
+            if(layer==71)assert(cool>n*n/12 && cool>4*amber);
         }
         for(int layer=0;layer<4;++layer){
             auto pixel=[&](int x,int y,int c){return layers[((layer*n+y)*n+x)*4+c];};

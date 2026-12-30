@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.242](https://github.com/Vallemoss/voxel-lab/wiki/Canopies-and-Springs) - Layer oak foliage and retain distant skylight.
+World milestone [3.243](https://github.com/Vallemoss/voxel-lab/wiki/Canopies-and-Springs) - Embed eight veins in the current stone palette.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
@@ -12,7 +12,7 @@ The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 - Occluded skylight, persistent world-anchored sky observations and placed/held RGB emission; diffuse-bounce GI remains planned.
 - Geology V4 generates branching rivers from springs to an open ocean. [Map and measurements](https://github.com/Vallemoss/voxel-lab/wiki/Coastal-Drainage).
 - Eight crystal veins embedded in smooth Stone across all Geology profiles and Studio recipes. [Ore distribution and art](https://github.com/Vallemoss/voxel-lab/wiki/Surface-Materials-and-Fluids#embedded-crystals).
-- Reference-derived 16/32/64 block textures and cached exposed-face meshes with tight spatial bounds.
+- 64?64 block masters with 32?32 and 16?16 GIMP exports and cached exposed-face meshes with tight spatial bounds.
 - Chunk/region storage with signed global queries and tracked neighboring-mesh updates.
 - Fixed-tick walking, gravity and jumping, with visual interpolation for camera and selection.
 - Swept collision, wall sliding, safe reset and separate physical/visual placement guards.
