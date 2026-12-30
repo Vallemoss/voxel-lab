@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Flight milestone [3.227](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) — New terrain uses --world geology-v3 or a VLS 3 study. Older recipes retain their sampling path.
+Flight milestone [3.228](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) — VLS 3 uses cubic river shoulders with a 24–48 block transition.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
