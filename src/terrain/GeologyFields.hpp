@@ -20,7 +20,7 @@ struct GeologyFields {
  unsigned segmentsEvaluated=0;
  bool drainageCandidate=false, ocean=false;
  int springSize=-1;
- int fallKind=0,fallBase=0;
+ int fallKind=0,fallBase=-300,recess=-300;
  bool sourceZone=false;
  int bankDistance=10000;
  bool wetRock=false, springVent=false;

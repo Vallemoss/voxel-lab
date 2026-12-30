@@ -20,6 +20,26 @@ int main(){
             auto lip=sampleGeologyFields(terrainPreset(TerrainProfile::GeologyV6,seed),x+dx*6,z+dz*6);
             eligible+=lip.fallKind!=0;
             if(lip.drainageCandidate && lip.waterY<f.waterY)return 2;
+            if(lip.fallKind){
+                auto s=terrainPreset(TerrainProfile::GeologyV6,seed);
+                for(int up=0;up<=18;++up){
+                    int u=x+up*dx,v=z+up*dz;
+                    auto field=sampleGeologyFields(s,u,v);
+                    std::array<BlockType,24> cells;
+                    if(!sampleTerrainRange(s,u,v,f.waterY,cells))return 3;
+                    for(int k=0;k<24;++k){
+                        BlockType b;
+                        if(!sampleTerrainBlock(s,{u,f.waterY+k,v},b)||cells[k]!=b)return 4;
+                    }
+                    const int index=field.waterY-f.waterY;
+                    if(index<0||index>=24||!isWater(cells[index])){
+                        std::cerr<<"broken source "<<seed<<" "<<i<<" "<<up<<" "<<index<<std::endl;
+                        return 5;
+                    }
+                    if(up==6 && cells[1]!=BlockType::WaterFalling)return 6;
+                    if(up==7 && (cells[2]==BlockType::Air)!=(lip.fallKind==1))return 7;
+                }
+            }
             ++counts[f.province][f.springSize];
         }
     }

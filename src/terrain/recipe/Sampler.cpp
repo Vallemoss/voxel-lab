@@ -65,6 +65,8 @@ static Column groundColumn(const Recipe &r, int x, int z) {
         if(edge<0&&!f.springVent&&!f.sourceZone)top=std::max(top,f.waterY);
         Column c{floor,top,sum/32768,f.highlandWeight,(soil+total/2)/std::max(total,1),
                  heat,humidity,inland,dominant,weights};
+        c.fallBase=f.fallBase;
+        c.recess=f.recess;
         c.vent=f.springVent;
         c.wetRock=f.wetRock;
         return c;
@@ -146,6 +148,8 @@ static BlockType deposit(const Habitat& h,unsigned seed,int x,int y,int z){
 BlockType cell(const Recipe &r, Column c, int x, int y, int z) {
     if (y > 256 || y < -256)
         return BlockType::Air;
+    if(c.fallBase!=-300 && y>c.fallBase && y<c.water)return BlockType::WaterFalling;
+    if(c.recess!=-300 && y>=c.recess && y<=c.height-2)return BlockType::Air;
     if (y > c.height)
         return y <= c.water ? BlockType::Water : c.oak.at(y);
     const int d = c.height - y;

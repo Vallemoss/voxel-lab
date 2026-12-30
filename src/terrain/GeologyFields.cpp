@@ -15,6 +15,40 @@ std::uint32_t mix(std::uint32_t n){n^=n>>16;n*=0x7feb352du;n^=n>>15;n*=0x846ca68
 std::uint32_t hash(std::uint32_t seed,std::int64_t x,std::int64_t z){return mix(seed^mix(std::uint32_t(x))^mix(std::uint32_t(z)+0xb71ad23u));}
 int smooth(int t){t=std::clamp(t,0,256);return t*t*(768-2*t)/(256*256);}
 
+// The downstream pool always meets the existing network at the same level.
+bool waterfall(GeologyFields& f,const drainage::Headwater& h,const SpringRules& r,SpringSize size){
+ const int up=int(h.upstream),base=h.table;
+ const double side=std::abs(h.across);
+ const int crest=6;
+ const double width=.5*std::min(r.width,size.discharge+1)+.05;
+ const double pool=std::hypot(side,(up-4)*.75);
+ const int top=base+r.height;
+ const bool curtain=up==crest && side<=width;
+ const bool inlet=up>crest && up<=17 && side<=width;
+ const bool spring=up>=17 && up<=19 && side<=width;
+ const bool basin=up<crest && (pool<size.radius || side<1.4);
+ if(curtain||inlet||basin||spring){
+  f.drainageCandidate=true;
+  f.riverDistance=0;
+  f.wetRock=true;
+  f.waterY=basin?base:top;
+  f.height=(basin||curtain)?base-r.plunge:top-2;
+  f.springVent=spring;
+  if(spring)f.height=top+3;
+  if(curtain)f.fallBase=base;
+  if(f.fallKind==1 && inlet && up<=crest+r.ledge)f.recess=base+1;
+  return true;
+ }
+ // Keep the plunge pool open downstream. Feather the escarpment into dry rock.
+ if(up<crest && f.drainageCandidate)return false;
+ const double rim=std::clamp((12.-side)/7.,0.,1.)*std::clamp((22.-up)/3.,0.,1.);
+ const int lip=up>=crest?top+1+(up>=17?2:0):base+1;
+ f.height=std::max(f.height,int(std::round(f.height+(lip-f.height)*rim)));
+ f.drainageCandidate=false;
+ f.wetRock=side<width+size.damp;
+ return true;
+}
+
 // The local water table emerges through a short rock fissure. Blend the
 // uphill lip into the existing valley without damming another channel.
 void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules* rules){
@@ -29,6 +63,7 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
   if(h.rise+h.rock>=1 && int((roll>>8)%100)<rules->fallChance)
    f.fallKind=rules->shape?rules->shape:1+int((roll>>16)%2);
  }
+ if(f.fallKind && waterfall(f,h,*rules,size))return;
  const int datum=h.table+int(grade*std::clamp(up/8.,0.,1.));
 
  const double run=9.+std::round(2.*std::sin(h.phase));

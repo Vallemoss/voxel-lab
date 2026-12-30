@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cstdlib>
 GeologySoil sampleGeologySoil(const TerrainSettings& s,int x,int z,int height){
- GeologySoil soil;auto f=sampleGeologyFields(s,x,z);soil.lithology=f.lithology;
+ GeologySoil soil;auto f=sampleGeologyFields(s,x,z);soil.lithology=f.lithology;soil.fallBase=f.fallBase;soil.recess=f.recess;
  for(auto d:std::array<std::array<int,2>,4>{{{4,0},{-4,0},{0,4},{0,-4}}}){
   int xx=int(std::clamp<std::int64_t>(std::int64_t(x)+d[0],INT32_MIN,INT32_MAX)),zz=int(std::clamp<std::int64_t>(std::int64_t(z)+d[1],INT32_MIN,INT32_MAX));
   int h=height;sampleTerrainHeight(s,xx,zz,h);soil.slope=std::max(soil.slope,std::abs(h-height));soil.curvature+=h-height;
@@ -54,6 +54,7 @@ GeologySoil sampleGeologySoil(const TerrainSettings& s,int x,int z,int height){
 }
 BlockType geologySoilLayer(const GeologySoil& soil,int y,int height){
  if(y>height)return BlockType::Air;
+ if(soil.recess!=-300 && y>=soil.recess && y<=height-2)return BlockType::Air;
  if(y==height)return soil.surface;
  if(soil.springVent){
   // Keep a solid roof, one air cell, two wet cells and a sealed floor.

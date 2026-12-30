@@ -349,6 +349,10 @@ BlockType terrainLayer(const TerrainSettings& settings, const GridPosition& posi
         if(!insideVerticalDomain(position.y))return BlockType::Air;
         if(position.y>height){
             const int waterHeight=isGeologicalTerrain(settings.profile)?geologyWaterHeight(sampleGeologyFields(settings,position.x,position.z),height):natural?SeaLevelY:height;
+            if(settings.profile==TerrainProfile::GeologyV6 && position.y<waterHeight){
+                const auto f=sampleGeologyFields(settings,position.x,position.z);
+                if(f.fallBase!=-300 && position.y>f.fallBase)return BlockType::WaterFalling;
+            }
             return position.y<=waterHeight?BlockType::Water:woodland(settings,position.x,position.z).at(position.y);
         }
         const bool surfaceEntry=!natural && isBiomeTerrain(settings.profile) &&
@@ -410,6 +414,10 @@ bool sampleTerrainRange(const TerrainSettings& settings,int x,int z,int firstY,s
  auto top=isGeologicalTerrain(settings.profile)?soil.surface:isBiomeTerrain(settings.profile)?groundSurface(settings,x,z,height):sampleClimate(settings.seed,x,z).biome==Biome::Drylands?BlockType::Dirt:BlockType::Grass;
  const OakColumn tree=last>waterHeight?woodland(settings,x,z):OakColumn{};
  for(int y=first;y<=last;++y){
+  if(y>height&&soil.fallBase!=-300&&y>soil.fallBase&&y<waterHeight){
+   output[y-firstY]=BlockType::WaterFalling;
+   continue;
+  }
   if(y>height){output[y-firstY]=y<=waterHeight?BlockType::Water:tree.at(y);continue;}
   output[y-firstY]=isGeologicalTerrain(settings.profile)?embeddedOre(geologySoilLayer(soil,y,height),settings.seed,x,y,z,height):y==height?top:y<=height-4||(natural&&top==BlockType::Stone)?BlockType::Stone:natural&&top==BlockType::Sand?BlockType::Sand:BlockType::Dirt;
  }
