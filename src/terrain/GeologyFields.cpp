@@ -25,7 +25,7 @@ WatershedNode watershedNode(std::uint32_t seed,std::int64_t cx,std::int64_t cz){
  return n;
 }
 GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bool modern){
- (void)modern;
+
  GeologyFields f;
  const int region=gradientNoise2D(seed^0x56193u,x,z,2048);
  f.highlandWeight=smooth((region-22000)*256/22000);
@@ -79,6 +79,12 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bo
   f.height-=std::max(0,f.height-basinBed)*bowl/256;
  }
  if(f.basinDistance<=28)f.waterY=basinWaterY;
+ if(modern){
+  const int distance=std::max(0,std::min(best,f.basinDistance-14));
+  const int bank=f.waterY+1;
+  if(distance<=14)f.height=f.waterY-3+(4*smooth(distance*256/14)+128)/256;
+  else if(distance<46)f.height=bank+(f.height-bank)*smooth((distance-14)*256/32)/256;
+ }
  f.height=std::clamp(f.height,-200,200);f.drainageCandidate=best<=14||f.basinDistance<=28;
  f.temperature=std::clamp(100+gradientNoise2D(seed^0x51c17u,x,z,1024)*100/NoiseOne-f.height/2,0,255);
  return f;

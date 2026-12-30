@@ -50,10 +50,15 @@ Column column(const Recipe &r, int x, int z) {
     }
     const int bed = f.waterY - r.depth;
     const int distance = std::max(0, d);
-    if (r.schema >= 3 && distance > w) {
+    if (r.schema >= 3 && distance <= w) {
+        // The thalweg and both banks share one local water datum.
+        const int t = distance * 256 / w;
+        const int blend = t * t * (768 - 2 * t) / 65536;
+        y = bed + ((r.depth + 2) * blend + 128) / 256;
+    } else if (r.schema >= 3) {
         // Blend the dry shoulder into the relief with zero derivative at both ends.
         const int crest = f.waterY + 2;
-        const int edge = std::max(crest, y);
+        const int edge = crest;
         const int span = std::clamp(24 + std::abs(y - crest) / 2, 24, 48);
         const int t = std::min(256, (distance - w) * 256 / span);
         const int blend = t * t * (768 - 2 * t) / 65536;
