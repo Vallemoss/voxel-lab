@@ -9,6 +9,8 @@ struct SpringSize {
 };
 struct SpringRules {
     std::array<SpringSize,3> sizes={{{1,1,3,2},{1,2,4,3},{1,3,6,4}}};
+    int fallChance=55, grade=100;
+    int height=9, width=2, ledge=2, plunge=4, shape=0;
     int select(unsigned hash) const{
         int total=0;
         for(auto s:sizes)total+=s.weight;

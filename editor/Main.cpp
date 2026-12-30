@@ -205,6 +205,8 @@ void controls(Recipe &r) {
         if(ui::Button(tr("Upgrade to coastal drainage (VLS 4)", "Ativar drenagem costeira (VLS 4)")))r.schema=4;
     }else ui::TextDisabled("VLS 4 / Coastal drainage");
     if(r.schema>=4 && ui::CollapsingHeader("Springs / Nascentes")){
+        slider("Channel grade (%)",r.springs.grade,0,150);
+        slider("Waterfall chance (%)",r.springs.fallChance,0,100);
         int index=0;
         for(auto name:{"Small / Pequena","Medium / Media","Large / Grande"}){
             auto& s=r.springs.sizes[index++];

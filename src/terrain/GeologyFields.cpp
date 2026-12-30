@@ -23,6 +23,14 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  if(rules && f.springSize<0)return;
  const SpringSize size=rules?rules->sizes[f.springSize]:SpringSize{1,2,4,2};
  const double up=h.upstream;
+ const int grade=rules?std::clamp((h.rise+h.rock)*rules->grade/100,0,4):0;
+ if(rules && up>0 && std::abs(h.across)<12 && up<22){
+  f.sourceZone=true;
+  if(h.rise+h.rock>=1 && int((roll>>8)%100)<rules->fallChance)
+   f.fallKind=rules->shape?rules->shape:1+int((roll>>16)%2);
+ }
+ const int datum=h.table+int(grade*std::clamp(up/8.,0.,1.));
+
  const double run=9.+std::round(2.*std::sin(h.phase));
  const double bend=2.*std::sin(h.phase)*std::sin(.22*std::clamp(up,0.,run));
  const double lateral=std::abs(h.across-bend);
@@ -34,7 +42,7 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  if(bank<0){
   f.riverDistance=0;
   f.bankDistance=int(std::floor(bank));
-  if(up>=0)f.waterY=h.table;
+  if(up>=0)f.waterY=datum;
   f.drainageCandidate=true;
   f.springVent=up>=run && !f.ocean;
   f.height=f.waterY+(f.springVent?3:(pool < -1.8?-3:-2));
@@ -42,7 +50,7 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  }else if(!f.drainageCandidate && rim>0){
   const double rise=std::clamp((up-run+6.)/6.,0.,1.);
   const int lip=int(std::round(rim*rim*(2.+5.*rise+std::sin(h.phase+h.across*.7))));
-  f.height=std::max(f.height,h.table+lip);
+  f.height=std::max(f.height,datum+lip);
   f.wetRock=(bank<(rules?size.damp:2.5) && up>0) || distance<5;
  }
 }

@@ -58,6 +58,11 @@ bool save(const std::filesystem::path &path, const Recipe &r) {
         for(auto s:r.springs.sizes)
             out<<s.weight<<' '<<s.discharge<<' '<<s.radius<<' '<<s.damp<<'\n';
     }
+    if(r.schema>=4){
+        auto& s=r.springs;
+        out<<"GRADE1 "<<s.fallChance<<' '<<s.grade<<' '<<s.height<<' '<<s.width<<' '<<s.ledge
+           <<' '<<s.plunge<<' '<<s.shape<<'\n';
+    }
     out.close();
     if (!out)
         return false;
@@ -120,6 +125,12 @@ bool load(const std::filesystem::path &path, Recipe &dst) {
         for(auto& s:r.springs.sizes)
             if(!(in>>s.weight>>s.discharge>>s.radius>>s.damp))return false;
     }
+    if(version>=4 && !(in>>std::ws).eof()){
+        std::string tag;
+        auto& s=r.springs;
+        if(!(in>>tag>>s.fallChance>>s.grade>>s.height>>s.width>>s.ledge>>s.plunge>>s.shape)||tag!="GRADE1")
+            return false;
+    }
     if (!(in >> std::ws).eof() || !valid(r))
         return false;
     dst = std::move(r);
@@ -136,6 +147,9 @@ static bool labelValid(const std::string &s) {
     return std::none_of(s.begin(), s.end(), [](unsigned char c) { return c < 32 || c == 127; });
 }
 bool valid(const Recipe &r) {
+    const auto& a=r.springs;
+    if(a.fallChance<0||a.fallChance>100||a.grade<0||a.grade>150||a.height<4||a.height>18||
+        a.width<1||a.width>4||a.ledge<1||a.ledge>3||a.plunge<2||a.plunge>7||a.shape<0||a.shape>4)return false;
     for(auto s:r.springs.sizes)
         if(s.weight<0||s.weight>100||s.discharge<1||s.discharge>6||
            s.radius<2||s.radius>7||s.damp<1||s.damp>8)return false;

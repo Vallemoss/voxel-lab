@@ -32,6 +32,8 @@ int main() {
             assert(preview->at(64+x,y,64+z)==coastalStudy.block(x,y,z));
     assert(column(coast,2047,0).water==0);
     Recipe springs=coast;
+    springs.springs.grade=75;
+    springs.springs.fallChance=100;
     springs.springs.sizes[0].weight=0;
     springs.springs.sizes[1].weight=0;
     assert(springs.springs.select(12)==2);

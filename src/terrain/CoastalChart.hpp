@@ -12,6 +12,7 @@ struct Headwater {
     double across=0, upstream=0, phase=0;
     int table=0;
     bool nearby=false;
+    int rise=0,rock=0;
 };
 struct Sample {
     Headwater head;
@@ -26,21 +27,34 @@ struct Chart {
     static constexpr int bin=128, side=span/bin;
     struct Reach {double x,z,dx,dz,inverse,r,dr;};
     std::array<std::vector<Reach>,side*side> bins;
-    struct Spring {double x, phase; int z;};
+    struct Spring {double x, phase; int z,rise,rock;};
     std::array<std::vector<Spring>,side*side> springs;
     unsigned rotation=0;
     static int cell(double p){return std::clamp(int((p+half)/bin),0,side-1);}
 
-    void build(const Network& net) {
+    void build(const Network& net,unsigned seed,int tx,int tz) {
         rotation=net.rotation;
         for(auto& list:bins)list.clear();
         for(auto& list:springs)list.clear();
         for(int i=0;i<net.count;i++){
             auto c=net.streams[i];
             const double sx=net.center(i,c.start);
+            // A single slope and lithology sample drives the entire spring.
+            const auto point=[&](int up){
+                int a=int(std::round(sx)),b=c.start-up;
+                for(unsigned r=0;r<rotation;++r){int temp=a;a=-b;b=temp;}
+                return std::array<int,2>{int(std::int64_t(tx)*span+a),int(std::int64_t(tz)*span+b)};
+            };
+            const auto toe=point(0),lip=point(18);
+            const auto relief=[&](auto p){
+                return fractalNoise2D(seed^0x49311u,p[0],p[1],192,3)/2600+
+                       gradientNoise2D(seed^0x3741u,p[0],p[1],72)/2700;
+            };
+            const int rise=relief(lip)-relief(toe);
+            const int rock=gradientNoise2D(seed^0x831c1u,lip[0],lip[1],768)*3/NoiseOne;
             for(int j=cell(c.start-32);j<=cell(c.start+32);++j)
                 for(int k=cell(sx-32);k<=cell(sx+32);++k)
-                    springs[j*side+k].push_back({sx,c.phase,c.start});
+                    springs[j*side+k].push_back({sx,c.phase,c.start,rise,rock});
             for(int z=c.start;z<c.end;z+=8){
                 int next=std::min(z+8,c.end);
                 double x=net.center(i,z), to=net.center(i,next);
@@ -62,7 +76,7 @@ struct Chart {
                 double u=x-source.x,v=source.z-z,d2=u*u+v*v;
                 if(d2>=best)continue;
                 best=d2;
-                s.head={u,v,source.phase,level(source.z),true};
+                s.head={u,v,source.phase,level(source.z),true,source.rise,source.rock};
             }
         }
         for(const auto& a:bins[cell(z)*side+cell(x)]){
@@ -90,7 +104,7 @@ inline Sample sample(unsigned seed,int x,int z,bool headwaters=false){
     auto& e=cache[(unsigned(tx)&1u)+2*(unsigned(tz)&1u)];
     if(!e.valid||e.seed!=seed||e.x!=tx||e.z!=tz){
         e.valid=false;
-        e.chart.build(Network(seed,tx,tz));
+        e.chart.build(Network(seed,tx,tz),seed,tx,tz);
         e.seed=seed;e.x=tx;e.z=tz;e.valid=true;
     }
     for(unsigned i=0;i<e.chart.rotation;++i){int tmp=u;u=v;v=-tmp;}

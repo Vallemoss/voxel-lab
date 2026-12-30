@@ -54,15 +54,15 @@ static Column groundColumn(const Recipe &r, int x, int z) {
         // relief back in over the dry banks, even at a rotated island boundary.
         const int edge=f.bankDistance+14-w;
         int blend=std::clamp(edge,0,32);
-        if(f.ocean||f.wetRock||f.springVent)blend=0;
+        if(f.ocean||f.wetRock||f.springVent||f.sourceZone)blend=0;
         int floor=f.height+(y-f.height)*blend/32;
-        if(!f.ocean&&!f.wetRock&&!f.springVent && edge<0)
+        if(!f.sourceZone&&!f.ocean&&!f.wetRock&&!f.springVent && edge<0)
             floor=std::min(floor,f.waterY-std::max(1,r.depth+std::min(0,-edge-3)));
-        if(f.drainageCandidate&&!f.ocean&&!f.wetRock&&!f.springVent)
+        if(!f.sourceZone&&f.drainageCandidate&&!f.ocean&&!f.wetRock&&!f.springVent)
             floor=std::min(floor,f.waterY-std::max(1,r.depth));
         floor=std::clamp(floor,-220,230);
         int top=geologyWaterHeight(f,floor);
-        if(edge<0&&!f.springVent)top=std::max(top,f.waterY);
+        if(edge<0&&!f.springVent&&!f.sourceZone)top=std::max(top,f.waterY);
         Column c{floor,top,sum/32768,f.highlandWeight,(soil+total/2)/std::max(total,1),
                  heat,humidity,inland,dominant,weights};
         c.vent=f.springVent;
