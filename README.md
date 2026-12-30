@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Flight milestone [3.231](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) — Geology V3 adds oak stands, graded river valleys and slope-dependent soil. Directional fog preserves ready terrain during flight.
+Watershed milestone [3.232](https://github.com/Vallemoss/voxel-lab/wiki/Coastal-Drainage) - Register six additional canopy and rock tiles.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

@@ -1,8 +1,8 @@
 {
   "columns": 4,
-  "rows": 20,
+  "rows": 21,
   "gutter": 2,
-  "active_layers": 77,
+  "active_layers": 83,
   "tiles": [
     {
       "id": 0,
@@ -73,7 +73,7 @@
       "name": "leaves",
       "column": 0,
       "row": 2,
-      "alpha": "opaque",
+      "alpha": "cutout",
       "repeat": true
     },
     {
@@ -617,6 +617,54 @@
       "name": "platinum_ore",
       "column": 0,
       "row": 19,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 77,
+      "name": "spruce_leaves",
+      "column": 1,
+      "row": 19,
+      "alpha": "cutout",
+      "repeat": true
+    },
+    {
+      "id": 78,
+      "name": "basalt",
+      "column": 2,
+      "row": 19,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 79,
+      "name": "sandstone",
+      "column": 3,
+      "row": 19,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 80,
+      "name": "granite",
+      "column": 0,
+      "row": 20,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 81,
+      "name": "gneiss",
+      "column": 1,
+      "row": 20,
+      "alpha": "opaque",
+      "repeat": true
+    },
+    {
+      "id": 82,
+      "name": "red_sandstone",
+      "column": 2,
+      "row": 20,
       "alpha": "opaque",
       "repeat": true
     }

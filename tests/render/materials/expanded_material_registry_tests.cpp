@@ -36,7 +36,7 @@ int run(){
  std::array<int,8> faces{};
  for(const auto& vertex:horizon.vertices){
   auto layer=(vertex.flags>>3)&255u;
-  assert(layer>=OreLayerBase&&layer<AtlasActiveLayers);
+  assert(layer>=OreLayerBase&&layer<OreLayerEnd);
   ++faces[layer-OreLayerBase];
  }
  for(auto count:faces)assert(count==24);
