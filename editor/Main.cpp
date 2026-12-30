@@ -75,7 +75,7 @@ bool slider(const char *title, int &value, int lo, int hi) {
     ui::PopID();
     return changed;
 }
-void layers(std::vector<Octave> &stack, const char *title) {
+void layers(std::vector<Octave> &stack, const char *title, bool cave = false) {
     ui::PushID(title);
     if (ui::CollapsingHeader(title, ImGuiTreeNodeFlags_DefaultOpen)) {
         int remove = -1;
@@ -87,9 +87,28 @@ void layers(std::vector<Octave> &stack, const char *title) {
             ui::SameLine();
             if (ui::SmallButton(tr("Remove", "Excluir")))
                 remove = o.id;
+            ui::PushStyleColor(ImGuiCol_Text, ImVec4(.72f, .81f, .78f, 1));
+            ui::TextWrapped(
+                "%s",
+                !o.enabled || !o.amplitude ? tr("Muted. No effect on terrain.", "Sem efeito na geração.")
+                : cave ? (o.spacing >= 48   ? tr("Broad voids and large chambers.",
+                                                 "Grandes vazios e salões subterrâneos.")
+                          : o.spacing >= 16 ? tr("Connects chambers and shapes passages.",
+                                                 "Conexões entre salões e forma das passagens.")
+                                            : tr("Fine pockets and cave wall detail.",
+                                                 "Pequenas cavidades e detalhes das paredes."))
+                       : (o.spacing >= 48 ? tr("Broad hills and valley silhouettes.",
+                                               "Colinas amplas e silhueta dos vales.")
+                          : o.spacing >= 16
+                              ? tr("Local ridges and slopes.", "Cristas locais e ondulações das encostas.")
+                              : tr("Small ridges and surface roughness.",
+                                   "Pequenas cristas e rugosidade do solo.")));
+            ui::PopStyleColor();
             ui::BeginDisabled(!o.enabled);
             slider(tr("Spacing", "Espaçamento"), o.spacing, 2, 512);
-            slider(tr("Amplitude", "Amplitude"), o.amplitude, 0, 100);
+            slider(cave ? tr("Density weight", "Peso na densidade")
+                        : tr("Amplitude (blocks)", "Amplitude (blocos)"),
+                   o.amplitude, 0, 100);
             ui::EndDisabled();
             ui::Separator();
             ui::PopID();
@@ -145,7 +164,7 @@ void controls(Recipe &r) {
         slider(tr("Minimum roof", "Teto mínimo"), r.roof, 2, 24);
     }
     layers(r.surface, tr("2D   /   Surface", "2D   /   Superfície"));
-    layers(r.caves, tr("3D   /   Caves", "3D   /   Cavernas"));
+    layers(r.caves, tr("3D   /   Caves", "3D   /   Cavernas"), true);
 }
 void diagnostics(Maps &maps, Snapshot p) {
     static bool noise = false;
@@ -375,11 +394,12 @@ int run(bool smoke, GLFWwindow *window) {
             const auto now = glfwGetTime();
             if (valid(r) && (force || (!manual && (!sameTerrain(requested, r) || (wasDraft && !drag))))) {
                 bool draft = drag && !force;
-                if (!draft || now - lastDraft > .095) {
-                    worker.request(r, draft);
-                    requested = r;
-                    wasDraft = draft;
-                    lastDraft = now;
+                if (!draft || now - lastDraft >= 1. / 60) {
+                    if (worker.request(r, draft)) {
+                        requested = r;
+                        wasDraft = draft;
+                        lastDraft = now;
+                    }
                 }
             }
             if (auto result = worker.take(); result && !view.walking) {

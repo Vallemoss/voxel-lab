@@ -71,14 +71,17 @@ int main() {
     for (int i = 0; i < 35; ++i) {
         Recipe update = r;
         update.bend = i;
-        worker.request(update, i != 0);
+        worker.request(update, false);
     }
     Snapshot latest;
+    auto noCaves = r;
+    noCaves.caves.clear();
+    assert(generate(noCaves, true)->blocks != quick->blocks);
     for (int i = 0; i < 500 && !latest; i++) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
         latest = worker.take();
     }
-    assert(latest && latest->recipe.bend == 34 && latest->step == 4);
+    assert(latest && latest->recipe.bend == 34 && latest->step == 1);
     History history(r);
     for (int i = 1; i <= 3; i++)
         assert(history.record(preset(i)));

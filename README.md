@@ -40,7 +40,7 @@ Current performance/terrain milestone: **3.190**. Exact visibility and water now
 
 ## World Studio
 
-Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. Play always starts in collision-aware flight at 20 blocks/s. Space ascends, Shift descends and Esc returns to editing.
+Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. Play always starts in collision-aware flight at 20 blocks/s. Space ascends, Shift descends and Esc returns to editing. Live slider previews include cave density. Octave descriptions track spacing and layer state.
 
 ```powershell
 cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DVOXEL_BUILD_EDITOR=ON

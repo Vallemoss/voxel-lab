@@ -17,11 +17,10 @@ Snapshot generate(const Recipe &r, bool draft, const std::function<bool()> &canc
     const int step = out->step = draft ? 4 : 1, n = out->side = Preview::extent / step;
     out->blocks.resize(n * n * 513);
     Recipe sampler = r;
-    if (draft)
-        sampler.caves.clear();
+
     out->columns.resize(n * n);
     // Partition by Z. Each worker owns complete rows of columns and their voxels.
-    unsigned count = draft ? 1 : std::clamp(parallelism, 1u, 3u);
+    unsigned count = std::clamp(parallelism, 1u, 3u);
     std::atomic<bool> aborted = false;
     auto sample = [&](unsigned index) {
         for (int z = n * index / count; z < int(n * (index + 1) / count); z++) {
@@ -33,8 +32,16 @@ Snapshot generate(const Recipe &r, bool draft, const std::function<bool()> &canc
                 int wx = r.x - Preview::extent / 2 + x * step, wz = r.z - Preview::extent / 2 + z * step;
                 const auto c = column(sampler, wx, wz);
                 out->columns[x + n * z] = c;
-                for (int y = -256; y <= c.water; y++)
-                    out->blocks[x + n * (z + n * (y + 256))] = cell(sampler, c, wx, y, wz);
+                // During a drag the map and live section still include caves.
+                const int stride = draft ? 8 : 1;
+                for (int y = c.water; y >= -256;) {
+                    int run = y >= c.height - sampler.roof ? 1 : stride;
+                    auto t = cell(sampler, c, wx, y, wz);
+                    for (int dy = 0; dy < run && y - dy >= -256; dy++)
+                        out->blocks[x + n * (z + n * (y - dy + 256))] =
+                            y - dy == -256 ? BlockType::Stone : t;
+                    y -= run;
+                }
             }
         }
     };

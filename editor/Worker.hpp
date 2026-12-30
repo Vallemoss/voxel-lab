@@ -21,7 +21,7 @@ class Worker {
     std::optional<Job> queued;
     std::atomic<unsigned> revision{0};
     Snapshot result;
-    bool stop = false, failed = false;
+    bool busyDraft = false, stop = false, failed = false;
     std::jthread thread;
     void loop() {
         for (;;) {
@@ -31,6 +31,7 @@ class Worker {
                 return;
             auto job = std::move(*queued);
             queued.reset();
+            busyDraft = job.draft;
             lock.unlock();
             auto stale = [&] { return revision.load() != job.revision; };
             Snapshot snapshot;
@@ -40,6 +41,7 @@ class Worker {
                 snapshot.reset();
             }
             lock.lock();
+            busyDraft = false;
             if (!stale()) {
                 failed = !snapshot;
                 result = std::move(snapshot);
@@ -57,12 +59,15 @@ class Worker {
         }
         cv.notify_one();
     }
-    void request(const Recipe &r, bool draft) {
+    bool request(const Recipe &r, bool draft) {
         std::lock_guard lock(mutex);
+        if (draft && (busyDraft || result || (queued && queued->draft)))
+            return false;
         failed = false;
         result.reset();
         queued = Job{r, draft, ++revision};
         cv.notify_one();
+        return true;
     }
     bool error() {
         std::lock_guard lock(mutex);
