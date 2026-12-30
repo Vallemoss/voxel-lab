@@ -31,6 +31,7 @@ struct Sample {
     Headwater head;
     double bank=128, center=128;
     int seaDistance=0, water=0, shoulder=0;
+    double innerBend=0;
     unsigned tested=0;
 };
 
@@ -38,7 +39,7 @@ struct Sample {
 // Project onto segments, so steep tributaries keep a circular cross section.
 struct Chart {
     static constexpr int bin=128, side=span/bin;
-    struct Reach {double x,z,dx,dz,inverse,r,dr;};
+    struct Reach {double x,z,dx,dz,inverse,r,dr,bend;};
     std::array<std::vector<Reach>,side*side> bins;
     struct Spring {double x, phase; int z,rise,rock,support,recharge,lithology,lakeSupport; Catchment basin;};
     std::array<std::vector<Spring>,side*side> springs;
@@ -134,7 +135,13 @@ struct Chart {
                 int next=std::min(z+8,c.end);
                 double x=net.center(i,z), to=net.center(i,next);
                 double dx=to-x, dz=next-z, r=net.radius(i,z);
-                Reach line{x,double(z),dx,dz,1./(dx*dx+dz*dz),r,net.radius(i,next)-r};
+                // Signed change of tangent across a 32-block span.
+                double bend=0;
+                if(z>=c.start+16 && z+16<=c.end){
+                    double left=x-net.center(i,z-16),right=net.center(i,z+16)-x;
+                    bend=16.*(right-left)/std::sqrt((256.+left*left)*(256.+right*right));
+                }
+                Reach line{x,double(z),dx,dz,1./(dx*dx+dz*dz),r,net.radius(i,next)-r,bend};
                 for(int j=cell(z-112);j<=cell(next+112);j++)
                     for(int k=cell(std::min(x,to)-112);k<=cell(std::max(x,to)+112);k++)
                         bins[j*side+k].push_back(line);
@@ -153,7 +160,11 @@ struct Chart {
             double d2=u*u+v*v;
             if(d2>112.*112.)continue;
             double d=std::sqrt(d2);
-            s.bank=std::min(s.bank,d-a.r-t*a.dr);
+            const double bank=d-a.r-t*a.dr;
+            if(bank<s.bank){
+                s.bank=bank;
+                s.innerBend=(u*a.dz-v*a.dx>0?1.:-1.)*a.bend;
+            }
             s.center=std::min(s.center,d);
         }
         if(headwaters){

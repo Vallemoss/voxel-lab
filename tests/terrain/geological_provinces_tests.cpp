@@ -15,6 +15,8 @@
 namespace voxel_tests::geological_provinces {
 int run(){
  static_assert(unsigned(TerrainProfile::Natural)==11&&unsigned(TerrainProfile::Meadow)==12&&unsigned(TerrainProfile::Crags)==13&&unsigned(TerrainProfile::Geology)==14);
+ const char* basin[]{"voxel","--world","geology-v9"};
+ assert(parseBenchmarkArguments(3,basin).world==TerrainProfile::GeologyV9);
  const char* springs[]{"voxel","--world","geology-v5"};
  assert(parseBenchmarkArguments(3,springs).world==TerrainProfile::GeologyV5);
  const char* coastal[]{"voxel","--world","geology-v4"};

@@ -82,6 +82,7 @@ static Column groundColumn(const Recipe &r, int x, int z) {
         c.lake=f.lake;
         c.fractured=f.fractured;
         c.vent=f.springVent;
+        c.bar=f.bar;
         c.perched=f.perched;
         c.aquiferTop=f.aquiferTop;
         c.aquiferBottom=f.aquiferBottom;
@@ -196,6 +197,8 @@ BlockType cell(const Recipe &r, Column c, int x, int y, int z) {
     if(r.schema>=4 && d>=std::max(c.soil,9))return deposit(r.zones[c.zone],r.seed,x,y,z);
     if (d >= c.soil)
         return embeddedOre(BlockType::Stone, r.seed, x, y, z, c.height);
+    if(c.bar && d<2+c.bar/2)
+        return c.bar>=3 && gradientNoise2D(r.seed^0xe3175u,x,z,36)>36000?BlockType::Gravel:BlockType::Sand;
     if (c.water > c.height)
         return BlockType::Sand;
     const int seam = (gradientNoise2D(r.seed ^ 0xe86u, x, z, 28) - 32768) / 3000;

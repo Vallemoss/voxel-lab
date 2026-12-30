@@ -40,7 +40,10 @@ GeologySoil sampleGeologySoil(const TerrainSettings& s,int x,int z,int height){
   const bool apron=soil.slope>=3 && soil.slope<=7 && soil.curvature>=4 &&
                    soil.depth<=3 && sediment>40700;
   const bool gravel=(bar && sediment>(submerged?26100:33100)) || apron;
-  if(gravel || submerged || beach){
+  if(f.bar){
+   soil.depth=2+f.bar/2;
+   soil.surface=f.bar>=3 && sediment>36000?BlockType::Gravel:BlockType::Sand;
+  }else if(gravel || submerged || beach){
    soil.depth=gravel?2:3;
    soil.surface=gravel?BlockType::Gravel:BlockType::Sand;
   }else{

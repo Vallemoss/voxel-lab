@@ -12,6 +12,7 @@ struct Column {
     int heat = 0, humidity = 0, inland = 0, zone = 0;
     std::array<int, 3> weights{};
     OakColumn oak{};
+    int bar=0;
     bool perched=false;
     int aquiferTop=-300,aquiferBottom=-300;
     bool lake=false, fractured=false;

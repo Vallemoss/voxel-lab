@@ -210,7 +210,7 @@ int main(int argc,char* argv[]) {
     if(command.loadWorld && !readWorldSave(*command.loadWorld,loaded)) {
         std::cerr << "Failed to read world save\n";glfwTerminate();return 1;
     }
-    auto terrainSettings = command.loadWorld ? loaded.settings : terrainPreset(command.world.value_or(TerrainProfile::GeologyV8),
+    auto terrainSettings = command.loadWorld ? loaded.settings : terrainPreset(command.world.value_or(TerrainProfile::GeologyV9),
                                                command.seed.value_or(1337));
     World fixtureWorld;
 #ifdef VOXEL_STUDIO_RECIPES

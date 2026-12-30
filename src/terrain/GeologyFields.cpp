@@ -429,6 +429,16 @@ GeologyFields sampleGeologyFields(std::uint32_t seed,int x,int z,bool refined,bo
   if(mountain && !f.ocean && route.bank>=0 && route.bank<3)
    f.sealY=f.waterY-9;
   if(route.head.nearby && !f.ocean)shapeSpring(f,route.head,rules,mountain,uncut);
+  if(mountain && rules->catchments && !f.ocean && !route.head.nearby &&
+     route.innerBend>.045 && route.bank>=-6. && route.bank<=3. && route.center>2.){
+   // Deposit only along the inside of bends. Preserve two wet layers
+   // everywhere along the channel, including crossings between terraces.
+   const int intensity=std::clamp(int(route.innerBend*25.),1,4);
+   if(std::abs(route.bank)<1.5+intensity){
+    f.bar=intensity;
+    if(route.bank<0)f.height=std::min(f.waterY-2,f.height+1+intensity/3);
+   }
+  }
   f.height=std::clamp(f.height,-200,200);
   f.temperature=std::clamp(100+gradientNoise2D(seed^0x51c17u,x,z,1024)*100/NoiseOne-f.height/2,0,255);
   return f;

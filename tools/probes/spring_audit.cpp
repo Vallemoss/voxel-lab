@@ -6,9 +6,9 @@
 #include <chrono>
 #include <iostream>
 #include <string_view>
-int inspectBanks(TerrainProfile profile){
+int inspectBanks(TerrainProfile profile, bool compare=true){
     const auto start=std::chrono::steady_clock::now();
-    int checks=0, dips=0, sections=0;
+    int checks=0, dips=0, sections=0, bars=0, aggraded=0;
     for(unsigned seed:{1337u,0u,1u,5u,42u,73u}){
         drainage::Network net(seed);
         auto settings=terrainPreset(profile,seed);
@@ -19,6 +19,13 @@ int inspectBanks(TerrainProfile profile){
                 int x=int(std::round(net.center(0,z)))+d*sign,v=z;
                 for(unsigned j=0;j<net.rotation;++j){int t=x;x=-v;v=t;}
                 const auto f=sampleGeologyFields(settings,x,v);
+                if(compare && f.bar){
+                    ++bars;
+                    if(f.drainageCandidate && f.height>f.waterY-2)return 45;
+                    auto old=sampleGeologyFields(terrainPreset(TerrainProfile::GeologyV8,seed),x,v);
+                    if(f.height>old.height)++aggraded;
+                    if(f.drainageCandidate!=old.drainageCandidate)return 46;
+                }
                 if(d && last.bankDistance>=0 && f.bankDistance<=10 &&
                    f.bankDistance>last.bankDistance && !last.sourceZone && !f.sourceZone &&
                    f.waterY==last.waterY && !f.ocean){
@@ -34,10 +41,19 @@ int inspectBanks(TerrainProfile profile){
     const auto elapsed=std::chrono::steady_clock::now()-start;
     std::cout<<terrainName(profile)<<" "<<std::chrono::duration<double,std::milli>(elapsed).count()<<" ms ";
     std::cout<<"bank sections "<<sections<<" pairs "<<checks<<" dips "<<dips<<std::endl;
+    if(compare && profile==TerrainProfile::GeologyV9){
+        std::cout<<"bars "<<bars<<" raised beds "<<aggraded<<std::endl;
+        if(!aggraded || !bars)return 47;
+    }
     return checks<10000 || (profile>=TerrainProfile::GeologyV8 && dips*100>checks)?16:0;
 }
 
 int main(int argc,char** argv){
+    if(argc==2 && std::string_view(argv[1])=="--timings"){
+        // Keep validation samples outside the timed traversal.
+        if(int result=inspectBanks(TerrainProfile::GeologyV8,false))return result;
+        return inspectBanks(TerrainProfile::GeologyV9,false);
+    }
     if(argc==2 && std::string_view(argv[1])=="--banks"){
         if(int result=inspectBanks(TerrainProfile::GeologyV7))return result;
         if(int result=inspectBanks(TerrainProfile::GeologyV8))return result;
