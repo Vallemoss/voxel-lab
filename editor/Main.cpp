@@ -10,6 +10,7 @@
 #include "terrain/recipe/Recipe.hpp"
 #include "View.hpp"
 #include "Worker.hpp"
+#include "Maps.hpp"
 #include <iostream>
 #include <fstream>
 #include <algorithm>
@@ -52,6 +53,12 @@ void layout(bool reset) {
         ImGuiID center = dock;
         auto left = ui::DockBuilderSplitNode(center, ImGuiDir_Left, std::clamp(355.f / size.x, .22f, .43f),
                                              nullptr, &center);
+        if (size.x >= 1190) {
+            auto right = ui::DockBuilderSplitNode(center, ImGuiDir_Right, 265.f / (size.x - 355.f), nullptr,
+                                                  &center);
+            ui::DockBuilderDockWindow("###maps", right);
+        } else
+            ui::DockBuilderDockWindow("###maps", left);
         ui::DockBuilderDockWindow("###layers", left);
         ui::DockBuilderDockWindow("###view", center);
         ui::DockBuilderFinish(dock);
@@ -125,6 +132,49 @@ void controls(Recipe &r) {
     layers(r.surface, tr("2D   /   Surface", "2D   /   Superfície"));
     layers(r.caves, tr("3D   /   Caves", "3D   /   Cavernas"));
 }
+void diagnostics(Maps &maps, Snapshot p) {
+    static bool noise = false;
+    static int line = 64;
+    ui::TextDisabled("%s", tr("SURFACE", "SUPERFÍCIE"));
+    if (ui::RadioButton(tr("Height", "Altura"), !noise))
+        noise = false;
+    ui::SameLine();
+    if (ui::RadioButton(tr("Noise", "Ruído"), noise))
+        noise = true;
+    int row = line / p->step;
+    maps.refresh(p, row, noise);
+    float w = std::max(1.f, std::min(ui::GetContentRegionAvail().x, 300.f));
+    auto origin = ui::GetCursorScreenPos();
+    ui::Image(ImTextureID(maps.surface), {w, w});
+    float pos = origin.y + w * (row + .5f) / p->side;
+    ui::GetWindowDrawList()->AddLine({origin.x, pos}, {origin.x + w, pos}, IM_COL32(255, 235, 174, 255),
+                                     1.5f);
+    if (ui::IsItemHovered()) {
+        auto m = ui::GetMousePos();
+        auto scale = [&](float u) { return std::clamp(int(u * p->side / w), 0, p->side - 1); };
+        int x = scale(m.x - origin.x), z = scale(m.y - origin.y);
+        auto c = p->columns[x + p->side * z];
+        ui::SetTooltip("X %d   Y %d   Z %d   /   %+d", p->recipe.x - 64 + x * p->step, c.height,
+                       p->recipe.z - 64 + z * p->step, c.noise);
+        if (ui::IsMouseDown(0))
+            line = z * p->step;
+    }
+    ui::Text("%s   %.1f%%", tr("Water", "Água"), 100. * p->wet / (p->side * p->side));
+    ui::Separator();
+    ui::TextDisabled("%s", tr("GEOLOGICAL SECTION", "CORTE GEOLÓGICO"));
+    ui::SetNextItemWidth(-1);
+    ui::SliderInt("##row", &line, 0, 127, "Z +%d", ImGuiSliderFlags_AlwaysClamp);
+    ui::Text("Z %d    /    Y +256 .. -256", p->recipe.z - 64 + row * p->step);
+    float h = std::clamp(ui::GetContentRegionAvail().y - 65, 115.f, 425.f);
+    ui::Image(ImTextureID(maps.cut), {w, h});
+    if (ui::IsItemHovered()) {
+        int y = 256 - std::clamp(int((ui::GetMousePos().y - ui::GetItemRectMin().y) * 513 / h), 0, 512);
+        ui::SetTooltip("Y %d", y);
+    }
+    ui::TextDisabled("%s", tr("Triangles", "Triângulos"));
+    ui::SameLine();
+    ui::Text("%zu", p->geometry.indices.size() / 3);
+}
 void viewport(View &view) {
     const auto &p = *view.shown;
     ui::TextColored({1, .76, .42, 1}, "%s", p.recipe.name.c_str());
@@ -158,6 +208,7 @@ int run(bool smoke, GLFWwindow *window) {
     View view;
     if (!view.init())
         return 5;
+    Maps maps;
     Worker worker;
     worker.request(r, false);
     Recipe requested = r;
@@ -219,6 +270,9 @@ int run(bool smoke, GLFWwindow *window) {
                 viewport(view);
             }
         }
+        ui::End();
+        if (ui::Begin(tr("Analysis###maps", "Análise###maps")) && view.shown)
+            diagnostics(maps, view.shown);
         ui::End();
         ui::Render();
         int w, h;
