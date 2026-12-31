@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.286](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Preserve narrow aquifers during live slider previews.
+World milestone [3.287](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Reduce water path search allocations.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

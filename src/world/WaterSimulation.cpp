@@ -4,7 +4,7 @@
 #include "WaterSimulation.hpp"
 #include <algorithm>
 #include <cmath>
-#include <set>
+#include <array>
 #include <climits>
 namespace {
 constexpr std::array<GridPosition,6> Neighbors{{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}};
@@ -19,9 +19,29 @@ std::array<bool,4> outlets(const World& world,GridPosition source){
  if(descent(world,source))return possible;
  for(int side=0;side<4;++side){
   auto start=add(source,Sides[side]);if(!replaceable(read(world,start)))continue;possible[side]=true;
-  std::deque<std::pair<GridPosition,int>> queue{{{start,0}}};std::set<std::array<int,2>> seen{{source.x,source.z},{start.x,start.z}};
-  while(!queue.empty()){auto [point,depth]=queue.front();queue.pop_front();if(descent(world,point)){distance[side]=depth;break;}if(depth==3)continue;
-   for(auto d:Sides){auto next=add(point,d);if(replaceable(read(world,next))&&seen.insert({next.x,next.z}).second)queue.push_back({next,depth+1});}
+  // Three side steps reach at most 1+4+8+12 distinct positions.
+  constexpr int radius=3, stride=2*radius+1;
+  constexpr int capacity=1+2*radius*(radius+1);
+  struct Node { GridPosition cell; int depth; };
+  std::array<Node,capacity> frontier;
+  std::array<bool,stride*stride> seen{};
+  auto index=[&](GridPosition p){
+   return (p.x-start.x+radius)+stride*(p.z-start.z+radius);
+  };
+  seen[index(source)]=seen[index(start)]=true;
+  frontier[0]={start,0};
+  int tail=1;
+  for(int head=0;head<tail;++head){
+   const auto [point,depth]=frontier[head];
+   if(descent(world,point)){distance[side]=depth;break;}
+   if(depth==radius)continue;
+   for(auto d:Sides){
+    auto next=add(point,d);
+    auto& visited=seen[index(next)];
+    if(visited)continue;
+    visited=true;
+    if(replaceable(read(world,next)))frontier[tail++]={next,depth+1};
+   }
   }
  }
  const int closest=*std::min_element(distance.begin(),distance.end());
