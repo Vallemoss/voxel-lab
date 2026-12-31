@@ -17,7 +17,7 @@ struct HorizonWorker::State {
  std::multiset<HorizonKey> activeKeys;
  std::size_t head=0,queued=0,resultHead=0,ready=0,count=0,limit=2;std::vector<std::thread> threads;
  State(std::size_t workers,std::size_t slots):limit(slots){
-  if(workers<1||workers>2||slots<workers||slots>8)throw std::invalid_argument("Horizon worker capacity");
+  if(workers<1||workers>3||slots<workers||slots>8)throw std::invalid_argument("Horizon worker capacity");
   try{for(std::size_t i=0;i<workers;++i)threads.emplace_back([this]{run();});}
   catch(...){{std::lock_guard lock(mutex);stop=true;}wake.notify_all();for(auto& t:threads)t.join();throw;}
  }

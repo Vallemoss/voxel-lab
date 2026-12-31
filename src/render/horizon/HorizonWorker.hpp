@@ -3,6 +3,13 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #pragma once
+#include <thread>
+
+// Reserve CPU time for physics, lighting, native chunks and the GL thread.
+inline unsigned exactWorkerCount(){
+ const auto cores=std::thread::hardware_concurrency();
+ return cores>=6?3u:cores>=4?2u:1u;
+}
 #include "HorizonCache.hpp"
 #include "terrain/TerrainRegions.hpp"
 #include <memory>

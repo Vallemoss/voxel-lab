@@ -79,7 +79,7 @@ bool updateHorizonRenderer(RendererState& r,const TerrainSettings& settings,Grid
  const auto first=c.cursor;
  if(r.asyncHorizonEnabled){
   try{
-   if(!r.horizonWorker)r.horizonWorker=std::make_unique<HorizonWorker>(c.exactVoxels?2:1,c.exactVoxels?8:2);
+   if(!r.horizonWorker)r.horizonWorker=std::make_unique<HorizonWorker>(c.exactVoxels?exactWorkerCount():1,c.exactVoxels?8:2);
    if(r.horizonDispatchRevision!=c.revision){r.horizonCancelledJobs+=r.horizonWorker->discardIncompatible(c,c.source);r.horizonDispatchRevision=c.revision;r.horizonDispatchCursor=c.cursor;r.horizonInFlight=r.horizonWorker->pendingKeys();}
    for(std::size_t polled=0;polled<budget;++polled){
     auto result=r.horizonWorker->poll();if(!result)break;
