@@ -55,6 +55,9 @@ def report(folder, radius, trial, reference):
               "lighting_mode", "presentation", "fov", "geometry_policy"):
         if reference.setdefault(k, meta[k]) != meta[k]:
             raise ValueError(f"{folder}: unmatched {k}")
+    for key in ("horizon_workers", "async_horizon", "coverage_contract", "native_start"):
+        if reference.setdefault(key, meta.get(key)) != meta.get(key):
+            raise ValueError(f"{folder}: unmatched {key}")
     frame = rows(folder / "frames.csv")
     flow = rows(folder / "flow.csv")
     if len(frame) != 240 or len(flow) != 240 or any(int(v["frame"]) != i for i, v in enumerate(frame)):
@@ -65,6 +68,10 @@ def report(folder, radius, trial, reference):
     water = [float(v["ms"]) for v in flow]
     if any(not 0 <= int(v["processed"]) <= 64 or int(v["saturated"]) for v in flow):
         raise ValueError(f"{folder}: solver budget failure")
+    coverage = [int(v["verified_resident_coverage"]) for v in frame]
+    if any(not 0 <= value <= radius for value in coverage):
+        raise ValueError(f"{folder}: invalid resident radius")
+    gpu = [float(v["gpu_ms"]) for v in frame if float(v["gpu_ms"]) >= 0]
     return dict(revision=meta["revision"][:12], radius=radius, trial=trial,
                 median_ms=quantile(ft, 50), p95_ms=quantile(ft, 95), p99_ms=quantile(ft, 99),
                 over_60hz=sum(t > 1000/60 for t in ft), over_33ms=sum(t > 1000/30 for t in ft),
@@ -75,7 +82,13 @@ def report(folder, radius, trial, reference):
                 changed=sum(int(v["changed"]) for v in flow),
                 deferred=int(flow[-1]["deferred"]),
                 backlog=int(flow[-1]["pending"]), far=int(meta["end_far_pending"]),
-                native=int(meta["end_native_pending"]))
+                native=int(meta["end_native_pending"]),
+                min_resident=min(coverage), full_radius_frames=coverage.count(radius),
+                gpu_samples=len(gpu), gpu_p95_ms=quantile(gpu, 95) if gpu else "",
+                workers=meta.get("horizon_workers", ""),
+                native_prep_ms=meta.get("native_preparation_ms", ""),
+                horizon_prep_ms=meta.get("horizon_preparation_ms", ""),
+                shared_index_bytes=meta.get("shared_index_bytes", ""))
 
 
 def main(prefix):

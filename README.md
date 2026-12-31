@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.297](https://github.com/Vallemoss/voxel-lab/wiki/Exact-Terrain-Performance) - Attribute slow flight frames to measured phases.
+World milestone [3.298](https://github.com/Vallemoss/voxel-lab/wiki/Exact-Terrain-Performance) - Compare exact terrain at 12 and 32 chunks.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
@@ -161,7 +161,9 @@ Build the optional CPU probe with `cmake --build build/release --target water_co
 
 ## Wide worlds
 
-New worlds default to Geology V9 (profile 22). The selectable radius is 12–32 chunks, or 192–512 horizontal blocks. Exact voxel meshes extend to the requested boundary as columns become available. F3 reports complete rings and pending work. Nearby simulation and editing use a smaller window. The renderer can retain an extra ring up to 16 MiB without drawing it. The [flight measurements](https://github.com/Vallemoss/voxel-lab/wiki/Flight-and-Watersheds) cover warmup, readiness and frame times.
+New worlds default to Geology V9 (profile 22). The selectable radius is 12–32 chunks, or 192–512 horizontal blocks. Exact voxel meshes extend to the requested boundary as columns become available. F3 reports complete rings and pending work. Nearby simulation and editing use a smaller window. The renderer can retain an extra ring up to 16 MiB without drawing it. The [flight measurements](https://github.com/Vallemoss/voxel-lab/wiki/Exact-Terrain-Performance) cover parallel warmup, resident rings, GPU buffer usage and frame times.
+
+Build the CPU terrain probe with `cmake --build build/release --target column_stages`. Run `./build/release/column_stages.exe` to compare column caching and mesh fingerprints.
 
 Reproduce runtime camera surveys with `build/release/runtime_benchmark.exe benchmark-results/new-route --warm-lighting --pace60 --events --radius 12 --speed 6 --frames 480`. Use a fresh output directory; `tools/summarize_runtime.py` preserves phase tails, missing GPU samples and coverage-contract differences. These surface-camera surveys include dynamic/static lighting and torch rendering and exclude player physics and HUD. Add `--shaft --world geology --seed 1337 --radius 32 --width 1920 --height 1080 --frames 1800` for the controlled production-physics fall; shaft preparation is outside the timed rows. Read the checkpoint evidence before comparing routes.
 
