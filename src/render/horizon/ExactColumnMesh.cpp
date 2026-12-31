@@ -97,16 +97,43 @@ HorizonMesh meshExactCells(HorizonMesh mesh,const std::vector<BlockType>& cells)
  };
  constexpr std::array<std::array<int,3>,6> delta{{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}};
  // Greedy rectangles merge only identical coplanar material faces. No height resampling.
+ // Inspect complete slices including the halo. A leaf or cave breaks full cover.
+ std::array<bool,515> closed{},occupied{},wet{};
+ for(int slice=0;slice<515;++slice){
+  bool solid=true,any=false,fluid=false;
+  for(int k=0;k<Side*Side;++k){
+   const auto t=cells[slice*Side*Side+k];
+   solid&=blocksDaylight(t);
+   any|=isOpaqueFullCube(t);
+   fluid|=isFluid(t);
+  }
+  closed[slice]=solid;
+  occupied[slice]=any;
+  wet[slice]=fluid;
+ }
+ std::array<bool,513> exposed{};
+ for(int i=0;i<513;++i)
+  exposed[i]=occupied[i+1]&&!(closed[i]&&closed[i+1]&&closed[i+2]);
  std::vector<unsigned> mask(16*513);
  for(unsigned normal=0;normal<6;++normal){
   const int planes=normal==2||normal==3?513:16,vSize=normal==2||normal==3?16:513;
   for(int plane=0;plane<planes;++plane){
-   for(int v=0;v<vSize;++v)for(int u=0;u<16;++u){
+   const bool verticalNormal=normal==2||normal==3;
+   if(verticalNormal&&!exposed[plane])continue;
+   for(int v=0;v<vSize;++v){
+    if(!verticalNormal&&!exposed[v]){
+     std::fill_n(mask.begin()+16*v,16,0u);
+     continue;
+    }
+    for(int u=0;u<16;++u){
     const int x=normal<2?plane:u,y=normal==2||normal==3?plane-256:v-256,z=normal<2?u:normal==2||normal==3?v:plane;
     const auto type=at(x,y,z);const auto d=delta[normal];
     mask[u+16*v]=isOpaqueFullCube(type)&&!hidesFace(type,at(x+d[0],y+d[1],z+d[2]))?(blockFaceLayer(type,normal)+1)|((direct(x,y,z,normal)+1)<<8):0;
+    }
    }
-   for(int v=0;v<vSize;++v)for(int u=0;u<16;){
+   for(int v=0;v<vSize;++v){
+    if(!verticalNormal&&!exposed[v])continue;
+    for(int u=0;u<16;){
     const unsigned material=mask[u+16*v];if(!material){++u;continue;}int width=1,height=1;
     while(u+width<16&&mask[u+width+16*v]==material)++width;
     for(;v+height<vSize;++height){bool same=true;for(int i=0;i<width;++i)same&=mask[u+i+16*(v+height)]==material;if(!same)break;}
@@ -116,10 +143,11 @@ HorizonMesh meshExactCells(HorizonMesh mesh,const std::vector<BlockType>& cells)
     quad(mesh,normal,(material&255u)-1,x0,x1,y0,y1,z0,z1,(material>>8)-1);
     for(int j=0;j<height;++j)for(int i=0;i<width;++i)mask[u+i+16*(v+j)]=0;
     u+=width;
+    }
    }
   }
  }
- for(int y=-256;y<=256;++y)for(int z=0;z<16;++z)for(int x=0;x<16;++x){
+ for(int y=-256;y<=256;++y)if(wet[y+257])for(int z=0;z<16;++z)for(int x=0;x<16;++x){
   const auto type=at(x,y,z);if(!isFluid(type))continue;
   const float height=float(fluidHeight(type,at(x,y+1,z)));
   for(unsigned normal=0;normal<6;++normal){const auto d=delta[normal];const auto neighbor=at(x+d[0],y+d[1],z+d[2]);
