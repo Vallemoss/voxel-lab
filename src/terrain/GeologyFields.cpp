@@ -280,6 +280,7 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  const auto roll=springRoll(h);
  f.springSize=rules?rules->select(roll):-1;
  if(rules && f.springSize<0)return;
+ if(rules && rules->catchments && rules->groundwater)f.recharge=h.recharge;
  const SpringSize size=rules?rules->sizes[f.springSize]:SpringSize{1,2,4,2};
  const double up=h.upstream;
  const int grade=rules?std::clamp((h.rise+h.rock)*rules->grade/100,0,mountain?1:4):0;
@@ -303,7 +304,6 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
    springPool(f,h,size,grade,rules->catchments && rules->groundwater && rules->seeps);
    if(rules->groundwater)feedSpring(f,h,size,rules->catchments,rules->joints);
    if(f.sourceZone){
-    f.recharge=h.recharge;
     f.fractured=h.lithology!=0;
    }
   }

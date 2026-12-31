@@ -83,6 +83,10 @@ static Column groundColumn(const Recipe &r, int x, int z) {
         c.fractured=f.fractured;
         c.vent=f.springVent;
         c.bar=f.bar;
+        c.branch=f.branch;
+        c.seep=f.seep;
+        c.inlet=f.inlet;
+        if(f.sourceZone && r.springs.groundwater)c.recharge=f.recharge;
         c.perched=f.perched;
         c.aquiferTop=f.aquiferTop;
         c.aquiferBottom=f.aquiferBottom;

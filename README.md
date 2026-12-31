@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.283](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Lock representative Geology V9 terrain samples.
+World milestone [3.284](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Visualize recharge and spring types on the water map.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

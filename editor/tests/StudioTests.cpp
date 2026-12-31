@@ -113,6 +113,10 @@ int main() {
     int differences=0;
     for(int z=-969;z<=-940;++z)for(int x=-480;x<=-456;++x){
         auto a=column(watershed,x,z), b=column(tuning,x,z);
+        if(a.aquiferTop!=-300){
+            assert(a.recharge>=0 && a.recharge<=255);
+            if(b.aquiferTop!=-300)assert(b.recharge==0);
+        }
         differences+=a.aquiferTop!=b.aquiferTop || a.aquiferBottom!=b.aquiferBottom;
     }
     assert(differences>0);

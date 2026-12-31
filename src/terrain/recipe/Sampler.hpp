@@ -13,6 +13,8 @@ struct Column {
     std::array<int, 3> weights{};
     OakColumn oak{};
     int bar=0;
+    int recharge=-1;
+    bool seep=false, inlet=false, branch=false;
     bool perched=false;
     int aquiferTop=-300,aquiferBottom=-300;
     bool lake=false, fractured=false;

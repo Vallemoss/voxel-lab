@@ -289,9 +289,13 @@ void diagnostics(Maps &maps, Snapshot p) {
     if(ui::RadioButton(tr("Water","Água"), hydro))
         hydro = true;
     int row = line / p->step;
-    maps.refresh(p, row, noise, hydro);
-    if(hydro)ui::TextWrapped("%s",tr("Gold: vent / Mint: lake / Violet: groundwater",
-                                    "Ouro: fonte / Menta: lago / Violeta: subsolo"));
+    static bool recharge=false;
+    if(hydro)ui::Checkbox(tr("Recharge index","Índice de recarga"),&recharge);
+    maps.refresh(p, row, noise, hydro, hydro && recharge);
+    if(hydro && recharge)ui::TextWrapped("%s",tr("Amber 0 / Cyan 255 / Dark: no source",
+                                                  "Âmbar 0 / Ciano 255 / Escuro: sem fonte"));
+    else if(hydro)ui::TextWrapped("%s",tr("Gold: vent / Mint: lake / Violet: aquifer / Coral: perched / Green: seep",
+                                         "Ouro: fonte / Menta: lago / Violeta: aquífero / Coral: suspenso / Verde: surgência"));
     float w = std::max(1.f, std::min(ui::GetContentRegionAvail().x, 300.f));
     auto origin = ui::GetCursorScreenPos();
     ui::Image(ImTextureID(maps.surface), {w, w});
@@ -306,8 +310,12 @@ void diagnostics(Maps &maps, Snapshot p) {
         ui::SetTooltip("%s\nX %d   Y %d   Z %d   /   %+d\nT %d    H %d    C %d",
                        p->recipe.zones[c.zone].label.c_str(), p->recipe.x - 64 + x * p->step, c.height,
                        p->recipe.z - 64 + z * p->step, c.noise, c.heat, c.humidity, c.inland);
-        if(hydro && c.aquiferTop!=-300)
+        if(hydro && recharge && c.recharge>=0)
+            ui::SetTooltip("%s %d / 255\nX %d   Z %d",tr("Recharge","Recarga"),c.recharge,
+                           p->recipe.x-64+x*p->step,p->recipe.z-64+z*p->step);
+        else if(hydro && c.aquiferTop!=-300)
             ui::SetTooltip("X %d   Z %d\n%s   Y %d .. %d",p->recipe.x-64+x*p->step,p->recipe.z-64+z*p->step,
+                           c.perched?tr("Perched","Suspenso"):c.branch?tr("Joint","Fratura secundária"):
                            c.fractured?tr("Fracture","Fratura"):tr("Porous layer","Camada porosa"),
                            c.aquiferBottom,c.aquiferTop);
         if (ui::IsMouseDown(0))

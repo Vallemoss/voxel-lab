@@ -12,7 +12,7 @@ struct Maps {
     GLuint surface = 0, cut = 0;
     Snapshot source;
     int row = -1;
-    bool noise = false, hydrology = false;
+    bool noise = false, hydrology = false, recharge = false;
     ~Maps() {
         glDeleteTextures(1, &surface);
         glDeleteTextures(1, &cut);
@@ -44,14 +44,24 @@ struct Maps {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, w, h, 0, GL_RGB, GL_UNSIGNED_BYTE, data.data());
     }
-    void refresh(Snapshot p, int z, bool field, bool water) {
+    void refresh(Snapshot p, int z, bool field, bool water, bool showRecharge) {
         int n = p->side;
         const bool modeChanged=hydrology!=water;
-        if (source != p || noise != field || modeChanged) {
+        if (source != p || noise != field || modeChanged || recharge!=showRecharge) {
             std::vector<RGB> pixels;
             for (auto c : p->columns) {
                 if(water){
-                    if(c.vent)pixels.push_back({255,199,98});
+                    if(showRecharge){
+                        int r=c.recharge;
+                        pixels.push_back(r<0 ? RGB{32,53,53} :
+                            RGB{static_cast<unsigned char>(204-r*3/4),
+                                static_cast<unsigned char>(120+r/2),
+                                static_cast<unsigned char>(58+r*3/4)});
+                    }
+                    else if(c.inlet)pixels.push_back({116,207,254});
+                    else if(c.seep)pixels.push_back({139,224,117});
+                    else if(c.perched)pixels.push_back({255,148,110});
+                    else if(c.vent)pixels.push_back({255,199,98});
                     else if(c.lake)pixels.push_back({64,237,218});
                     else if(c.aquiferTop!=-300)pixels.push_back({181,139,255});
                     else if(c.water>c.height)pixels.push_back(color(BlockType::Water));
@@ -68,6 +78,7 @@ struct Maps {
             upload(surface, n, n, pixels);
             noise = field;
             hydrology = water;
+            recharge = showRecharge;
         }
         if (source != p || row != z || modeChanged) {
             std::vector<RGB> pixels;
