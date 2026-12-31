@@ -577,6 +577,11 @@ int main(int argc,char* argv[]) {
             std::cout << formatEditResult(edit) << '\n';
             if(edit.status==EditStatus::Applied){
                 inventory=proposed;
+                if(!input.developer&&edit.action==EditAction::Break){
+                    const auto wear=survival::useTool(inventory,mining.item,edit.before);
+                    if(wear==survival::Wear::Broken)notifyPlayer("Tool broken");
+                    if(wear==survival::Wear::Low)notifyPlayer("Tool almost broken - 5 uses or fewer");
+                }
                 waterSimulation.notify(edit.position);torchSceneDirty=true;
                 localLighting.invalidate(edit.position,edit.before,edit.after);
                 staticLighting.invalidate(edit.position);
@@ -777,6 +782,10 @@ int main(int argc,char* argv[]) {
                     title+=shortcuts.automaticTools?" | Auto ":" | Manual ";
                     title+=survival::toolLabel(shortcuts.automaticTools?survival::material(selection.type).preferred:tools.manual);
                     if(active==survival::Item::Empty)title+=" (hand)";
+                    else{
+                        const auto slot=survival::toolSlot(survival::toolKind(active));
+                        title+=" "+std::to_string(inventory.equipment[unsigned(slot)].uses)+" uses";
+                    }
                 }
                 if (terrain && streamStatus == StreamStatus::CacheFull) title += " | edited region cache full";
                 if(mining.active)title+=" | Mining "+std::to_string(100*mining.elapsed/mining.required)+"%";

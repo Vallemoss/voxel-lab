@@ -7,6 +7,20 @@
 #include "player/Raycast.hpp"
 
 namespace survival {
+enum class Wear { None, Charged, Low, Broken };
+inline Wear useTool(Inventory& bag,Item item,BlockType block){
+    const auto kind=toolKind(item);
+    if(kind==Tool::Hand||material(block).preferred!=kind||checkStrike(block,item)!=Strike::Allowed)
+        return Wear::None;
+    auto& stack=bag.equipment[unsigned(toolSlot(kind))];
+    if(stack.item!=item||!stack.valid())return Wear::None;
+    if(--stack.uses==0){
+        stack={};
+        return Wear::Broken;
+    }
+    return stack.uses<=5?Wear::Low:Wear::Charged;
+}
+
 struct Mining {
     GridPosition position{};
     BlockType block=BlockType::Air;
