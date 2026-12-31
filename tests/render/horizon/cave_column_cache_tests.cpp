@@ -12,6 +12,13 @@ void same(const HorizonMesh& a,const HorizonMesh& b){
  for(std::size_t i=0;i<a.vertices.size();++i){const auto x=a.vertices[i],y=b.vertices[i];assert(x.x==y.x&&x.y==y.y&&x.z==y.z&&x.u==y.u&&x.v==y.v&&x.flags==y.flags);}
 }
 int run(){
+ CaveColumnCache borders;
+ const auto terrain=terrainPreset(TerrainProfile::GeologyV9,1337);
+ const auto origin=buildExactColumnMesh(terrain,-1,-1,nullptr,&borders);
+ assert(origin.ready && borders.size()==128);
+ const auto east=buildExactColumnMesh(terrain,0,-1,nullptr,&borders);
+ assert(east.generatedColumnCacheHits==36);
+ same(east,buildExactColumnMesh(terrain,0,-1));
  CaveColumnCache cache;TerrainSettings s{1337,0,0,TerrainProfile::Reaches};
  auto first=buildCaveHorizonMesh(s,0,0,nullptr,&cache);assert(first.generatedColumnCacheHits==0);
  auto next=buildCaveHorizonMesh(s,1,0,nullptr,&cache);same(next,buildCaveHorizonMesh(s,1,0));assert(next.generatedColumnCacheHits==12);

@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.290](https://github.com/Vallemoss/voxel-lab/wiki/Exact-Terrain-Performance) - Separate native and horizon preparation costs.
+World milestone [3.291](https://github.com/Vallemoss/voxel-lab/wiki/Exact-Terrain-Performance) - Reuse terrain samples along tile borders.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

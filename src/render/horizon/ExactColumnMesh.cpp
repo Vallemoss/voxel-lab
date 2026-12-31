@@ -47,7 +47,9 @@ HorizonMesh buildExactColumnMesh(const TerrainSettings& settings,int cx,int cz,c
  auto at=[&](int x,int y,int z)->BlockType&{return cells[std::size_t(x+1)+Side*(std::size_t(z+1)+Side*std::size_t(y+257))];};
  for(int z=-1;z<=16;++z)for(int x=-1;x<=16;++x){
   std::array<BlockType,513> column;bool hit=false;
-  if(cache){if(!cache->sample(settings,int(bx+x),int(bz+z),column,hit))return mesh;}
+  // Adjacent tiles only reuse the two outer rings (the halo and its neighbour).
+  const bool shared=x<=0||x>=15||z<=0||z>=15;
+  if(cache&&shared){if(!cache->sample(settings,int(bx+x),int(bz+z),column,hit))return mesh;}
   else if(!sampleTerrainRange(settings,int(bx+x),int(bz+z),-256,column))return mesh;
   ++mesh.columnsSampled;mesh.generatedColumnCacheHits+=hit;
   for(int y=-256;y<=256;++y)at(x,y,z)=column[y+256];
