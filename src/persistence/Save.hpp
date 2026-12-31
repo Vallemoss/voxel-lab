@@ -8,6 +8,8 @@
 #include <filesystem>
 #include <span>
 #include <memory>
+#include <optional>
+#include "survival/Session.hpp"
 struct SavedEdit {
     GridPosition position;
     BlockType type = BlockType::Air;
@@ -15,8 +17,12 @@ struct SavedEdit {
 struct WorldSave {
     TerrainSettings settings;
     std::vector<SavedEdit> edits;
+    std::optional<survival::Session> session{};
 };
 inline constexpr std::size_t SaveEditLimit = 524288;
+// Four doubles, two floats, three attributes, flags, two cursors, nine skills,
+// 32 storage stacks and 13 equipped stacks (three words each), then checksum.
+inline constexpr std::size_t SessionBytes = 4*(8+2+3+1+2+9+45*3+1);
 bool validWorldSave(const WorldSave& save);
 
 std::vector<unsigned char> encodeWorldSave(const WorldSave& save);
