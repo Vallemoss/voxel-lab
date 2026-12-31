@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.298](https://github.com/Vallemoss/voxel-lab/wiki/Exact-Terrain-Performance) - Compare exact terrain at 12 and 32 chunks.
+Gameplay milestone [3.299](https://github.com/Vallemoss/voxel-lab/wiki/Survival-Foundation) - Freeze the survival baseline and legacy save fixture.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
