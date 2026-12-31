@@ -14,6 +14,15 @@ const char* a[]{"voxel","--toggle-sprint","--invert-y"};
     assert(parseBenchmarkArguments(2,d).developer && !parseBenchmarkArguments(4,d).valid);
     const char* bad[]{"voxel","--developer","--developer"};
     assert(!parseBenchmarkArguments(3,bad).valid);
+    const char* resume[]{"voxel","--resume","world.vlw","--normal-y","--hold-sprint"};
+    auto cmd=parseBenchmarkArguments(5,resume);
+    assert(cmd.valid&&cmd.resume&&cmd.normalY&&cmd.holdSprint&&cmd.loadWorld==cmd.saveWorld);
+    for(const auto flag:{"--developer","--load","--save","--seed","--world","--resume"}){
+        const char* invalid[]{"voxel","--resume","path",flag,"1"};
+        assert(!parseBenchmarkArguments(flag==std::string_view("--developer")?4:5,invalid).valid);
+    }
+    const char* conflict[]{"voxel","--normal-y","--invert-y"};
+    assert(!parseBenchmarkArguments(3,conflict).valid);
     return 0;
 }
 const bool registered=test_harness::add("session_options",run);

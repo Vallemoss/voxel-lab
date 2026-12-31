@@ -140,6 +140,8 @@ int main(int argc,char* argv[]) {
             << "  --view-distance 12..32            Visual radius in chunks\n"
             << "  --developer    Free resources, reset and flight (separate sandbox)\n"
             << "  --toggle-sprint    Tap Shift to toggle sprint     --invert-y    Invert vertical look\n"
+            << "  --hold-sprint --normal-y          Restore default control preferences\n"
+            << "  --resume PATH                     Update an existing world on normal exit with backup\n"
             << "  --load PATH --save NEW_PATH       Load settings and save to a new file\n"
             << "  --no-frustum                     Disable frustum culling\n"
             << "  --benchmark overview|away\n"
@@ -233,13 +235,14 @@ int main(int argc,char* argv[]) {
     try {
         if (terrainGameplay) {
             if(command.loadWorld) {
-                auto restored=restoreWorldSave(loaded);
-                if(restored) {
-                    stream.regions.active.regions.swap(restored->active.regions);
-                    stream.regions.inactive.swap(restored->inactive);
-                    stream.center={0,terrainOriginLowerRegion(terrainSettings),0};
-                    markAllChunksChanged(world);
-                    worldReady=resetPlayerPose(world,player,camera,terrain);
+                bool usedSpawn=false;
+                if(restorePlayableSave(loaded,stream,player,usedSpawn)){
+                    resetCameraPose(camera);
+                    if(!usedSpawn){
+                        camera.yawDegrees=loaded.session->yaw;
+                        camera.pitchDegrees=loaded.session->pitch;
+                    }else if(loaded.session)std::cout<<"Saved position blocked. Using safe spawn.\n";
+                    worldReady=syncCameraPosition(camera,player);
                 }
             } else worldReady = resetPlayerPose(world, player, camera, terrain);
         } else {
@@ -306,16 +309,20 @@ int main(int argc,char* argv[]) {
     PlayerPhysicsState physics;
     InputState input;
     input.developer=command.developer||!terrain;
-    input.invertY=command.invertY;
-    input.toggleSprint=command.toggleSprint;
+    auto session=loaded.session.value_or(survival::Session{});
+    input.invertY=command.invertY||(session.invertY&&!command.normalY);
+    input.toggleSprint=command.toggleSprint||(session.toggleSprint&&!command.holdSprint);
+    renderer.environment.clock.phase=session.phase;
 #ifdef VOXEL_STUDIO_RECIPES
     if(recipePath){
         input.developer=input.studioFlight=input.flightEnabled=true;
         setPlayerFlying(physics,true);
     }
 #endif
-    BlockInventory inventory;
-    survival::Shortcuts shortcuts;
+    auto& inventory=session.inventory;
+    auto& shortcuts=session.shortcuts;
+    input.hotbar.selected=shortcuts.selected();
+    input.placementType=input.hotbar.block();
     const auto heldTorch=[&]{
         return shortcuts.item()==survival::Item::Torch &&
             (input.developer||inventory.count(survival::Item::Torch));
@@ -734,7 +741,16 @@ int main(int argc,char* argv[]) {
 
     if(command.saveWorld && terrain && !applicationFailed) {
         WorldSave snapshot;
-        if(!captureWorldSave(stream.regions,snapshot) || !writeWorldSave(*command.saveWorld,snapshot)) {
+        session.feet=player.feet;
+        session.yaw=camera.yawDegrees;
+        session.pitch=camera.pitchDegrees;
+        session.phase=renderer.environment.clock.phase;
+        session.toggleSprint=input.toggleSprint;
+        session.invertY=input.invertY;
+        const bool captured=captureWorldSave(stream.regions,snapshot);
+        snapshot.session=session;
+        if(!captured || !(command.resume ? replaceWorldSave(*command.saveWorld,loaded,snapshot)
+                                        : writeWorldSave(*command.saveWorld,snapshot))) {
             std::cerr << "World save failed; existing files were preserved\n";
             applicationFailed=true;
         } else std::cout << "World saved successfully\n";

@@ -74,6 +74,10 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
             auto& flag=arg=="--developer"?result.developer:arg=="--toggle-sprint"?result.toggleSprint:result.invertY;
             if(flag)return invalidCommand("duplicate gameplay flag");
             flag=true;
+        } else if(arg=="--normal-y"||arg=="--hold-sprint"){
+            auto& flag=arg=="--normal-y"?result.normalY:result.holdSprint;
+            if(flag)return invalidCommand("duplicate gameplay flag");
+            flag=true;
         } else if(arg=="--view-distance") {
             if(result.viewDistance || ++i>=argc || !argv[i])return invalidCommand("expected one view distance");
             result.viewDistance=parseViewDistance(argv[i]);
@@ -105,6 +109,11 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
             else if(name=="frontier")result.world=TerrainProfile::Frontier;
             else if(name=="frontier-legacy")result.world=TerrainProfile::FrontierLegacy;
             else return invalidCommand("unknown world profile");
+        } else if(arg=="--resume"){
+            if(result.loadWorld||result.saveWorld||++i>=argc||!argv[i]||!*argv[i])
+                return invalidCommand("expected one exclusive resume path");
+            result.resume=true;
+            result.loadWorld=result.saveWorld=std::filesystem::path(argv[i]);
         } else if (arg=="--load" || arg=="--save") {
             auto& target=arg=="--load" ? result.loadWorld : result.saveWorld;
             if(target || ++i>=argc || !argv[i] || !*argv[i])return invalidCommand("expected one save path");
@@ -149,7 +158,9 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
     if(result.developer && (result.saveWorld || result.loadWorld || result.enabled))
         return invalidCommand("developer sessions are separate from world files and benchmarks");
     if(result.loadWorld && (result.world || result.seed))return invalidCommand("loaded settings cannot be overridden");
-    if(result.loadWorld && result.saveWorld && *result.loadWorld==*result.saveWorld)return invalidCommand("choose a new save path");
+    if((result.normalY&&result.invertY)||(result.holdSprint&&result.toggleSprint))
+        return invalidCommand("conflicting control options");
+    if(!result.resume && result.loadWorld && result.saveWorld && *result.loadWorld==*result.saveWorld)return invalidCommand("choose a new save path");
     if (result.enabled && (result.world || result.seed || result.loadWorld || result.saveWorld)) return invalidCommand("fixed benchmarks reject world options");
     if (haveHostFlag && !result.enabled) return invalidCommand("--host-timing requires --benchmark");
     if (haveGpuFlag && !result.enabled) return invalidCommand("--gpu-timing requires --benchmark");

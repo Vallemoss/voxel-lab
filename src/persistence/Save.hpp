@@ -35,4 +35,7 @@ bool readWorldSave(const std::filesystem::path& path, WorldSave& output);
 
 bool captureWorldSave(const TerrainRegionSet& regions, WorldSave& output);
 
+struct TerrainStream;
+struct PlayerBody;
+bool restorePlayableSave(const WorldSave&,TerrainStream&,PlayerBody&,bool& usedSpawn);
 std::unique_ptr<TerrainRegionSet> restoreWorldSave(const WorldSave& save);

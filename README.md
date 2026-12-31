@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Gameplay milestone [3.307](https://github.com/Vallemoss/voxel-lab/wiki/Survival-Foundation) - Publish recoverable save generations.
+Gameplay milestone [3.308](https://github.com/Vallemoss/voxel-lab/wiki/Survival-Foundation) - Restore playable survival sessions.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
@@ -26,9 +26,9 @@ Checkpoints 3.158–3.160 add collision-safe flight, predictive terrain loading,
 
 Live native preparation primes at most one vertical column per update; complete GPU column ownership is retained until replacement finishes. The time budget remains soft. Terrain shifts are staged across frames and use velocity lookahead; ready candidates publish only when the real player fits. Unknown contacts preserve fall momentum.
 
-Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
+Without `--save` or `--resume`, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
 
-Solo survival is the default. Add `--developer` for temporary free building and flight. This sandbox does not open or write survival saves. Accessibility options include `--toggle-sprint` and `--invert-y`.
+Solo survival starts with empty storage. Add `--developer` for temporary free building and flight. The sandbox cannot open or write survival saves. Use `--toggle-sprint` for one-tap sprint and `--invert-y` for inverted vertical look. Use `--hold-sprint` and `--normal-y` to restore the defaults. These preferences persist per saved session.
 
 Launch the current terrain with `.\build\release\voxel.exe --world geology-v9 --texture-quality low`. Both --texture-quality and the earlier --textures spelling are accepted; `voxel.exe --help` lists the supported options and world profiles.
 
@@ -104,12 +104,14 @@ Click once to capture the cursor. That click does not edit the world. Gravity co
 | Input | Action |
 | --- | --- |
 | WASD, mouse, Space | Walk at 6 blocks/s, look around and jump from the ground. |
-| Shift + movement | Sprint at 10 blocks/s on the ground; either Shift key works. |
+| Shift + movement | Sprint at 10 blocks/s on the ground. Either Shift key works in hold or toggle mode. |
 | Double-tap Space | In developer mode, toggle collision-safe flight. Space ascends, Shift descends; combined speed is 10 blocks/s. |
 | Ctrl in water | Toggle fast swimming at half immersion. Use W/S and camera pitch to dive or surface. Speed is capped at 6 blocks/s. |
-| Hold Space underwater | Swim upward while the cursor is captured. Double-tap still toggles flight. |
+| Hold Space underwater | Swim upward while the cursor is captured. |
 | Left / right click | Break or place one block per press while captured. |
-| 1–9 / mouse wheel | Select the nine-slot creative hotbar; slot 9 holds the torch. Names appear briefly after selection. |
+| 1–9 / mouse wheel | Select a slot. Dimmed materials are unavailable. The title reports the selected quantity or unlimited supply. |
+| Tab | Switch between construction and nine reserved combat slots. Combat disables block edits and crafting. |
+| P | In survival construction mode, convert one oak log into four planks if space permits. |
 | Escape | Release the cursor. |
 | R | In developer mode, request a safe reset to the origin. A blocked spawn or a full cache of edits can prevent a reset. |
 | F3 / F4 | Toggle the lower-right statistics panel or change its size. |
@@ -143,7 +145,17 @@ The full LICENSE defines the permissions and restrictions. Canonical repository:
 
 ## Local world files
 
-Create a local directory with `New-Item -ItemType Directory -Force world-saves`. Run `.\build\release\voxel.exe --save world-saves/first.vlw` and close normally to save. Resume with `--load world-saves/first.vlw --save world-saves/second.vlw`. Choose a new destination each time. Existing files are preserved. Loaded settings override the default profile and cannot be combined with --world or --seed. Position resets to a safe origin spawn. There is no autosave; edited-region cache limits still apply.
+Create a new file once, then use the second launch command for subsequent sessions. Close the game normally between launches.
+
+```powershell
+New-Item -ItemType Directory -Force world-saves
+.\build\release\voxel.exe --save world-saves/first.vlw --toggle-sprint
+.\build\release\voxel.exe --resume world-saves/first.vlw
+```
+
+`--save` requires a new path. `--resume` checks the previous contents before replacing a changed world and keeps the previous file as `.bak`, `.bak.1` and so on. Keep a single writer and use a local filesystem with hard links. Keep enough free space for backups. For recovery, open a known good backup with `--load world-saves/first.vlw.bak --save world-saves/recovered.vlw`. Loading alone leaves the source unchanged. Loaded worlds supply their own profile and seed.
+
+VLWS v2 stores edits, time of day, player pose, inventory, equipment, controls and both hotbar selections. Legacy worlds start at a safe spawn with empty storage. A blocked position triggers a safe spawn search. Saving runs on normal exit only. Edited-region limits still apply. The equipment UI, active abilities and mining progression are pending. See [Survival foundation](https://github.com/Vallemoss/voxel-lab/wiki/Survival-Foundation) for tests and limitations.
 
 The opt-in `--world frontier --seed 1337` profile combines climate, biome-dependent surface materials, hills and caves. New frontier worlds use generator profile 6. Profile 5 remains available to load compatible older saves. Saved profile IDs preserve the original sampling rules.
 

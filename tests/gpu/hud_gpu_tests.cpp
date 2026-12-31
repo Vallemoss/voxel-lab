@@ -56,6 +56,30 @@ int main(int argc,char** argv){
    }
    if(argc==2&&reserved==0&&slot==8&&opacity==1){const std::filesystem::path root(argv[1]);std::filesystem::create_directories(root);std::ofstream out(root/("hud-"+std::to_string(width)+"x"+std::to_string(height)+".ppm"),std::ios::binary);out<<"P6\n"<<width<<' '<<height<<"\n255\n";for(int y=height-1;y>=0;--y)out.write(reinterpret_cast<const char*>(shown.data()+y*width*3),width*3);assert(out);}
   }
+  // Compare real pixels in each context, including a restored combat selection.
+  Hotbar mode;
+  mode.selected=4;
+  mode.nameSeconds=1;
+  auto renderMode=[&](){
+   glClear(GL_COLOR_BUFFER_BIT);
+   hud.draw(mode,width,height,0);
+   glReadPixels(0,0,width,height,GL_RGB,GL_UNSIGNED_BYTE,shown.data());
+   return shown;
+  };
+  const auto available=renderMode();
+  mode.unavailable=511;
+  const auto empty=renderMode();
+  mode.combat=true;
+  const auto combat=renderMode();
+  mode.nameSeconds=0;
+  assert(combat==renderMode());
+  const auto bounds=hotbarArea(width,height,0);
+  for(int n=0;n<9;++n){
+   const int x=bounds.x+(166+n*124)*bounds.width/1328;
+   const int y=bounds.y+120*bounds.height/208;
+   const int pixel=3*(y*width+x);
+   assert(available[pixel]>empty[pixel] && std::abs(int(combat[pixel])-33)<=1);
+  }
   StatsOverlay overlay;StreamingDiagnostics streaming{32,12,16,81,225,2,7,3,true};
   const auto panel=makeStatsPanel({60,1,.02,{}},{-12.5,3,4},nullptr,&streaming);
   glActiveTexture(GL_TEXTURE0);assert(overlay.refresh(panel));glDisable(GL_SCISSOR_TEST);overlay.draw(width,height);

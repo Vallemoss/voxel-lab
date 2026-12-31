@@ -20,6 +20,7 @@ build/
 # Local prototype worlds.
 /world-saves/
 *.vlw
+*.vlw.bak*
 
 # Python tool caches.
 __pycache__/
