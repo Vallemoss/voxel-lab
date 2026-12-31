@@ -14,6 +14,12 @@ namespace survival {
 inline constexpr unsigned DropLimit=256;
 inline constexpr double DropRadius=.14;
 
+constexpr BlockType pickupMaterial(Item id){
+    if(id>=Item::Coal&&id<=Item::RawPlatinum)
+        return BlockType(unsigned(BlockType::CoalOre)+unsigned(id)-unsigned(Item::Coal));
+    return placedBlock(id);
+}
+
 struct Drop {
     unsigned id=0;
     Stack stack;
@@ -22,7 +28,7 @@ struct Drop {
     bool operator==(const Drop&)const=default;
 
     bool valid()const{
-        if(!id||!stack.valid()||stack.empty()||delay>120||unsigned(stack.item)>208)return false;
+        if(!id||!stack.valid()||stack.empty()||delay>120||pickupMaterial(stack.item)==BlockType::Air)return false;
         for(auto v:position)if(!std::isfinite(v)||std::abs(v)>100000000)return false;
         for(auto v:velocity)if(!std::isfinite(v)||std::abs(v)>32)return false;
         return std::abs(position[1])<=1024;
@@ -68,7 +74,7 @@ struct GroundItems {
     // Called on a transaction copy with the center of the cell to be vacated.
     bool emit(GridPosition cell,Stack stack){
         const CollisionVector p{double(cell.x),double(cell.y),double(cell.z)};
-        if(!stack.valid()||stack.empty()||unsigned(stack.item)>208)return false;
+        if(!stack.valid()||stack.empty()||pickupMaterial(stack.item)==BlockType::Air)return false;
         for(auto& e:entries){
             if(e.stack.item!=stack.item||squaredDistance(e.position,p)>1.01)continue;
             const auto added=std::min(stack.amount,stackLimit(stack.item)-e.stack.amount);

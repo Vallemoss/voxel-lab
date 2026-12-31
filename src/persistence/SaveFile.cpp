@@ -68,7 +68,7 @@ bool replaceWorldSave(const fs::path& path,const WorldSave& expected,const World
 }
 bool readWorldSave(const std::filesystem::path& path,WorldSave& output) {
     std::error_code ec;const auto size=std::filesystem::file_size(path,ec);
-    if(ec || size>28+SaveEditLimit*13+SessionBytes)return false;
+    if(ec || size>28+SaveEditLimit*13+SessionBytes+GroundBytesLimit)return false;
     std::ifstream in(path,std::ios::binary);
     std::vector<unsigned char> bytes(static_cast<std::size_t>(size));
     in.read(reinterpret_cast<char*>(bytes.data()),bytes.size());

@@ -299,6 +299,10 @@ int main(int argc, char** argv) {
             prior=std::move(current);
         }
         assert(capture(0)==clear);
+        renderer.pickups.push_back({at,BlockType::Stone});
+        assert(capture(0)!=clear);
+        renderer.pickups.clear();
+        assert(capture(0)==clear);
     }
     if(depthProbe) {
         assert(std::filesystem::create_directories(argv[2]));

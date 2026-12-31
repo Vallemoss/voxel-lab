@@ -10,6 +10,7 @@
 #include "render/water/FluidRenderer.hpp"
 #include "render/water/WaterEffectRenderer.hpp"
 #include "render/materials/Atlas.hpp"
+#include "render/materials/BlockMaterials.hpp"
 #include "render/horizon/HorizonRenderer.hpp"
 #include "render/horizon/HorizonFog.hpp"
 #include "diagnostics/DebugView.hpp"
@@ -206,8 +207,10 @@ bool initializeImpact(RendererState& r){
     constexpr auto vertex=R"(#version 330 core
 uniform mat4 transform;
 out vec2 uv;
+flat out int side;
 void main(){
     int face=gl_VertexID/4;
+    side=face;
     int axis=face/2;
     float signSide=face%2==0?1.0:-1.0;
     vec2 corners[4]=vec2[4](vec2(0,0),vec2(1,0),vec2(1,1),vec2(0,1));
@@ -220,16 +223,30 @@ void main(){
 })";
     constexpr auto fragment=R"(#version 330 core
 in vec2 uv;
+flat in int side;
+uniform ivec3 tiles;
+uniform sampler2DArray materials;
 uniform sampler2D strip;
 uniform int stage;
 out vec4 color;
 void main(){
+    if(stage==0){
+        int layer=side==2?tiles.y:side==3?tiles.z:tiles.x;
+        vec2 coord=side<2?vec2(uv.y,side==0?uv.x:1.-uv.x):uv;
+        color=texture(materials,vec3(coord,float(layer)));
+        if(color.a<.5)discard;
+        color.rgb*=side==2?1.0:side<2?.8:.66;
+        return;
+    }
     int n=textureSize(strip,0).y;
     ivec2 pixel=clamp(ivec2(uv*float(n)),ivec2(0),ivec2(n-1));
     color=texelFetch(strip,pixel+ivec2((stage-1)*n,0),0);
 })";
     r.impactProgram=createShaderProgram(vertex,fragment);
     if(!r.impactProgram)return false;
+    glUseProgram(r.impactProgram);
+    glUniform1i(glGetUniformLocation(r.impactProgram,"materials"),1);
+    glUseProgram(0);
     int w=0,h=0,c=0;
     const auto path=std::string("assets/textures/")+textureQualityName(r.textureQuality)+"/impact.png";
     stbi_set_flip_vertically_on_load(false);
@@ -257,6 +274,36 @@ void main(){
     glBufferData(GL_ELEMENT_ARRAY_BUFFER,indices.size(),indices.data(),GL_STATIC_DRAW);
     glBindVertexArray(0);
     return checkGlErrors("impact overlay");
+}
+
+// Reuse the indexed impact cube and approved atlas until item models are available.
+void drawPickups(const RendererState& r,const glm::mat4& vp,RenderCounters& counters){
+    if(r.pickups.empty())return;
+    glUseProgram(r.impactProgram);
+    glUniform1i(glGetUniformLocation(r.impactProgram,"stage"),0);
+    const auto transform=glGetUniformLocation(r.impactProgram,"transform");
+    const auto tiles=glGetUniformLocation(r.impactProgram,"tiles");
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D_ARRAY,r.blockAtlas);
+    glBindVertexArray(r.impactVao);
+    for(const auto& pickup:r.pickups){
+        const auto p=worldToRenderPoint(pickup.position);
+        const auto center=glm::vec3(p[0],p[1],p[2]);
+        const auto clip=vp*glm::vec4(center,1.f);
+        if(clip.w<-.3f||std::abs(clip.x)>clip.w+1.f||std::abs(clip.y)>clip.w+1.f)continue;
+        const bool torch=isTorch(pickup.material);
+        const auto block=torch?BlockType::OakLog:pickup.material;
+        const auto scale=torch?glm::vec3(.1f,.28f,.1f):glm::vec3(.28f);
+        const auto model=glm::scale(glm::translate(vp,center),scale);
+        glUniformMatrix4fv(transform,1,GL_FALSE,glm::value_ptr(model));
+        glUniform3i(tiles,blockFaceLayer(block,0),blockFaceLayer(torch?BlockType::Lava:block,2),blockFaceLayer(block,3));
+        glDrawElements(GL_TRIANGLES,36,GL_UNSIGNED_BYTE,nullptr);
+        recordIndexedDraw(counters,36);
+    }
+    glBindVertexArray(0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY,0);
+    glActiveTexture(GL_TEXTURE0);
+    glUseProgram(r.shaderProgram);
 }
 
 void drawImpact(const RendererState& r,const RaycastResult& hit,const glm::mat4& vp,RenderCounters& counters){
@@ -960,6 +1007,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
     drawSurfaceFeatures(renderer,counters);
+    if(!renderer.debugMaterialOutput&&!renderer.diagnosticPass)drawPickups(renderer,projection*view,counters);
     drawFluids(renderer,{camera.position.x,camera.position.y,camera.position.z},frustum,counters);
     const auto right=glm::normalize(glm::cross(forward,camera.worldUp));
     drawWaterEffects(renderer,{right.x,right.y,right.z},counters);

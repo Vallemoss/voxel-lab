@@ -41,8 +41,7 @@
 #include "src/terrain/SurfaceSurvey.hpp"
 #include "src/player/PlayerView.hpp"
 #include "src/player/BlockInventory.hpp"
-#include "src/survival/Mining.hpp"
-#include "src/survival/Rewards.hpp"
+#include "src/survival/HarvestEdit.hpp"
 #include "src/survival/Construction.hpp"
 #include "src/render/vegetation/FeatureRenderer.hpp"
 #include "src/render/water/WaterEffectRenderer.hpp"
@@ -321,10 +320,10 @@ int main(int argc,char* argv[]) {
         setPlayerFlying(physics,true);
     }
 #endif
-    survival::ToolChoice tools;
+    survival::ToolChoice tools{session.manualTool};
     survival::Mining mining;
-    survival::GroundItems drops;
-    bool tapMining=false;
+    auto drops=loaded.ground;
+    auto& tapMining=session.tapMining;
     std::string notice;
     double noticeTime=0;
     const auto notifyPlayer=[&](std::string message){
@@ -343,6 +342,10 @@ int main(int argc,char* argv[]) {
     input.viewDistance=command.viewDistance.value_or(DefaultViewChunks);
     attachInput(window, input);
     std::cout << (input.developer?"Developer mode":"Survival mode") << '\n';
+    if(!input.developer){
+        std::cout<<"Mining: "<<(tapMining?"tap":"hold")<<" LMB, B switches input, T toggles auto tools, "
+                 <<"V cycles tools, P makes planks, K equips a starter tool\n";
+    }
     std::cout << "Controls: click to capture; LMB break; RMB place; 1-9 or wheel select; 9 Torch (held light and flame); WASD walks; Shift sprints; Space jumps; Escape releases; developer only R resets and double Space toggles flight; F3 toggles stats; F3+J toggles streaming diagnostics; F4 changes stats size; F10 toggles visual interpolation; F12 increases view distance, Shift-F12 decreases it" << '\n';
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
@@ -444,10 +447,14 @@ int main(int argc,char* argv[]) {
             input.placementType=input.hotbar.block();
         }else shortcuts.select(input.hotbar.selected);
         if(!input.developer&&!shortcuts.combat&&!input.barRequested){
-            if(input.toolPressed[0])shortcuts.automaticTools=!shortcuts.automaticTools;
+            if(input.toolPressed[0]){
+                shortcuts.automaticTools=!shortcuts.automaticTools;
+                notifyPlayer(shortcuts.automaticTools?"Automatic tools":"Manual tools");
+            }
             if(input.toolPressed[1]){
                 shortcuts.automaticTools=false;
                 tools.next();
+                notifyPlayer(std::string("Manual tool - ")+survival::toolLabel(tools.manual));
             }
             if(input.toolPressed[2]){
                 const auto kind=tools.manual==survival::Tool::Hand?survival::Tool::Pick:tools.manual;
@@ -536,6 +543,10 @@ int main(int argc,char* argv[]) {
         renderer.submerged=waterAtPoint(world,view.eye);
 
         noticeTime-=input.frameSeconds;
+        if(!input.developer&&!drops.entries.empty()){
+            const auto count=drops.advance(world,inventory,player.feet,unsigned(simulation.ticks));
+            if(count)notifyPlayer("Collected "+std::to_string(count));
+        }
         if(!input.developer){
             if(!input.mouseCaptured||input.barRequested||shortcuts.combat||input.rightMouseWasDown||
                 input.toolPressed[0]||input.toolPressed[1]||input.toolPressed[2]||input.toolPressed[3]){
@@ -560,16 +571,11 @@ int main(int argc,char* argv[]) {
         if (input.editAction != EditAction::None) {
             const glm::vec3 forwardEdit=cameraForward(camera);
             const RayVector direction{forwardEdit.x,forwardEdit.y,forwardEdit.z};
-            auto proposed=inventory;
             survival::Rewards rewards;
             if(input.editAction==EditAction::Break){
                 const auto hit=castBlockRay(world,view.eye,direction,BlockSelectionReach);
                 rewards=survival::harvestRewards(world,hit);
                 if(!input.developer&&!mining.matches(hit))input.editAction=EditAction::None;
-            }
-            if(!input.developer&&input.editAction==EditAction::Break&&!rewards.offer(proposed)){
-                notifyPlayer("Inventory full. Block preserved.");
-                input.editAction=EditAction::None;
             }
             const auto apply=[&](BlockType block){
                 return applyPlayerViewEdit(world,player,physics,input.interpolationEnabled,
@@ -580,15 +586,16 @@ int main(int argc,char* argv[]) {
                 const auto hit=castBlockRay(world,view.eye,direction,BlockSelectionReach);
                 edit=survival::placeFromStorage(inventory,drops,shortcuts.item(),hit,apply);
                 if(edit.status==EditStatus::NoAction)notifyPlayer("No material in storage");
+            }else if(!input.developer&&input.editAction==EditAction::Break){
+                const auto result=survival::harvestToGround(world,drops,inventory,mining,rewards,
+                    [&]{return apply(input.placementType);});
+                edit=result.edit;
+                if(result.groundFull)notifyPlayer("Ground item limit. Collect nearby items first.");
+                if(result.wear==survival::Wear::Broken)notifyPlayer("Tool broken");
+                if(result.wear==survival::Wear::Low)notifyPlayer("Tool almost broken - 5 uses or fewer");
             }else edit=apply(input.placementType);
             std::cout << formatEditResult(edit) << '\n';
             if(edit.status==EditStatus::Applied){
-                if(!input.developer&&edit.action==EditAction::Break){
-                    inventory=proposed;
-                    const auto wear=survival::useTool(inventory,mining.item,edit.before);
-                    if(wear==survival::Wear::Broken)notifyPlayer("Tool broken");
-                    if(wear==survival::Wear::Low)notifyPlayer("Tool almost broken - 5 uses or fewer");
-                }
                 waterSimulation.notify(edit.position);torchSceneDirty=true;
                 localLighting.invalidate(edit.position,edit.before,edit.after);
                 staticLighting.invalidate(edit.position);
@@ -736,6 +743,12 @@ int main(int argc,char* argv[]) {
         stage(8);sessionFrame.stages[8]-=staticMs;
         if(torchSceneDirty||torchStaticRevision!=staticLighting.sceneRevision){if(!torches.rebuild(staticLighting.torches())){applicationFailed=true;break;}torchSceneDirty=false;torchStaticRevision=staticLighting.sceneRevision;}
         stage(9);
+        renderer.pickups.clear();
+        for(const auto& e:drops.entries){
+            if(survival::squaredDistance(player.feet,e.position)>48*48||
+               queryWorldBox(world,e.bounds()).status!=CollisionStatus::Clear)continue;
+            renderer.pickups.push_back({e.position,survival::pickupMaterial(e.stack.item)});
+        }
         renderer.impactStage=mining.matches(selection)&&!isTorch(selection.type)?mining.stage():0;
         RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         if (printSelection && !selectionPrintWasDownForFrame) {
@@ -826,9 +839,11 @@ int main(int argc,char* argv[]) {
         session.pitch=camera.pitchDegrees;
         session.phase=renderer.environment.clock.phase;
         session.toggleSprint=input.toggleSprint;
+        session.manualTool=tools.manual;
         session.invertY=input.invertY;
         const bool captured=captureWorldSave(stream.regions,snapshot);
         snapshot.session=session;
+        snapshot.ground=std::move(drops);
         if(!captured || !(command.resume ? replaceWorldSave(*command.saveWorld,loaded,snapshot)
                                         : writeWorldSave(*command.saveWorld,snapshot))) {
             std::cerr << "World save failed; existing files were preserved\n";

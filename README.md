@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Gameplay milestone [3.317](https://github.com/Vallemoss/voxel-lab/wiki/Mining-and-Collection) - Commit construction costs with world edits.
+Gameplay milestone [3.318](https://github.com/Vallemoss/voxel-lab/wiki/Mining-and-Collection) - Persist ground items and verify collection across boundaries.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
@@ -110,6 +110,9 @@ Click once to capture the cursor. That click does not edit the world. Gravity co
 | Hold Space underwater | Swim upward while the cursor is captured. |
 | Left / right click | In survival, hold left to mine and press right to place. Developer edits are instant. |
 | 1–9 / mouse wheel | Select a slot. Dimmed materials are unavailable. The title reports the selected quantity or unlimited supply. |
+| B | Switch between hold and tap-to-mine. In tap mode, click again to cancel. |
+| T / V | Toggle automatic tools / cycle manual selection through pickaxe, shovel, axe and hand. |
+| K | Craft and equip the selected starter tool. Hand defaults to pickaxe. |
 | Tab | Switch between construction and nine reserved combat slots. Combat disables block edits and crafting. |
 | P | In survival construction mode, convert one oak log into four planks if space permits. |
 | Escape | Release the cursor. |
@@ -155,7 +158,9 @@ New-Item -ItemType Directory -Force world-saves
 
 `--save` requires a new path. `--resume` checks the previous contents before replacing a changed world and keeps the previous file as `.bak`, `.bak.1` and so on. Keep a single writer and use a local filesystem with hard links. Keep enough free space for backups. For recovery, open a known good backup with `--load world-saves/first.vlw.bak --save world-saves/recovered.vlw`. Loading alone leaves the source unchanged. Loaded worlds supply their own profile and seed.
 
-VLWS v2 stores edits, time of day, player pose, inventory, equipment, controls and both hotbar selections. Legacy worlds start at a safe spawn with empty storage. A blocked position triggers a safe spawn search. Saving runs on normal exit only. Edited-region limits still apply. The equipment UI, active abilities and mining progression are pending. See [Survival foundation](https://github.com/Vallemoss/voxel-lab/wiki/Survival-Foundation) for tests and limitations.
+Walk near drops to collect them. Harvest an oak log, press P to convert it into four planks, then press K to equip a wooden pickaxe. With three cobblestones and a plank, K makes a stone tool instead. Copper tools have extraction rules but no survival recipe yet.
+
+VLWS v3 adds ground items and mining preferences when needed. The reader accepts v1 and v2 worlds. VLWS v2 stores edits, time of day, player pose, inventory, equipment, controls and both hotbar selections. Legacy worlds start at a safe spawn with empty storage. A blocked position triggers a safe spawn search. Saving runs on normal exit only. Edited-region limits still apply. The equipment UI, active abilities and smelting are pending. See [Survival foundation](https://github.com/Vallemoss/voxel-lab/wiki/Survival-Foundation) for tests and limitations.
 
 The opt-in `--world frontier --seed 1337` profile combines climate, biome-dependent surface materials, hills and caves. New frontier worlds use generator profile 6. Profile 5 remains available to load compatible older saves. Saved profile IDs preserve the original sampling rules.
 
