@@ -83,6 +83,8 @@ int main(int argc,char** argv){
  TerrainLoading loading;CameraState camera;camera.yawDegrees=0;camera.pitchDegrees=-12;
  auto eyeAt=[&](double x){int y=0;for(int dz=-1;dz<=1;++dz)for(int dx=-1;dx<=1;++dx){int top=0;assert(sampleTerrainHeight(stream.regions.settings,int(std::floor(x+.5))+dx,dz,top));y=std::max(y,top);}return std::array<double,3>{x,y+3.,0};};
  const auto startEye=shaft?std::array<double,3>{8.5,160,8.5}:vertical?std::array<double,3>{-65,160,-65}:eyeAt(0);
+ const auto forward=cameraForward(camera);
+ r.flight.heading={forward.x,forward.z};
  const auto geometryStart=Clock::now();
  for(int i=0;!coldNative&&i<128&&!volumeWindowReady(r,stream.center);++i)assert(updateVolumeRenderer(r,stream.regions,stream.center,startEye,64));
  assert(coldNative||volumeWindowReady(r,stream.center));

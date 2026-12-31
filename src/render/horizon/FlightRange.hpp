@@ -17,14 +17,23 @@ struct FlightRange {
     HorizonKey previous{};
     std::array<float,2> lastLook{};
     std::uint64_t plan=0;
+    std::array<double,2> travel{};
+    double lastCrossing=-1;
     void prioritize(HorizonCache& c) {
         if(plan==c.revision && (c.cursor==c.queue.size() ||
            std::hypot(lastLook[0]-heading[0],lastLook[1]-heading[1])<.8f))return;
-        struct Ranked { double score; HorizonRequest job; };
+        struct Ranked { double score,start; HorizonRequest job; bool taken=false; };
         std::vector<Ranked> ranked;
+        ranked.reserve(c.queue.size()-c.cursor);
         std::map<HorizonKey,double> pending;
         const int mx=plan?c.centerX-previous[0]:0, mz=plan?c.centerZ-previous[1]:0;
-        const double length=std::max(1.,std::hypot(mx,mz));
+        if(mx||mz){
+            const auto length=std::hypot(mx,mz);
+            travel={mx/length,mz/length};
+            lastCrossing=clock;
+        }
+        // A glance to the side should not discard recent forward motion.
+        const double weight=std::clamp(1.-(clock-lastCrossing)/.5,0.,1.);
         for(auto i=c.cursor;i<c.queue.size();++i){
             auto job=c.queue[i];
             auto it=since.find(job.key);
@@ -33,31 +42,29 @@ struct FlightRange {
             const int x=job.key[0]-c.centerX,z=job.key[1]-c.centerZ;
             const double distance=std::max(1.,std::hypot(x,z));
             const double look=(heading[0]*x+heading[1]*z)/distance;
-            const double motion=(x*(mx/length)+z*(mz/length))/distance;
+            const double motion=weight*(x*travel[0]+z*travel[1])/distance;
             const double score=std::max(std::abs(x),std::abs(z))<=2?std::hypot(x,z)-10000:
                 distance-4*motion-3*look-std::min(100.,(clock-start)*3.);
-            ranked.push_back({score,job});
+            ranked.push_back({score,start,job});
         }
         // Every eighth dispatch goes to an old request, including the rear.
         std::stable_sort(ranked.begin(),ranked.end(),[](auto a,auto b){return a.score<b.score;});
         auto tail=std::find_if(ranked.begin(),ranked.end(),[](auto a){return a.score>-1000;});
-        auto byAge=std::vector<Ranked>(tail,ranked.end());
-        std::stable_sort(byAge.begin(),byAge.end(),[&](auto a,auto b){return pending.at(a.job.key)<pending.at(b.job.key);});
-        std::set<HorizonKey> taken;
+        std::vector<Ranked*> byAge;
+        byAge.reserve(ranked.end()-tail);
+        for(auto it=tail;it!=ranked.end();++it)byAge.push_back(&*it);
+        std::stable_sort(byAge.begin(),byAge.end(),[](auto a,auto b){return a->start<b->start;});
         auto next=ranked.begin();
         auto oldestJob=byAge.begin();
         for(auto i=c.cursor;i<c.queue.size();++i){
-            if(next>=tail && i%8==7 && oldestJob!=byAge.end()){
-                while(oldestJob!=byAge.end()&&taken.contains(oldestJob->job.key))++oldestJob;
-                if(oldestJob!=byAge.end()){
-                    c.queue[i]=(oldestJob++)->job;
-                    taken.insert(c.queue[i].key);
-                    continue;
-                }
+            while(next->taken)++next;
+            auto* choice=&*next;
+            if(next>=tail && i%8==7){
+                while(oldestJob!=byAge.end()&&(*oldestJob)->taken)++oldestJob;
+                if(oldestJob!=byAge.end())choice=*oldestJob++;
             }
-            while(taken.contains(next->job.key))++next;
-            c.queue[i]=(next++)->job;
-            taken.insert(c.queue[i].key);
+            c.queue[i]=choice->job;
+            choice->taken=true;
         }
         since.swap(pending);
         previous={c.centerX,c.centerZ};

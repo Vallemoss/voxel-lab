@@ -49,6 +49,25 @@ int run(){
  assert(scattered());
  put(8,2,8,BlockType::Stone);
  assert(!scattered());
+ // A sideways glance preserves momentum, a later turn reranks for the new view.
+ FlightRange turn;
+ HorizonCache moving;
+ moving.revision=1;
+ turn.prioritize(moving);
+ moving.centerX=1;
+ ++moving.revision;
+ moving.queue={{{-4,0},1},{{6,0},1}};
+ turn.heading={1,0};
+ turn.prioritize(moving);
+ std::swap(moving.queue[0],moving.queue[1]);
+ turn.clock=.1;
+ turn.heading={0,1};
+ turn.prioritize(moving);
+ assert(moving.queue.front().key[0]==6);
+ turn.clock=1.;
+ turn.heading={-1,0};
+ turn.prioritize(moving);
+ assert(moving.queue.front().key[0]==-4);
  HorizonCache spare;
  spare.exactVoxels=true;
  spare.spareBudget=25*1024;
