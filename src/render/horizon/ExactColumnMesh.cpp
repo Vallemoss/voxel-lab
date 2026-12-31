@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <climits>
+#include <chrono>
 namespace {
 using Point=std::array<float,3>;
 void quad(HorizonMesh& mesh,unsigned normal,unsigned layer,float x0,float x1,float y0,float y1,float z0,float z1,unsigned sky=16){
@@ -28,7 +29,15 @@ void quad(HorizonMesh& mesh,unsigned normal,unsigned layer,float x0,float x1,flo
  for(unsigned i:{0u,1u,2u,2u,3u,0u})mesh.indices.push_back(first+i);
 }
 }
-HorizonMesh buildExactColumnMesh(const TerrainSettings& settings,int cx,int cz,const TerrainRegionSet* source,CaveColumnCache* cache){
+HorizonMesh buildExactColumnMesh(const TerrainSettings& settings,int cx,int cz,const TerrainRegionSet* source,CaveColumnCache* cache,ColumnTimings* times){
+ using Clock=std::chrono::steady_clock;
+ auto mark=times?Clock::now():Clock::time_point{};
+ auto elapsed=[&](){
+  auto now=Clock::now();
+  double ms=std::chrono::duration<double,std::milli>(now-mark).count();
+  mark=now;
+  return ms;
+ };
  HorizonMesh mesh;mesh.chunkX=cx;mesh.chunkZ=cz;mesh.step=1;mesh.volumetric=true;mesh.exactVoxels=true;
  const auto bx=std::int64_t(cx)*16,bz=std::int64_t(cz)*16;
  if(!validTerrainSettings(settings)||bx-1<INT_MIN||bz-1<INT_MIN||bx+16>INT_MAX||bz+16>INT_MAX)return mesh;
@@ -43,6 +52,7 @@ HorizonMesh buildExactColumnMesh(const TerrainSettings& settings,int cx,int cz,c
   ++mesh.columnsSampled;mesh.generatedColumnCacheHits+=hit;
   for(int y=-256;y<=256;++y)at(x,y,z)=column[y+256];
  }
+ if(times)times->sampleMs=elapsed();
  if(source)for(const auto* regions:{&source->active.regions,&source->inactive})for(const auto& [key,region]:*regions){
   const auto rx=std::int64_t(key[0])*32,ry=std::int64_t(key[1])*32,rz=std::int64_t(key[2])*32;
   if(rx+31<bx-1||rx>bx+16||rz+31<bz-1||rz>bz+16||ry+31<-256||ry>256)continue;
@@ -50,7 +60,10 @@ HorizonMesh buildExactColumnMesh(const TerrainSettings& settings,int cx,int cz,c
   for(int y=int(std::max<std::int64_t>(-256,ry));y<=int(std::min<std::int64_t>(256,ry+31));++y)
   for(int x=int(std::max(bx-1,rx)-bx);x<=int(std::min(bx+16,rx+31)-bx);++x)at(x,y,z)=getRegionBlock(region,int(bx+x),y,int(bz+z));
  }
- return meshExactCells(std::move(mesh),cells);
+ if(times)times->overlayMs=elapsed();
+ auto result=meshExactCells(std::move(mesh),cells);
+ if(times)times->meshMs=elapsed();
+ return result;
 }
 
 HorizonMesh meshExactCells(HorizonMesh mesh,const std::vector<BlockType>& cells){

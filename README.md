@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.288](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Verify drainage, preview fidelity and replay stability.
+World milestone [3.289](https://github.com/Vallemoss/voxel-lab/wiki/Exact-Terrain-Performance) - Profile exact column generation stages.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

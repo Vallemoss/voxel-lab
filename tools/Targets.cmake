@@ -19,6 +19,8 @@ add_executable(spring_audit EXCLUDE_FROM_ALL tools/probes/spring_audit.cpp)
 target_link_libraries(spring_audit PRIVATE voxel_terrain)
 
 # CPU benchmarks
+add_executable(column_stages EXCLUDE_FROM_ALL tools/benchmarks/column_stages.cpp)
+target_link_libraries(column_stages PRIVATE voxel_horizon)
 
 # Headless meshing benchmark. Wall time is observational, never a test threshold.
 add_executable(mesh_benchmark EXCLUDE_FROM_ALL tools/benchmarks/mesh_benchmark.cpp)
