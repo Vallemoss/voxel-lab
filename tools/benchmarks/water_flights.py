@@ -19,6 +19,28 @@ def quantile(series, percent):
     return round(sorted(series)[math.ceil(len(series) * percent / 100) - 1], 4)
 
 
+# Mutually exclusive main-thread spans. GPU and worker queries overlap them.
+PHASES = ("loading", "physics", "volume", "horizon", "plants", "water",
+          "lighting", "static", "torch", "draw", "swap")
+
+
+def slow_frames(folder):
+    for row in rows(folder / "frames.csv"):
+        duration = float(row["frame_ms"])
+        if not math.isfinite(duration) or duration < 0:
+            raise ValueError(f"{folder}: invalid frame time")
+        if duration <= 1000 / 30:
+            continue
+        phases = {name: float(row[name + "_ms"]) for name in PHASES}
+        if any(not math.isfinite(t) or t < 0 for t in phases.values()):
+            raise ValueError(f"{folder}: invalid phase timing")
+        phases["other"] = max(0, duration - sum(phases.values()))
+        largest = max(phases, key=phases.get)
+        yield dict(capture=folder.name, frame=row["frame"], event=row["event"],
+                   frame_ms=duration, largest_span=largest,
+                   span_ms=round(phases[largest], 4), gpu_ms=row["gpu_ms"])
+
+
 def report(folder, radius, trial, reference):
     lines = (folder / "metadata.txt").read_text(encoding="utf-8").splitlines()
     meta = dict(line.split("=", 1) for line in lines if "=" in line)
@@ -57,6 +79,15 @@ def report(folder, radius, trial, reference):
 
 
 def main(prefix):
+    if "--spikes" in sys.argv[2:]:
+        fields = ("capture", "frame", "event", "frame_ms", "largest_span", "span_ms", "gpu_ms")
+        writer = csv.DictWriter(sys.stdout, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        folders = [Path(prefix)] if Path(prefix).is_dir() else [
+            Path(f"{prefix}-r{r}-{i}") for r in (12, 32) for i in (1, 2, 3)]
+        for folder in folders:
+            writer.writerows(slow_frames(folder))
+        return
     reference = {}
     results = [report(Path(f"{prefix}-r{r}-{i}"), r, i, reference)
                for r in (12, 32) for i in (1, 2, 3)]

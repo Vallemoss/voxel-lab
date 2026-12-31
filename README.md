@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.296](https://github.com/Vallemoss/voxel-lab/wiki/Exact-Terrain-Performance) - Prioritize forward coverage during flight.
+World milestone [3.297](https://github.com/Vallemoss/voxel-lab/wiki/Exact-Terrain-Performance) - Attribute slow flight frames to measured phases.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
