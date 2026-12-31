@@ -280,6 +280,26 @@ int main(int argc, char** argv) {
     camera.yawDegrees = glm::degrees(std::atan2(direction.z, direction.x));
     camera.pitchDegrees = glm::degrees(std::asin(direction.y));
 
+    if(argc==1){
+        const auto at=renderToWorldPoint({0,24,9});
+        RaycastResult target{RaycastStatus::Hit,{int(at[0]),int(at[1]),int(at[2])},{0,0,1},BlockType::Stone};
+        CameraState aim=camera;
+        aim.pitchDegrees=0;
+        auto capture=[&](unsigned stage){
+            renderer.impactStage=stage;
+            drawFrame(renderer,aim,target,320,180);
+            std::vector<unsigned char> data(320*180*4);
+            glReadPixels(0,0,320,180,GL_RGBA,GL_UNSIGNED_BYTE,data.data());
+            return data;
+        };
+        auto clear=capture(0),prior=clear;
+        for(unsigned n=1;n<=8;++n){
+            auto current=capture(n);
+            assert(current!=prior);
+            prior=std::move(current);
+        }
+        assert(capture(0)==clear);
+    }
     if(depthProbe) {
         assert(std::filesystem::create_directories(argv[2]));
         const std::filesystem::path folder(argv[2]);

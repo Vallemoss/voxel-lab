@@ -714,6 +714,7 @@ int main(int argc,char* argv[]) {
         stage(8);sessionFrame.stages[8]-=staticMs;
         if(torchSceneDirty||torchStaticRevision!=staticLighting.sceneRevision){if(!torches.rebuild(staticLighting.torches())){applicationFailed=true;break;}torchSceneDirty=false;torchStaticRevision=staticLighting.sceneRevision;}
         stage(9);
+        renderer.impactStage=mining.matches(selection)&&!isTorch(selection.type)?mining.stage():0;
         RenderCounters counters = drawFrame(renderer, camera, selection, frameBufferWidth, frameBufferHeight);
         if (printSelection && !selectionPrintWasDownForFrame) {
             std::cout << "Chunk meshes: considered " << counters.meshesConsidered << "; submitted "

@@ -15,6 +15,9 @@ struct Mining {
     bool active=false;
     StrikeLatch gate;
 
+    unsigned stage()const{
+        return active&&required?std::min(8u,1u+8*elapsed/required):0u;
+    }
     bool matches(const RaycastResult& hit)const{
         return hit.status==RaycastStatus::Hit&&!hit.startedInBlock&&hit.distance<=BlockSelectionReach&&
             hit.block.x==position.x&&hit.block.y==position.y&&hit.block.z==position.z&&hit.type==block;

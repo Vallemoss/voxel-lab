@@ -31,6 +31,12 @@ int run(){
     hit.block.x++;
     mine.update(hit,Item::Empty,false,false,true,10);
     assert(!mine.active);
+    for(unsigned n=0;n<8;++n){
+        mine.update(hit,Item::Empty,n==0,true,false,n?21:1);
+        assert(mine.stage()==n+1);
+    }
+    mine.update(hit,Item::Empty,false,false,false,1);
+    assert(mine.stage()==0);
     hit.type=BlockType::DiamondOre;
     assert(mine.update(hit,Item::WoodPick,true,true,false,10)==Strike::Recoil);
     assert(mine.update(hit,Item::WoodPick,false,true,false,10)==Strike::Invalid);

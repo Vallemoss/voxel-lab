@@ -3,6 +3,7 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #include "Renderer.hpp"
+#include "stb_image.h"
 #include "render/lighting/VoxelLightShader.hpp"
 #include <string>
 #include "render/vegetation/FeatureRenderer.hpp"
@@ -198,6 +199,88 @@ void placeMesh(GpuChunkMesh& mesh, const ChunkKey& key) {
         static_cast<double>(static_cast<long long>(key[1]) * ChunkSize),
         static_cast<double>(static_cast<long long>(key[2]) * ChunkSize)});
     mesh.translation = {static_cast<float>(position[0]), static_cast<float>(position[1]), static_cast<float>(position[2])};
+}
+
+// A single reusable cube keeps progressive damage out of the terrain mesh.
+bool initializeImpact(RendererState& r){
+    constexpr auto vertex=R"(#version 330 core
+uniform mat4 transform;
+out vec2 uv;
+void main(){
+    int face=gl_VertexID/4;
+    int axis=face/2;
+    float signSide=face%2==0?1.0:-1.0;
+    vec2 corners[4]=vec2[4](vec2(0,0),vec2(1,0),vec2(1,1),vec2(0,1));
+    uv=corners[gl_VertexID%4];
+    vec3 p;
+    p[axis]=signSide*.5;
+    p[(axis+1)%3]=(uv.x-.5)*signSide;
+    p[(axis+2)%3]=uv.y-.5;
+    gl_Position=transform*vec4(p,1);
+})";
+    constexpr auto fragment=R"(#version 330 core
+in vec2 uv;
+uniform sampler2D strip;
+uniform int stage;
+out vec4 color;
+void main(){
+    int n=textureSize(strip,0).y;
+    ivec2 pixel=clamp(ivec2(uv*float(n)),ivec2(0),ivec2(n-1));
+    color=texelFetch(strip,pixel+ivec2((stage-1)*n,0),0);
+})";
+    r.impactProgram=createShaderProgram(vertex,fragment);
+    if(!r.impactProgram)return false;
+    int w=0,h=0,c=0;
+    const auto path=std::string("assets/textures/")+textureQualityName(r.textureQuality)+"/impact.png";
+    stbi_set_flip_vertically_on_load(false);
+    auto* pixels=stbi_load(path.c_str(),&w,&h,&c,4);
+    if(!pixels||w!=8*h||h!=textureSize(r.textureQuality,AssetDensity::Environment)){
+        stbi_image_free(pixels);
+        std::cerr<<"Invalid impact strip: "<<path<<'\n';
+        return false;
+    }
+    glGenTextures(1,&r.impactTexture);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D,r.impactTexture);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+    stbi_image_free(pixels);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+    glBindTexture(GL_TEXTURE_2D,0);
+    std::array<unsigned char,36> indices{};
+    constexpr unsigned char order[]{0,1,2,2,3,0};
+    for(unsigned k=0;k<36;++k)indices[k]=4*(k/6)+order[k%6];
+    glGenVertexArrays(1,&r.impactVao);
+    glGenBuffers(1,&r.impactEbo);
+    glBindVertexArray(r.impactVao);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,r.impactEbo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER,indices.size(),indices.data(),GL_STATIC_DRAW);
+    glBindVertexArray(0);
+    return checkGlErrors("impact overlay");
+}
+
+void drawImpact(const RendererState& r,const RaycastResult& hit,const glm::mat4& vp,RenderCounters& counters){
+    if(!r.impactStage||r.impactStage>8||hit.status!=RaycastStatus::Hit||hit.startedInBlock)return;
+    const auto p=worldToRenderPoint({double(hit.block.x),double(hit.block.y),double(hit.block.z)});
+    const auto transform=glm::translate(vp,glm::vec3(p[0],p[1],p[2]));
+    glUseProgram(r.impactProgram);
+    glUniformMatrix4fv(glGetUniformLocation(r.impactProgram,"transform"),1,GL_FALSE,glm::value_ptr(transform));
+    glUniform1i(glGetUniformLocation(r.impactProgram,"stage"),int(r.impactStage));
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D,r.impactTexture);
+    glBindVertexArray(r.impactVao);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(-1,-1);
+    glDepthMask(GL_FALSE);
+    glDrawElements(GL_TRIANGLES,36,GL_UNSIGNED_BYTE,nullptr);
+    recordIndexedDraw(counters,36);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    glDisable(GL_BLEND);
+    glBindTexture(GL_TEXTURE_2D,0);
+    glBindVertexArray(0);
 }
 
 bool initializeLinePass(RendererState& renderer) {
@@ -605,7 +688,7 @@ bool initializeRenderer(RendererState& renderer, World& world) {
             return false;
         }
         if(!initializeSky(renderer)){shutdownRenderer(renderer);return false;}
-        if (!initializeLinePass(renderer)) {
+        if (!initializeLinePass(renderer)||!initializeImpact(renderer)) {
             shutdownRenderer(renderer);
             return false;
         }
@@ -887,6 +970,7 @@ RenderCounters drawFrame(const RendererState& renderer, const CameraState& camer
         glUniform3f(renderer.lineColorLocation,1,.75f,.15f);glDrawArrays(GL_LINES,renderer.borderChunkVertices,renderer.borderRegionVertices);recordLineDraw(counters,renderer.borderRegionVertices);
         glDepthMask(GL_TRUE);glEnable(GL_DEPTH_TEST);
     }
+    if(!renderer.debugMaterialOutput&&!renderer.diagnosticPass)drawImpact(renderer,selection,projection*view,counters);
     if(!renderer.debugMaterialOutput&&!renderer.diagnosticPass)drawSelectionLines(renderer, selection, projection * view, frameBufferWidth, frameBufferHeight, counters);
     return counters;
 }
@@ -908,6 +992,11 @@ void shutdownRenderer(RendererState& renderer) {
     renderer.meshes.clear();
     glDeleteVertexArrays(1, &renderer.lineVao);
     glDeleteBuffers(1, &renderer.lineVbo);
+    glDeleteProgram(renderer.impactProgram);
+    glDeleteTextures(1,&renderer.impactTexture);
+    glDeleteBuffers(1,&renderer.impactEbo);
+    glDeleteVertexArrays(1,&renderer.impactVao);
+    renderer.impactEbo=renderer.impactVao=renderer.impactTexture=renderer.impactProgram=renderer.impactStage=0;
     glDeleteProgram(renderer.lineProgram);
     renderer.lineVao = renderer.lineVbo = renderer.lineProgram = 0;
     renderer.lineTransformLocation = renderer.lineColorLocation = -1;

@@ -163,6 +163,8 @@ struct RendererState {
     GridPosition borderCenter{};
     GLuint borderVao=0,borderVbo=0;
     GLsizei borderChunkVertices=0,borderRegionVertices=0;
+    GLuint impactProgram=0,impactVao=0,impactEbo=0,impactTexture=0;
+    unsigned impactStage=0;
     GLuint lineProgram = 0;
     GLuint lineVao = 0;
     GLuint lineVbo = 0;

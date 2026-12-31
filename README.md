@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Gameplay milestone [3.312](https://github.com/Vallemoss/voxel-lab/wiki/Mining-and-Collection) - Drive sustained and accessible mining from physics ticks.
+Gameplay milestone [3.313](https://github.com/Vallemoss/voxel-lab/wiki/Mining-and-Collection) - Track eight damage stages without remeshing terrain.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
