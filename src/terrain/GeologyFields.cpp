@@ -118,7 +118,7 @@ int supportedDrop(const drainage::Headwater& h,const SpringRules& rules,unsigned
 
 // A saturated contact feeds the vent from below. A narrow seam in
 // sediments and a wider fracture in rock share the same outlet head.
-void feedSpring(GeologyFields& f,const drainage::Headwater& h,SpringSize size,bool catchments){
+void feedSpring(GeologyFields& f,const drainage::Headwater& h,SpringSize size,bool catchments,bool joints){
  const int vent=2*(size.radius+2*f.springSize)+3;
  const double run=h.upstream-vent;
  if(run<0)return;
@@ -131,7 +131,7 @@ void feedSpring(GeologyFields& f,const drainage::Headwater& h,SpringSize size,bo
  // Cover at least one dry neighbour even at the narrow, curved tip.
  // Class 1 represents a soluble bed. Two joint sets diverge from the
  // saturated trunk and remain at least two cells wide at their tips.
- const bool carbonate=catchments && h.lithology==1;
+ const bool carbonate=joints && catchments && h.lithology==1;
  const double preferred=h.basin.aspect==0?1.:h.basin.aspect;
  const double fork=std::max(0.,run-4.);
  const double offset=across*preferred;
@@ -292,7 +292,7 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  }
  const bool lake=mountain && rules->adaptive && chosen && h.lakeSupport>=dropHeight &&
                  int(mix(roll^0xe3651u)%100)<rules->lakeChance;
- const bool perched=chosen && !lake && mountain && rules->catchments && rules->groundwater;
+ const bool perched=chosen && !lake && mountain && rules->catchments && rules->groundwater && rules->perched;
  if(perched && up>=22)perchedSpring(f,h,h.table+dropHeight);
  if(lake && up>=18){
   headLake(f,h,size,h.table+dropHeight,rules->catchments?uncut-h.basin.lakeFloor:0,rules->catchments);
@@ -300,8 +300,8 @@ void shapeSpring(GeologyFields& f,const drainage::Headwater& h,const SpringRules
  }
  if(mountain && rules->adaptive && !chosen){
   if(up>0){
-   springPool(f,h,size,grade,rules->catchments && rules->groundwater);
-   if(rules->groundwater)feedSpring(f,h,size,rules->catchments);
+   springPool(f,h,size,grade,rules->catchments && rules->groundwater && rules->seeps);
+   if(rules->groundwater)feedSpring(f,h,size,rules->catchments,rules->joints);
    if(f.sourceZone){
     f.recharge=h.recharge;
     f.fractured=h.lithology!=0;

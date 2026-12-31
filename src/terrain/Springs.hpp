@@ -15,6 +15,8 @@ struct SpringRules {
     int lakeChance=50;
     bool groundwater=true;
     bool catchments=false;
+    int rechargePercent=100;
+    bool joints=true, perched=true, seeps=true;
     int select(unsigned hash) const{
         int total=0;
         for(auto s:sizes)total+=s.weight;

@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.278](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Vary sediment bars with channel curvature.
+World milestone [3.279](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Tune recharge and groundwater layers in World Studio.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

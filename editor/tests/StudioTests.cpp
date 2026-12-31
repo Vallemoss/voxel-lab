@@ -88,6 +88,18 @@ int main() {
         foundSeam=true;
     }
     assert(foundSeam);
+    auto tuning=watershed;
+    tuning.springs.rechargePercent=201;
+    assert(!valid(tuning));
+    tuning.springs.rechargePercent=0;
+    tuning.springs.seeps=tuning.springs.joints=tuning.springs.perched=false;
+    assert(save("ground.vls",tuning)&&load("ground.vls",restored)&&restored==tuning);
+    int differences=0;
+    for(int z=-969;z<=-940;++z)for(int x=-480;x<=-456;++x){
+        auto a=column(watershed,x,z), b=column(tuning,x,z);
+        differences+=a.aquiferTop!=b.aquiferTop || a.aquiferBottom!=b.aquiferBottom;
+    }
+    assert(differences>0);
     Recipe springs=coast;
     springs.springs.shape=4;
     springs.springs.grade=75;

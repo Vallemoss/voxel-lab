@@ -222,6 +222,12 @@ void controls(Recipe &r) {
         slider(tr("Waterfall chance (%)","Chance de queda (%)"),r.springs.fallChance,0,100);
         slider(tr("Lake outlets (%)","Saídas de lagos (%)"),r.springs.lakeChance,0,100);
         ui::Checkbox(tr("Groundwater","Água subterrânea"),&r.springs.groundwater);
+        ui::BeginDisabled(!r.springs.groundwater);
+        slider(tr("Recharge (%)","Recarga (%)"),r.springs.rechargePercent,0,200);
+        ui::Checkbox(tr("Carbonate joints","Fraturas em carbonatos"),&r.springs.joints);
+        ui::Checkbox(tr("Perched aquifers","Aquíferos suspensos"),&r.springs.perched);
+        ui::Checkbox(tr("Hillside seeps","Surgências na encosta"),&r.springs.seeps);
+        ui::EndDisabled();
         ui::TextWrapped("%s",tr("Only highland sites with space for a basin can feed falls from a lake.",
                                 "Apenas locais altos com espaço para uma bacia podem receber lagos."));
         int index=0;

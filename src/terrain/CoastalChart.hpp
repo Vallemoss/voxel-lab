@@ -175,7 +175,7 @@ struct Chart {
                 if(d2>=96.*96.)continue;
                 Headwater h{u,v,source.phase,rules?cascadeLevel(source.z):level(source.z),
                             true,source.rise,source.rock,source.support,source.recharge,source.lithology,source.lakeSupport,source.basin};
-                if(rules && rules->catchments)h.recharge=h.basin.moisture;
+                if(rules && rules->catchments)h.recharge=std::min(255,h.basin.moisture*rules->rechargePercent/100);
                 // Only the nearest vent owns water, but every slope contributes.
                 if(rules && s.bank>0)s.shoulder=std::max(s.shoulder,shoulderRise(h,*rules,s.bank));
                 if(d2<best){second=best;best=d2;s.head=h;}
