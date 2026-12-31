@@ -122,6 +122,12 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     }
     input.placementType=input.hotbar.block();
     const bool craftDown=glfwGetKey(window,GLFW_KEY_P)==GLFW_PRESS;
+    constexpr int toolKeys[]{GLFW_KEY_T,GLFW_KEY_V,GLFW_KEY_K,GLFW_KEY_B};
+    for(int k=0;k<4;++k){
+        const bool down=glfwGetKey(window,toolKeys[k])==GLFW_PRESS;
+        input.toolPressed[k]=down&&!input.toolHeld[k]&&captureWasActive&&input.mouseCaptured;
+        input.toolHeld[k]=down;
+    }
     const bool tab=glfwGetKey(window,GLFW_KEY_TAB)==GLFW_PRESS;
     input.barRequested=tab&&!input.tabHeld&&captureWasActive&&input.mouseCaptured;
     input.tabHeld=tab;
@@ -187,6 +193,7 @@ void attachInput(GLFWwindow* window, InputState& input) {
 // Release capture and detach window callbacks
 void detachInput(GLFWwindow* window, InputState& input) {
     setMouseCapture(window, input, false);
+    for(auto& key:input.toolPressed)key=false;
     input.barRequested=input.craftRequested=false;
     input.editAction = EditAction::None;
     input.requestedVelocity = {};
@@ -202,6 +209,7 @@ void detachInput(GLFWwindow* window, InputState& input) {
 
 // Activity and frame input
 bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, double elapsedSeconds, int framebufferWidth, int framebufferHeight) {
+    for(auto& key:input.toolPressed)key=false;
     input.barRequested=input.craftRequested=false;
     input.editAction = EditAction::None;
     input.requestedVelocity = {};

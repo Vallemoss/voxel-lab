@@ -41,7 +41,7 @@
 #include "src/terrain/SurfaceSurvey.hpp"
 #include "src/player/PlayerView.hpp"
 #include "src/player/BlockInventory.hpp"
-#include "src/survival/Shortcuts.hpp"
+#include "src/survival/ToolChoice.hpp"
 #include "src/render/vegetation/FeatureRenderer.hpp"
 #include "src/render/water/WaterEffectRenderer.hpp"
 #include "src/diagnostics/RenderBenchmark.hpp"
@@ -319,6 +319,7 @@ int main(int argc,char* argv[]) {
         setPlayerFlying(physics,true);
     }
 #endif
+    survival::ToolChoice tools;
     auto& inventory=session.inventory;
     auto& shortcuts=session.shortcuts;
     input.hotbar.selected=shortcuts.selected();
@@ -429,6 +430,18 @@ int main(int argc,char* argv[]) {
             input.hotbar.nameSeconds=input.hotbar.wheelRemainder=0;
             input.placementType=input.hotbar.block();
         }else shortcuts.select(input.hotbar.selected);
+        if(!input.developer&&!shortcuts.combat&&!input.barRequested){
+            if(input.toolPressed[0])shortcuts.automaticTools=!shortcuts.automaticTools;
+            if(input.toolPressed[1]){
+                shortcuts.automaticTools=false;
+                tools.next();
+            }
+            if(input.toolPressed[2]){
+                const auto kind=tools.manual==survival::Tool::Hand?survival::Tool::Pick:tools.manual;
+                std::cout<<(survival::craftStarter(inventory,kind)?"Equipped ":"Craft unavailable: ")
+                         <<survival::toolLabel(kind)<<'\n';
+            }
+        }
         if(shortcuts.combat||input.barRequested)input.editAction=EditAction::None;
         if(!shortcuts.combat&&!input.barRequested&&!input.developer&&input.craftRequested)std::cout<<(craftOakPlanks(inventory)?"Crafted 4 Oak Planks":"Crafting requires one Oak Log and inventory space")<<'\n';
         renderer.animationSeconds=advanceEffectClock(renderer.animationSeconds,input.frameSeconds);
@@ -726,6 +739,12 @@ int main(int argc,char* argv[]) {
                     (shortcuts.combat ? " | Combat | empty ability "+std::to_string(shortcuts.selected()+1) :
                     " | Build | "+std::string(blockName(input.placementType))+
                     (input.developer?" unlimited":" x"+std::to_string(inventory.count(shortcuts.item())))) + " | interp " + (input.interpolationEnabled ? "on" : "off") + " | fly " + (physics.flying ? "on" : "off") + (physics.fastSwim ? " | fast swim" : "");
+                if(!input.developer&&!shortcuts.combat){
+                    const auto active=tools.resolve(inventory,shortcuts,selection.type);
+                    title+=shortcuts.automaticTools?" | Auto ":" | Manual ";
+                    title+=survival::toolLabel(shortcuts.automaticTools?survival::material(selection.type).preferred:tools.manual);
+                    if(active==survival::Item::Empty)title+=" (hand)";
+                }
                 if (terrain && streamStatus == StreamStatus::CacheFull) title += " | edited region cache full";
                 displayedStats = performance.window;
                 refreshOverlay = true;

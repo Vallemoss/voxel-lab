@@ -17,6 +17,8 @@ struct CameraState;
 // Input settings and runtime state
 struct InputState {
     Hotbar hotbar;
+    bool toolHeld[4]{};
+    bool toolPressed[4]{};
     bool barRequested=false,tabHeld=false;
     bool developer=false, studioFlight=false, invertY=false, toggleSprint=false;
     bool sprintLatched=false, shiftHeld=false;
