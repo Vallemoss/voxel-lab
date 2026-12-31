@@ -30,6 +30,7 @@ std::vector<unsigned char> encodeWorldSave(const WorldSave& save);
 bool decodeWorldSave(std::span<const unsigned char> bytes, WorldSave& output);
 
 bool writeWorldSave(const std::filesystem::path& path, const WorldSave& save);
+bool replaceWorldSave(const std::filesystem::path& path, const WorldSave& expected, const WorldSave& next);
 bool readWorldSave(const std::filesystem::path& path, WorldSave& output);
 
 bool captureWorldSave(const TerrainRegionSet& regions, WorldSave& output);
