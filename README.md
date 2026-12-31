@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Gameplay milestone [3.309](https://github.com/Vallemoss/voxel-lab/wiki/Mining-and-Collection) - Define material hardness and mining times.
+Gameplay milestone [3.310](https://github.com/Vallemoss/voxel-lab/wiki/Mining-and-Collection) - Gate extraction and signal tool recoil.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
