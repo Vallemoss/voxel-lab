@@ -128,6 +128,8 @@ struct RendererState {
  std::set<HorizonKey> horizonInFlight;
  std::uint64_t horizonDispatchRevision=0;
  std::size_t horizonDispatchCursor=0;
+ GLuint horizonQuadBuffer=0;
+ std::size_t horizonIndexCapacity=0;
  std::map<HorizonKey,GpuHorizonTile> horizonMeshes;
  bool horizonEnabled=false;
  float horizonFogEnd=0;
