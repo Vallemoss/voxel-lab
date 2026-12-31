@@ -46,7 +46,8 @@ struct Maps {
     }
     void refresh(Snapshot p, int z, bool field, bool water) {
         int n = p->side;
-        if (source != p || noise != field || hydrology != water) {
+        const bool modeChanged=hydrology!=water;
+        if (source != p || noise != field || modeChanged) {
             std::vector<RGB> pixels;
             for (auto c : p->columns) {
                 if(water){
@@ -68,11 +69,22 @@ struct Maps {
             noise = field;
             hydrology = water;
         }
-        if (source != p || row != z) {
+        if (source != p || row != z || modeChanged) {
             std::vector<RGB> pixels;
             for (int y = 256; y >= -256; y--)
-                for (int x = 0; x < n; x++)
-                    pixels.push_back(color(p->at(x, y, z)));
+                for (int x = 0; x < n; x++) {
+                    auto rgb=color(p->at(x,y,z));
+                    if(water){
+                        switch(p->section(x,y,z)){
+                        case Preview::Section::Dry: rgb={212,157,100};break;
+                        case Preview::Section::Saturated: rgb={181,139,255};break;
+                        case Preview::Section::Perched: rgb={69,229,204};break;
+                        case Preview::Section::Rock: rgb={77,83,85};break;
+                        default: break;
+                        }
+                    }
+                    pixels.push_back(rgb);
+                }
             upload(cut, n, 513, pixels);
             row = z;
         }

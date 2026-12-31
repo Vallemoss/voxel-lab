@@ -323,8 +323,21 @@ void diagnostics(Maps &maps, Snapshot p) {
     ui::Image(ImTextureID(maps.cut), {w, h});
     if (ui::IsItemHovered()) {
         int y = 256 - std::clamp(int((ui::GetMousePos().y - ui::GetItemRectMin().y) * 513 / h), 0, 512);
-        ui::SetTooltip("Y %d", y);
+        int x=std::clamp(int((ui::GetMousePos().x-ui::GetItemRectMin().x)*p->side/w),0,p->side-1);
+        const char* label=tr("Above ground","Acima do terreno");
+        switch(p->section(x,y,row)){
+        case Preview::Section::Rock: label=tr("Solid","Sólido");break;
+        case Preview::Section::Dry: label=tr("Dry cavity","Cavidade seca");break;
+        case Preview::Section::SurfaceWater: label=tr("Surface water","Água superficial");break;
+        case Preview::Section::Saturated: label=tr("Saturated","Saturado");break;
+        case Preview::Section::Perched: label=tr("Perched water","Água suspensa");break;
+        default: break;
+        }
+        ui::SetTooltip("X %d   Y %d   Z %d\n%s",p->recipe.x-64+x*p->step,y,
+                       p->recipe.z-64+row*p->step,label);
     }
+    if(hydro)ui::TextWrapped("%s",tr("Ochre: dry / Violet: saturated / Mint: perched",
+                                     "Ocre: seca / Violeta: saturada / Menta: suspensa"));
     ui::Text("%s %d  /  %s %d", tr("Plants", "Plantas"), p->plants, tr("Trees", "Árvores"), p->trees);
     ui::TextDisabled("%s", tr("Triangles", "Triângulos"));
     ui::SameLine();

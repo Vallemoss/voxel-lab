@@ -20,6 +20,22 @@
 #include "Play.hpp"
 using namespace studio;
 int main() {
+    Preview slice;
+    slice.side=1;
+    slice.blocks.resize(513,BlockType::Air);
+    slice.columns.resize(1);
+    slice.columns[0].height=0;
+    slice.blocks[250]=slice.blocks[257]=BlockType::Water;
+    slice.blocks[0]=BlockType::Stone;
+    using Section=Preview::Section;
+    assert(slice.section(0,-256,0)==Section::Rock);
+    assert(slice.section(0,-6,0)==Section::Saturated);
+    assert(slice.section(0,-7,0)==Section::Dry);
+    assert(slice.section(0,1,0)==Section::SurfaceWater);
+    assert(slice.section(0,256,0)==Section::Outside);
+    assert(slice.section(-1,0,0)==Section::Outside);
+    slice.columns[0].perched=true;
+    assert(slice.section(0,-6,0)==Section::Perched);
     Recipe coast;
     coast.schema=4;
     coast.x=-97;
