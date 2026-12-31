@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.281](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Replay water edits across region boundaries and saves.
+World milestone [3.282](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Compare matched flights and water simulation costs.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

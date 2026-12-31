@@ -4,6 +4,7 @@
 import csv
 import math
 import sys
+from statistics import median
 from pathlib import Path
 
 
@@ -36,9 +37,11 @@ def report(folder, radius, trial, reference):
     flow = rows(folder / "flow.csv")
     if len(frame) != 240 or len(flow) != 240 or any(int(v["frame"]) != i for i, v in enumerate(frame)):
         raise ValueError(f"{folder}: incomplete capture")
+    if any(int(v[key]) < 0 for v in flow for key in ("pending", "deferred", "changed")):
+        raise ValueError(f"{folder}: negative solver counter")
     ft = [float(v["frame_ms"]) for v in frame]
     water = [float(v["ms"]) for v in flow]
-    if any(int(v["processed"]) > 64 or int(v["saturated"]) for v in flow):
+    if any(not 0 <= int(v["processed"]) <= 64 or int(v["saturated"]) for v in flow):
         raise ValueError(f"{folder}: solver budget failure")
     return dict(revision=meta["revision"][:12], radius=radius, trial=trial,
                 median_ms=quantile(ft, 50), p95_ms=quantile(ft, 95), p99_ms=quantile(ft, 99),
@@ -57,6 +60,16 @@ def main(prefix):
     reference = {}
     results = [report(Path(f"{prefix}-r{r}-{i}"), r, i, reference)
                for r in (12, 32) for i in (1, 2, 3)]
+    if "--summary" in sys.argv[2:]:
+        for r in (12, 32):
+            group = [row for row in results if row["radius"] == r]
+            misses = sum(row["over_60hz"] for row in group)
+            print(f"{r} chunks: {misses}/720 frames over 16.67 ms")
+            for metric in ("prep_s", "p95_ms", "flow_p95_ms", "flow_max_ms"):
+                print(f"  median {metric}: {median(row[metric] for row in group)}")
+            if not any(row["changed"] for row in group):
+                print("  No water edits. Use water_lab to measure active flow.")
+        return
     writer = csv.DictWriter(sys.stdout, fieldnames=results[0], lineterminator="\n")
     writer.writeheader()
     writer.writerows(results)
