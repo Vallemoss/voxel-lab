@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Gameplay milestone [3.314](https://github.com/Vallemoss/voxel-lab/wiki/Mining-and-Collection) - Charge tool wear on confirmed breaks.
+Gameplay milestone [3.315](https://github.com/Vallemoss/voxel-lab/wiki/Mining-and-Collection) - Resolve harvest rewards and attached torches.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

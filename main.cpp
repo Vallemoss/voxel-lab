@@ -42,6 +42,7 @@
 #include "src/player/PlayerView.hpp"
 #include "src/player/BlockInventory.hpp"
 #include "src/survival/Mining.hpp"
+#include "src/survival/Rewards.hpp"
 #include "src/render/vegetation/FeatureRenderer.hpp"
 #include "src/render/water/WaterEffectRenderer.hpp"
 #include "src/diagnostics/RenderBenchmark.hpp"
@@ -558,15 +559,18 @@ int main(int argc,char* argv[]) {
             const glm::vec3 forwardEdit=cameraForward(camera);
             const RayVector direction{forwardEdit.x,forwardEdit.y,forwardEdit.z};
             auto proposed=inventory;
+            survival::Rewards rewards;
+            if(input.editAction==EditAction::Break){
+                const auto hit=castBlockRay(world,view.eye,direction,BlockSelectionReach);
+                rewards=survival::harvestRewards(world,hit);
+                if(!input.developer&&!mining.matches(hit))input.editAction=EditAction::None;
+            }
             if(!input.developer){
                 if(input.editAction==EditAction::Place){
                     if(!proposed.takeOne(shortcuts.item()))
                         input.editAction=EditAction::None;
                 }else{
-                    const auto hit=castBlockRay(world,view.eye,direction,BlockSelectionReach);
-                    const auto drop=survival::collectedItem(hit.type);
-                    if(!mining.matches(hit))input.editAction=EditAction::None;
-                    else if(drop!=survival::Item::Empty&&!proposed.insert(survival::fresh(drop))){
+                    if(!rewards.offer(proposed)){
                         std::cout<<"Inventory full. Block preserved.\n";
                         input.editAction=EditAction::None;
                     }
@@ -588,6 +592,16 @@ int main(int argc,char* argv[]) {
             }
             // Reverting the last edit in a region can free a cache slot.
             if (terrain && edit.status == EditStatus::Applied) {
+                if(rewards.torches)loading.cancel();
+                for(unsigned n=0;n<rewards.torches;++n){
+                    const auto p=rewards.mounts[n];
+                    localLighting.invalidate(p,BlockType::Torch,BlockType::Air);
+                    staticLighting.invalidate(p);
+                    waterSimulation.notify(p);
+                    if(!refreshVolumeEdit(renderer,stream.regions,p)){applicationFailed=true;break;}
+                    invalidateHorizon(renderer.horizon,p);
+                }
+                if(applicationFailed)break;
                 invalidatePlantPlacement(renderer.plantPlacementCache,edit.position);
                 {renderer.featuresDirty=true;renderer.waterEffectsDirty=true;}
                 if(!refreshVolumeEdit(renderer,stream.regions,edit.position)){applicationFailed=true;break;}
