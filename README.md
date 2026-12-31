@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Gameplay milestone [3.311](https://github.com/Vallemoss/voxel-lab/wiki/Mining-and-Collection) - Select dedicated tools independently of placement.
+Gameplay milestone [3.312](https://github.com/Vallemoss/voxel-lab/wiki/Mining-and-Collection) - Drive sustained and accessible mining from physics ticks.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
@@ -108,7 +108,7 @@ Click once to capture the cursor. That click does not edit the world. Gravity co
 | Double-tap Space | In developer mode, toggle collision-safe flight. Space ascends, Shift descends; combined speed is 10 blocks/s. |
 | Ctrl in water | Toggle fast swimming at half immersion. Use W/S and camera pitch to dive or surface. Speed is capped at 6 blocks/s. |
 | Hold Space underwater | Swim upward while the cursor is captured. |
-| Left / right click | Break or place one block per press while captured. |
+| Left / right click | In survival, hold left to mine and press right to place. Developer edits are instant. |
 | 1–9 / mouse wheel | Select a slot. Dimmed materials are unavailable. The title reports the selected quantity or unlimited supply. |
 | Tab | Switch between construction and nine reserved combat slots. Combat disables block edits and crafting. |
 | P | In survival construction mode, convert one oak log into four planks if space permits. |

@@ -41,7 +41,7 @@
 #include "src/terrain/SurfaceSurvey.hpp"
 #include "src/player/PlayerView.hpp"
 #include "src/player/BlockInventory.hpp"
-#include "src/survival/ToolChoice.hpp"
+#include "src/survival/Mining.hpp"
 #include "src/render/vegetation/FeatureRenderer.hpp"
 #include "src/render/water/WaterEffectRenderer.hpp"
 #include "src/diagnostics/RenderBenchmark.hpp"
@@ -320,6 +320,15 @@ int main(int argc,char* argv[]) {
     }
 #endif
     survival::ToolChoice tools;
+    survival::Mining mining;
+    bool tapMining=false;
+    std::string notice;
+    double noticeTime=0;
+    const auto notifyPlayer=[&](std::string message){
+        notice=std::move(message);
+        noticeTime=2.5;
+        std::cout<<notice<<std::endl;
+    };
     auto& inventory=session.inventory;
     auto& shortcuts=session.shortcuts;
     input.hotbar.selected=shortcuts.selected();
@@ -410,6 +419,7 @@ int main(int argc,char* argv[]) {
         glfwGetFramebufferSize(window, &frameBufferWidth, &frameBufferHeight);
         const bool interpolationWasEnabled = input.interpolationEnabled;
         if (!updateInput(window, input, camera, elapsedSeconds, frameBufferWidth, frameBufferHeight)) {
+            mining={};
             if (!performancePaused) {
                 resetPerformanceWindow(performance);
                 displayedStats = {};
@@ -522,7 +532,28 @@ int main(int argc,char* argv[]) {
 
         renderer.submerged=waterAtPoint(world,view.eye);
 
-        // Apply a fresh data query; the visual target is recalculated after synchronization
+        noticeTime-=input.frameSeconds;
+        if(!input.developer){
+            if(!input.mouseCaptured||input.barRequested||shortcuts.combat||input.rightMouseWasDown||
+                input.toolPressed[0]||input.toolPressed[1]||input.toolPressed[2]||input.toolPressed[3]){
+                mining={};
+                if(input.editAction==EditAction::Break)input.editAction=EditAction::None;
+                if(input.toolPressed[3]&&!shortcuts.combat){
+                    tapMining=!tapMining;
+                    notifyPlayer(tapMining?"Tap mining":"Hold mining");
+                }
+            }else if(mining.active||input.editAction==EditAction::Break){
+                const auto aim=cameraForward(camera);
+                const auto hit=castBlockRay(world,view.eye,{aim.x,aim.y,aim.z},BlockSelectionReach);
+                const auto event=mining.update(hit,tools.resolve(inventory,shortcuts,hit.type),
+                    input.editAction==EditAction::Break,input.leftMouseWasDown,tapMining,unsigned(simulation.ticks));
+                input.editAction=event==survival::Strike::Allowed?EditAction::Break:EditAction::None;
+                if(event==survival::Strike::Recoil)notifyPlayer("Recoil - stronger pickaxe required");
+                if(event==survival::Strike::WrongTool)notifyPlayer("Pickaxe required");
+            }
+        }
+
+        // Recheck the target immediately before committing the edit.
         if (input.editAction != EditAction::None) {
             const glm::vec3 forwardEdit=cameraForward(camera);
             const RayVector direction{forwardEdit.x,forwardEdit.y,forwardEdit.z};
@@ -534,7 +565,8 @@ int main(int argc,char* argv[]) {
                 }else{
                     const auto hit=castBlockRay(world,view.eye,direction,BlockSelectionReach);
                     const auto drop=survival::collectedItem(hit.type);
-                    if(drop!=survival::Item::Empty&&!proposed.insert(survival::fresh(drop))){
+                    if(!mining.matches(hit))input.editAction=EditAction::None;
+                    else if(drop!=survival::Item::Empty&&!proposed.insert(survival::fresh(drop))){
                         std::cout<<"Inventory full. Block preserved.\n";
                         input.editAction=EditAction::None;
                     }
@@ -746,6 +778,8 @@ int main(int argc,char* argv[]) {
                     if(active==survival::Item::Empty)title+=" (hand)";
                 }
                 if (terrain && streamStatus == StreamStatus::CacheFull) title += " | edited region cache full";
+                if(mining.active)title+=" | Mining "+std::to_string(100*mining.elapsed/mining.required)+"%";
+                if(noticeTime>0)title+=" | "+notice;
                 displayedStats = performance.window;
                 refreshOverlay = true;
                 glfwSetWindowTitle(window, title.c_str());
