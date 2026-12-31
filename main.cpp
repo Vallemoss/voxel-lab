@@ -41,6 +41,7 @@
 #include "src/terrain/SurfaceSurvey.hpp"
 #include "src/player/PlayerView.hpp"
 #include "src/player/BlockInventory.hpp"
+#include "src/survival/Shortcuts.hpp"
 #include "src/render/vegetation/FeatureRenderer.hpp"
 #include "src/render/water/WaterEffectRenderer.hpp"
 #include "src/diagnostics/RenderBenchmark.hpp"
@@ -314,6 +315,11 @@ int main(int argc,char* argv[]) {
     }
 #endif
     BlockInventory inventory;
+    survival::Shortcuts shortcuts;
+    const auto heldTorch=[&]{
+        return shortcuts.item()==survival::Item::Torch &&
+            (input.developer||inventory.count(survival::Item::Torch));
+    };
     input.viewDistance=command.viewDistance.value_or(DefaultViewChunks);
     attachInput(window, input);
     std::cout << (input.developer?"Developer mode":"Survival mode") << '\n';
@@ -347,7 +353,7 @@ int main(int argc,char* argv[]) {
     std::size_t torchStaticRevision=0;
     // Complete initial sky coverage during loading, before the first interactive frame.
     const auto initialView=samplePlayerView(world,player,physics,false);
-    if(!localLighting.update(renderer,world,terrain?&stream.regions:nullptr,initialView.eye,(input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.count(survival::Item::Torch))),true)){
+    if(!localLighting.update(renderer,world,terrain?&stream.regions:nullptr,initialView.eye,heldTorch(),true)){
         localLighting.release();hotbarOverlay.release();torches.release();shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;
     }
     if(!torches.initialize()||!torches.rebuild(world)){hotbarOverlay.release();detachInput(window,input);shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
@@ -410,7 +416,14 @@ int main(int argc,char* argv[]) {
             continue;
         }
         stage(0);
-        if(input.craftRequested)std::cout<<(craftOakPlanks(inventory)?"Crafted 4 Oak Planks":"Crafting requires one Oak Log and inventory space")<<'\n';
+        if(input.barRequested){
+            shortcuts.combat=!shortcuts.combat;
+            input.hotbar.selected=shortcuts.selected();
+            input.hotbar.nameSeconds=input.hotbar.wheelRemainder=0;
+            input.placementType=input.hotbar.block();
+        }else shortcuts.select(input.hotbar.selected);
+        if(shortcuts.combat||input.barRequested)input.editAction=EditAction::None;
+        if(!shortcuts.combat&&!input.barRequested&&!input.developer&&input.craftRequested)std::cout<<(craftOakPlanks(inventory)?"Crafted 4 Oak Planks":"Crafting requires one Oak Log and inventory space")<<'\n';
         renderer.animationSeconds=advanceEffectClock(renderer.animationSeconds,input.frameSeconds);
         renderer.vegetationMode=VegetationQuality(input.vegetationMode);
         renderer.environment.effectsEnabled=input.effectsEnabled;
@@ -496,7 +509,7 @@ int main(int argc,char* argv[]) {
             auto proposed=inventory;
             if(!input.developer){
                 if(input.editAction==EditAction::Place){
-                    if(!proposed.takeOne(survival::blocks[input.hotbar.selected].item))
+                    if(!proposed.takeOne(shortcuts.item()))
                         input.editAction=EditAction::None;
                 }else{
                     const auto hit=castBlockRay(world,view.eye,direction,BlockSelectionReach);
@@ -645,7 +658,7 @@ int main(int argc,char* argv[]) {
         const double staticMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-staticBegin).count();
         sessionFrame.stages[13]=staticMs;
         const bool lightDirty=torchSceneDirty;
-        if(!localLighting.updateAsync(renderer,world,terrain?&stream.regions:nullptr,view.eye,(input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.count(survival::Item::Torch))),lightDirty,input.frameSeconds)){applicationFailed=true;break;}
+        if(!localLighting.updateAsync(renderer,world,terrain?&stream.regions:nullptr,view.eye,heldTorch(),lightDirty,input.frameSeconds)){applicationFailed=true;break;}
         stage(8);sessionFrame.stages[8]-=staticMs;
         if(torchSceneDirty||torchStaticRevision!=staticLighting.sceneRevision){if(!torches.rebuild(staticLighting.torches())){applicationFailed=true;break;}torchSceneDirty=false;torchStaticRevision=staticLighting.sceneRevision;}
         stage(9);
@@ -671,11 +684,13 @@ int main(int argc,char* argv[]) {
             refreshOverlay = true;
         }
         const auto torchDrawBegin=std::chrono::steady_clock::now();
-        torches.draw(camera,frameBufferWidth,frameBufferHeight,(input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.count(survival::Item::Torch))),renderer.animationSeconds,counters,&renderer);
+        torches.draw(camera,frameBufferWidth,frameBufferHeight,heldTorch(),renderer.animationSeconds,counters,&renderer);
         const double torchDrawMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-torchDrawBegin).count();
         sessionFrame.stages[9]+=torchDrawMs;
         const auto panelArea=statsPanelArea(frameBufferWidth,frameBufferHeight,input.largeStats);
         const int reservedStats=input.showStats&&panelArea.scale?StatsPanel::width*panelArea.scale+16:0;
+        input.hotbar.unavailable=shortcuts.unavailable(inventory,input.developer);
+        input.hotbar.combat=shortcuts.combat;
         hotbarOverlay.draw(input.hotbar,frameBufferWidth,frameBufferHeight,reservedStats);
         stage(11);sessionFrame.stages[11]-=torchDrawMs;
         glfwSwapBuffers(window);
@@ -686,7 +701,7 @@ int main(int argc,char* argv[]) {
         sessionFrame.activeInterval=input.frameSeconds;
         sessionFrame.x=view.eye[0];sessionFrame.y=view.eye[1];sessionFrame.z=view.eye[2];
         sessionFrame.view=input.viewDistance;sessionFrame.width=frameBufferWidth;sessionFrame.height=frameBufferHeight;
-        sessionFrame.toggles=int(input.effectsEnabled)|(int(input.lightingEnabled)<<1)|(int(input.fogEnabled)<<2)|(int(input.skyEnabled)<<3)|(int((input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.count(survival::Item::Torch))))<<4)|(int(input.interpolationEnabled)<<5);
+        sessionFrame.toggles=int(input.effectsEnabled)|(int(input.lightingEnabled)<<1)|(int(input.fogEnabled)<<2)|(int(input.skyEnabled)<<3)|(int(heldTorch())<<4)|(int(input.interpolationEnabled)<<5);
         sessionFrame.coverage=renderer.horizonCoverage.presented;sessionFrame.prepared=renderer.horizonCoverage.prepared;sessionFrame.fallback=renderer.horizonCoverage.fallback;
         sessionFrame.draws=counters.drawCalls;sessionFrame.triangles=submittedTriangles(counters);
         sessionFrame.lightReads=localLighting.sourceChunkReads-lightReadsBefore;sessionFrame.lightRebuilds=localLighting.rebuilds-lightRebuildsBefore;
@@ -700,7 +715,10 @@ int main(int argc,char* argv[]) {
         if (hasFrameBaseline) {
             recordFrameSample(performance, frameEnd - previousFrameEnd, counters);
             if (performanceReportReady(performance)) {
-                std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection) + " | place " + blockName(input.placementType) + " | interp " + (input.interpolationEnabled ? "on" : "off") + " | fly " + (physics.flying ? "on" : "off") + (physics.fastSwim ? " | fast swim" : "");
+                std::string title = formatPerformanceTitle(performance.window) + " | " + formatRaycastResult(selection) +
+                    (shortcuts.combat ? " | Combat | empty ability "+std::to_string(shortcuts.selected()+1) :
+                    " | Build | "+std::string(blockName(input.placementType))+
+                    (input.developer?" unlimited":" x"+std::to_string(inventory.count(shortcuts.item())))) + " | interp " + (input.interpolationEnabled ? "on" : "off") + " | fly " + (physics.flying ? "on" : "off") + (physics.fastSwim ? " | fast swim" : "");
                 if (terrain && streamStatus == StreamStatus::CacheFull) title += " | edited region cache full";
                 displayedStats = performance.window;
                 refreshOverlay = true;

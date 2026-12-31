@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Gameplay milestone [3.304](https://github.com/Vallemoss/voxel-lab/wiki/Survival-Foundation) - Validate equipment and backpack capacity.
+Gameplay milestone [3.305](https://github.com/Vallemoss/voxel-lab/wiki/Survival-Foundation) - Bind construction and combat shortcuts.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 

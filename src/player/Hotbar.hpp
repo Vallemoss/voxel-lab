@@ -12,6 +12,8 @@ enum class PaletteItem { Grass, Dirt, Stone, Cobblestone, OakPlanks, OakLog, San
 inline constexpr std::array<const char*,9> PaletteNames{"Grass","Dirt","Stone","Cobblestone","Oak Planks","Oak Log","Sand","Gravel","Torch"};
 struct Hotbar {
  unsigned selected=0;
+ unsigned unavailable=0;
+ bool combat=false;
  double nameSeconds=0;
  double wheelRemainder=0;
  static constexpr double NameDuration=1.5;

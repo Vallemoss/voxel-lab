@@ -17,6 +17,7 @@ struct CameraState;
 // Input settings and runtime state
 struct InputState {
     Hotbar hotbar;
+    bool barRequested=false,tabHeld=false;
     bool developer=false, studioFlight=false, invertY=false, toggleSprint=false;
     bool sprintLatched=false, shiftHeld=false;
     std::array<bool,9> slotKeys{};

@@ -19,6 +19,7 @@ void setMouseCapture(GLFWwindow* window, InputState& input, bool captured) {
         return;
     }
     input.mouseCaptured = captured;
+    if(!captured)input.sprintLatched=false;
     input.firstMouseSample = true;
     glfwSetInputMode(window, GLFW_CURSOR, captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
     if (glfwRawMouseMotionSupported() == GLFW_TRUE) {
@@ -121,7 +122,10 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     }
     input.placementType=input.hotbar.block();
     const bool craftDown=glfwGetKey(window,GLFW_KEY_P)==GLFW_PRESS;
-    input.craftRequested=craftDown&&!input.craftWasDown;input.craftWasDown=craftDown;
+    const bool tab=glfwGetKey(window,GLFW_KEY_TAB)==GLFW_PRESS;
+    input.barRequested=tab&&!input.tabHeld&&captureWasActive&&input.mouseCaptured;
+    input.tabHeld=tab;
+    input.craftRequested=captureWasActive&&input.mouseCaptured&&craftDown&&!input.craftWasDown;input.craftWasDown=craftDown;
 
     // Capture/escape/reset transitions and two-button chords never request a world edit
     if (captureWasActive && input.mouseCaptured && !resetPressed && !(leftMouseDown && rightMouseDown)) {
@@ -183,6 +187,7 @@ void attachInput(GLFWwindow* window, InputState& input) {
 // Release capture and detach window callbacks
 void detachInput(GLFWwindow* window, InputState& input) {
     setMouseCapture(window, input, false);
+    input.barRequested=input.craftRequested=false;
     input.editAction = EditAction::None;
     input.requestedVelocity = {};
     input.frameSeconds = 0.0;
@@ -197,6 +202,7 @@ void detachInput(GLFWwindow* window, InputState& input) {
 
 // Activity and frame input
 bool updateInput(GLFWwindow* window, InputState& input, CameraState& camera, double elapsedSeconds, int framebufferWidth, int framebufferHeight) {
+    input.barRequested=input.craftRequested=false;
     input.editAction = EditAction::None;
     input.requestedVelocity = {};
     input.frameSeconds = 0.0;

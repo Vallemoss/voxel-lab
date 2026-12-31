@@ -32,8 +32,13 @@ bool HotbarOverlay::initialize() {
  gl_Position=vec4(area.xy+q*area.zw,0,1);}
  )";
  const char* fragment=R"(#version 330 core
- in vec2 uv;out vec4 color;uniform sampler2D image;uniform float opacity;
- void main(){ivec2 size=textureSize(image,0);ivec2 p=ivec2(floor(uv*vec2(size)+vec2(.001)));color=texelFetch(image,clamp(p,ivec2(0),size-1),0);color.a*=opacity;}
+ in vec2 uv;out vec4 color;uniform sampler2D image;uniform float opacity;uniform int unavailable;uniform bool combat;
+ void main(){ivec2 size=textureSize(image,0);ivec2 p=ivec2(floor(uv*vec2(size)+vec2(.001)));color=texelFetch(image,clamp(p,ivec2(0),size-1),0);color.a*=opacity;
+ if(size.x==1328 && p.x>=110 && p.x<1222 && p.y>=33 && p.y<136){
+     int slot=(p.x-110)/124;
+     if((p.x-110)%124<112 && (unavailable & (1<<slot))!=0)
+         color.rgb=mix(color.rgb,vec3(.13,.075,.08),combat?1.:.72);
+ }}
  )";
  program=makeRenderProgram(vertex,fragment);if(!program)return false;
  areaLocation=glGetUniformLocation(program,"area");
@@ -72,11 +77,13 @@ void HotbarOverlay::draw(const Hotbar& h,int width,int height,int reservedRight)
   glUniform4f(sourceLocation,0,v,1,vSize);glUniform1f(opacityLocation,opacity);
   glDrawArrays(GL_TRIANGLES,0,6);
  };
+ glUniform1i(glGetUniformLocation(program,"unavailable"),int(h.unavailable));
+ glUniform1i(glGetUniformLocation(program,"combat"),h.combat);
  const float unit=a.width/1328.f;
  quad(textures[0],float(a.x),float(a.y),float(a.width),float(a.height),0,1,1);
  const float selectionX=a.x+(106+124*int(h.selected))*unit;
  quad(textures[1],selectionX,a.y+32*unit,120*unit,176*unit,0,1,1);
- if(h.nameAlpha()>0){
+ if(!h.combat&&h.nameAlpha()>0){
   const auto label=hotbarLabelArea(a,h.selected,width,reservedRight);
   quad(textures[2],float(label.x),float(label.y),float(label.width),float(label.height),float(h.selected)/9,1.f/9,h.nameAlpha());
  }
