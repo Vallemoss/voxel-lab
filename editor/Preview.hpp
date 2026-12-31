@@ -18,6 +18,20 @@ struct Preview {
     int ores[8][16]{};
     int plants = 0, trees = 0;
     int low = 256, high = -256, wet = 0;
+    enum class Feature { Aquifer, Perched, Joint, Seep, Lake, Inlet, Vent, Bar };
+    // Visit one representative column per matching cross-section.
+    int nextSection(Feature feature,int row,int direction) const{
+        for(int offset=1;offset<=side;++offset){
+            const int z=(row+side+direction*offset)%side;
+            for(int x=0;x<side;++x){
+                const auto& c=columns[x+z*side];
+                const bool matches[]={c.aquiferTop!=-300,c.perched,c.branch,c.seep,
+                                      c.lake,c.inlet,c.vent,c.bar>0};
+                if(matches[static_cast<int>(feature)])return x+z*side;
+            }
+        }
+        return -1;
+    }
     enum class Section { Outside, Rock, Dry, SurfaceWater, Saturated, Perched };
     Section section(int x, int y, int z) const {
         if (x < 0 || z < 0 || x >= side || z >= side || y < -256 || y > 256)

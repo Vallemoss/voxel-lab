@@ -288,6 +288,28 @@ void diagnostics(Maps &maps, Snapshot p) {
     ui::SameLine();
     if(ui::RadioButton(tr("Water","Água"), hydro))
         hydro = true;
+    static int focus=64, feature=0;
+    static bool missing=false;
+    if(maps.source!=p)missing=false;
+    if(hydro){
+        ui::SetNextItemWidth(-1);
+        if(ui::Combo("##feature",&feature,
+            tr("Aquifer\0Perched water\0Joint\0Seep\0Lake\0Inlet\0Vent\0Sediment bar\0",
+               "Aquífero\0Água suspensa\0Fratura\0Surgência\0Lago\0Afluente\0Fonte\0Banco de sedimentos\0")))
+            missing=false;
+        int direction=ui::Button(tr("< Prev","< Anterior"))?-1:0;
+        ui::SameLine();
+        if(ui::Button(tr("Next >","Próximo >")))direction=1;
+        if(direction){
+            const int i=p->nextSection(static_cast<Preview::Feature>(feature),line/p->step,direction);
+            missing=i<0;
+            if(!missing){
+                line=i/p->side*p->step;
+                focus=i%p->side*p->step;
+            }
+        }
+        if(missing)ui::TextWrapped("%s",tr("No match in this preview","Sem resultado nesta prévia"));
+    }
     int row = line / p->step;
     static bool recharge=false;
     if(hydro)ui::Checkbox(tr("Recharge index","Índice de recarga"),&recharge);
@@ -302,6 +324,8 @@ void diagnostics(Maps &maps, Snapshot p) {
     float pos = origin.y + w * (row + .5f) / p->side;
     ui::GetWindowDrawList()->AddLine({origin.x, pos}, {origin.x + w, pos}, IM_COL32(255, 235, 174, 255),
                                      1.5f);
+    const float marker=w*(focus/p->step+.5f)/p->side;
+    if(hydro)ui::GetWindowDrawList()->AddCircle({origin.x+marker,pos},4,IM_COL32(255,246,201,255),12,2);
     if (ui::IsItemHovered()) {
         auto m = ui::GetMousePos();
         auto scale = [&](float u) { return std::clamp(int(u * p->side / w), 0, p->side - 1); };
@@ -318,8 +342,11 @@ void diagnostics(Maps &maps, Snapshot p) {
                            c.perched?tr("Perched","Suspenso"):c.branch?tr("Joint","Fratura secundária"):
                            c.fractured?tr("Fracture","Fratura"):tr("Porous layer","Camada porosa"),
                            c.aquiferBottom,c.aquiferTop);
-        if (ui::IsMouseDown(0))
-            line = z * p->step;
+        if (ui::IsMouseDown(0)){
+            line=z*p->step;
+            focus=x*p->step;
+            missing=false;
+        }
     }
     ui::Text("%s   %.1f%%", tr("Water", "Água"), 100. * p->wet / (p->side * p->side));
     ui::Separator();
@@ -328,7 +355,15 @@ void diagnostics(Maps &maps, Snapshot p) {
     ui::SliderInt("##row", &line, 0, 127, "Z +%d", ImGuiSliderFlags_AlwaysClamp);
     ui::Text("Z %d    /    Y +256 .. -256", p->recipe.z - 64 + row * p->step);
     float h = std::clamp(ui::GetContentRegionAvail().y - 65, 115.f, 425.f);
+    if(hydro){
+        const auto& c=p->columns[focus/p->step+row*p->side];
+        ui::Text("X %d   Y %d",p->recipe.x-64+focus/p->step*p->step,
+                 c.aquiferTop!=-300?c.aquiferTop:c.water);
+    }
+    const auto corner=ui::GetCursorScreenPos();
     ui::Image(ImTextureID(maps.cut), {w, h});
+    if(hydro)ui::GetWindowDrawList()->AddLine({corner.x+marker,corner.y},
+        {corner.x+marker,corner.y+h},IM_COL32(255,235,174,170));
     if (ui::IsItemHovered()) {
         int y = 256 - std::clamp(int((ui::GetMousePos().y - ui::GetItemRectMin().y) * 513 / h), 0, 512);
         int x=std::clamp(int((ui::GetMousePos().x-ui::GetItemRectMin().x)*p->side/w),0,p->side-1);

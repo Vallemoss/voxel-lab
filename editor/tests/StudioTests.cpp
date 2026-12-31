@@ -36,6 +36,14 @@ int main() {
     assert(slice.section(-1,0,0)==Section::Outside);
     slice.columns[0].perched=true;
     assert(slice.section(0,-6,0)==Section::Perched);
+    Preview locator;
+    locator.side=4;
+    locator.columns.resize(16);
+    locator.columns[2].lake=locator.columns[13].lake=true;
+    assert(locator.nextSection(Preview::Feature::Lake,0,1)==13);
+    assert(locator.nextSection(Preview::Feature::Lake,0,-1)==13);
+    assert(locator.nextSection(Preview::Feature::Lake,3,1)==2);
+    assert(locator.nextSection(Preview::Feature::Seep,0,1)==-1);
     Recipe coast;
     coast.schema=4;
     coast.x=-97;
