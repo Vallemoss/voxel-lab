@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Gameplay milestone [3.300](https://github.com/Vallemoss/voxel-lab/wiki/Survival-Foundation) - Separate survival and developer controls.
+Gameplay milestone [3.301](https://github.com/Vallemoss/voxel-lab/wiki/Survival-Foundation) - Define stable content identifiers.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
