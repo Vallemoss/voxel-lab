@@ -49,7 +49,7 @@ void applyMouseLook(InputState& input, CameraState& camera, double x, double y) 
     const float dy = static_cast<float>(input.lastMouseY - y);
     input.lastMouseX = x;
     input.lastMouseY = y;
-    rotateCamera(camera, dx * input.mouseSensitivity, dy * input.mouseSensitivity);
+    rotateCamera(camera, dx * input.mouseSensitivity, dy * input.mouseSensitivity * (input.invertY?-1.f:1.f));
 }
 
 // Capture, reset and movement controls
@@ -62,7 +62,7 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     const bool escapeDown = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
     const bool resetDown = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
 
-    const bool resetPressed = resetDown && !input.resetKeyWasDown;
+    const bool resetPressed = input.developer && resetDown && !input.resetKeyWasDown;
     const bool jumpDown = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
     const bool ctrlDown=glfwGetKey(window,GLFW_KEY_LEFT_CONTROL)==GLFW_PRESS ||
                         glfwGetKey(window,GLFW_KEY_RIGHT_CONTROL)==GLFW_PRESS;
@@ -138,7 +138,7 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
         input.flightTap={};
         return;
     }
-    if(flightDoubleTap(input.flightTap,jumpPressed,input.frameSeconds,captureWasActive&&!resetPressed)) {
+    if(input.developer && !input.studioFlight && flightDoubleTap(input.flightTap,jumpPressed,input.frameSeconds,captureWasActive&&!resetPressed)) {
         input.flightEnabled=!input.flightEnabled;input.flightChanged=true;
     }
 
@@ -154,9 +154,15 @@ void applyControls(GLFWwindow* window, InputState& input, CameraState& camera) {
     const int strafe=(glfwGetKey(window,GLFW_KEY_D)==GLFW_PRESS)-(glfwGetKey(window,GLFW_KEY_A)==GLFW_PRESS);
     if(captureWasActive && !resetPressed && !input.flightChanged && !input.flightEnabled)
         input.swim={swimPressed,glm::radians(double(camera.pitchDegrees)),forward};
+    if(input.toggleSprint && captureWasActive && shiftDown && !input.shiftHeld && !viewDown && !input.flightEnabled)
+        input.sprintLatched=!input.sprintLatched;
+    input.shiftHeld=shiftDown;
+    if(input.flightEnabled)input.sprintLatched=false;
+    const bool sprint=input.toggleSprint?input.sprintLatched:shiftDown&&!viewDown;
     input.requestedVelocity=input.flightEnabled
         ? flightMovement(glm::radians(double(camera.yawDegrees)),forward,strafe,int(jumpDown)-int(shiftDown&&!viewDown))
-        : horizontalMovement(glm::radians(double(camera.yawDegrees)),forward,strafe,shiftDown&&!viewDown);
+        : horizontalMovement(glm::radians(double(camera.yawDegrees)),forward,strafe,sprint);
+    if(input.studioFlight)for(auto& v:input.requestedVelocity)v*=2;
 
 }
 

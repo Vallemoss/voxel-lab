@@ -21,6 +21,7 @@ struct BenchmarkCommand {
     bool valid=false;
     bool enabled=false;
     bool help=false;
+    bool developer=false, toggleSprint=false, invertY=false;
     std::optional<TerrainProfile> world;
     std::optional<TextureQuality> textureQuality;
     std::optional<int> viewDistance;

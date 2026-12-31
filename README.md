@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-Gameplay milestone [3.299](https://github.com/Vallemoss/voxel-lab/wiki/Survival-Foundation) - Freeze the survival baseline and legacy save fixture.
+Gameplay milestone [3.300](https://github.com/Vallemoss/voxel-lab/wiki/Survival-Foundation) - Separate survival and developer controls.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
@@ -27,6 +27,8 @@ Checkpoints 3.158–3.160 add collision-safe flight, predictive terrain loading,
 Live native preparation primes at most one vertical column per update; complete GPU column ownership is retained until replacement finishes. The time budget remains soft. Terrain shifts are staged across frames and use velocity lookahead; ready candidates publish only when the real player fits. Unknown contacts preserve fall momentum.
 
 Without --save, edits last until the game closes. Run `python tools/capture_exploration.py --scenario hills --runs 3` for a verified series under `benchmark-results/`.
+
+Solo survival is the default. Add `--developer` for temporary free building and flight. This sandbox does not open or write survival saves. Accessibility options include `--toggle-sprint` and `--invert-y`.
 
 Launch the current terrain with `.\build\release\voxel.exe --world geology-v9 --texture-quality low`. Both --texture-quality and the earlier --textures spelling are accepted; `voxel.exe --help` lists the supported options and world profiles.
 
@@ -103,13 +105,13 @@ Click once to capture the cursor. That click does not edit the world. Gravity co
 | --- | --- |
 | WASD, mouse, Space | Walk at 6 blocks/s, look around and jump from the ground. |
 | Shift + movement | Sprint at 10 blocks/s on the ground; either Shift key works. |
-| Double-tap Space | Toggle collision-safe flight. Space ascends, Shift descends; combined speed is 10 blocks/s. |
+| Double-tap Space | In developer mode, toggle collision-safe flight. Space ascends, Shift descends; combined speed is 10 blocks/s. |
 | Ctrl in water | Toggle fast swimming at half immersion. Use W/S and camera pitch to dive or surface. Speed is capped at 6 blocks/s. |
 | Hold Space underwater | Swim upward while the cursor is captured. Double-tap still toggles flight. |
 | Left / right click | Break or place one block per press while captured. |
 | 1–9 / mouse wheel | Select the nine-slot creative hotbar; slot 9 holds the torch. Names appear briefly after selection. |
 | Escape | Release the cursor. |
-| R | Request a safe reset to the origin. A blocked spawn or a full cache of edits can prevent a reset. |
+| R | In developer mode, request a safe reset to the origin. A blocked spawn or a full cache of edits can prevent a reset. |
 | F3 / F4 | Toggle the lower-right statistics panel or change its size. |
 | F3+G / F3+H / F3+C | Toggle chunk/region borders, switch spatial statistics or copy camera coordinates. |
 | F9 / F10 | Print detailed diagnostics or toggle visual interpolation. |

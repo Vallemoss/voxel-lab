@@ -70,6 +70,10 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
         if (arg=="--help") {
             if (argc!=2) return invalidCommand("--help must be used alone");
             result.help=true;
+        } else if(arg=="--developer" || arg=="--toggle-sprint" || arg=="--invert-y") {
+            auto& flag=arg=="--developer"?result.developer:arg=="--toggle-sprint"?result.toggleSprint:result.invertY;
+            if(flag)return invalidCommand("duplicate gameplay flag");
+            flag=true;
         } else if(arg=="--view-distance") {
             if(result.viewDistance || ++i>=argc || !argv[i])return invalidCommand("expected one view distance");
             result.viewDistance=parseViewDistance(argv[i]);
@@ -142,6 +146,8 @@ BenchmarkCommand parseBenchmarkArguments(int argc,const char* const* argv) {
             haveSwapFlag=true;result.swapInterval=0;
         } else return invalidCommand("unknown command-line argument");
     }
+    if(result.developer && (result.saveWorld || result.loadWorld || result.enabled))
+        return invalidCommand("developer sessions are separate from world files and benchmarks");
     if(result.loadWorld && (result.world || result.seed))return invalidCommand("loaded settings cannot be overridden");
     if(result.loadWorld && result.saveWorld && *result.loadWorld==*result.saveWorld)return invalidCommand("choose a new save path");
     if (result.enabled && (result.world || result.seed || result.loadWorld || result.saveWorld)) return invalidCommand("fixed benchmarks reject world options");

@@ -17,6 +17,8 @@ struct CameraState;
 // Input settings and runtime state
 struct InputState {
     Hotbar hotbar;
+    bool developer=false, studioFlight=false, invertY=false, toggleSprint=false;
+    bool sprintLatched=false, shiftHeld=false;
     std::array<bool,9> slotKeys{};
     float mouseSensitivity = 0.10f; // Degrees per cursor unit.
     bool mouseCaptured = false;

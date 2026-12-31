@@ -137,6 +137,8 @@ int main(int argc,char* argv[]) {
             << "  --seed N                         Unsigned 32-bit seed\n"
             << "  --texture-quality low|medium|high (alias: --textures; default: low)\n"
             << "  --view-distance 12..32            Visual radius in chunks\n"
+            << "  --developer    Free resources, reset and flight (separate sandbox)\n"
+            << "  --toggle-sprint    Tap Shift to toggle sprint     --invert-y    Invert vertical look\n"
             << "  --load PATH --save NEW_PATH       Load settings and save to a new file\n"
             << "  --no-frustum                     Disable frustum culling\n"
             << "  --benchmark overview|away\n"
@@ -302,10 +304,20 @@ int main(int argc,char* argv[]) {
     }
     PlayerPhysicsState physics;
     InputState input;
+    input.developer=command.developer||!terrain;
+    input.invertY=command.invertY;
+    input.toggleSprint=command.toggleSprint;
+#ifdef VOXEL_STUDIO_RECIPES
+    if(recipePath){
+        input.developer=input.studioFlight=input.flightEnabled=true;
+        setPlayerFlying(physics,true);
+    }
+#endif
     BlockInventory inventory;
     input.viewDistance=command.viewDistance.value_or(DefaultViewChunks);
     attachInput(window, input);
-    std::cout << "Controls: click to capture; LMB break; RMB place; 1-9 or wheel select; 9 Torch (held light and flame); WASD walks; Shift sprints; Space jumps; double Space toggles flight (Space up, Shift down); Escape releases; R requests a safe reset; F3 toggles stats; F3+J toggles streaming diagnostics; F4 changes stats size; F10 toggles visual interpolation; F12 increases view distance, Shift-F12 decreases it" << '\n';
+    std::cout << (input.developer?"Developer mode":"Survival mode") << '\n';
+    std::cout << "Controls: click to capture; LMB break; RMB place; 1-9 or wheel select; 9 Torch (held light and flame); WASD walks; Shift sprints; Space jumps; Escape releases; developer only R resets and double Space toggles flight; F3 toggles stats; F3+J toggles streaming diagnostics; F4 changes stats size; F10 toggles visual interpolation; F12 increases view distance, Shift-F12 decreases it" << '\n';
 
 #ifdef VOXEL_ENABLE_MESH_EDIT_DEMO
     MeshEditDemoState meshDemo;
@@ -335,7 +347,7 @@ int main(int argc,char* argv[]) {
     std::size_t torchStaticRevision=0;
     // Complete initial sky coverage during loading, before the first interactive frame.
     const auto initialView=samplePlayerView(world,player,physics,false);
-    if(!localLighting.update(renderer,world,terrain?&stream.regions:nullptr,initialView.eye,input.hotbar.item()==PaletteItem::Torch,true)){
+    if(!localLighting.update(renderer,world,terrain?&stream.regions:nullptr,initialView.eye,(input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.counts[unsigned(BlockType::Torch)])),true)){
         localLighting.release();hotbarOverlay.release();torches.release();shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;
     }
     if(!torches.initialize()||!torches.rebuild(world)){hotbarOverlay.release();detachInput(window,input);shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
@@ -434,6 +446,10 @@ int main(int argc,char* argv[]) {
         if(input.flightChanged&&!input.resetRequested){setPlayerFlying(physics,input.flightEnabled);std::cout<<"Flight: "<<(physics.flying?"on":"off")<<'\n';}
         if(input.resetRequested){input.flightEnabled=false;input.flightTap={};input.requestedVelocity={};}
         if (!input.mouseCaptured) physics.jumpPending = false;
+        if(input.studioFlight && !physics.flying){
+            input.flightEnabled=true;
+            setPlayerFlying(physics,true);
+        }
         PlayerPhysicsResult simulation = advancePlayerPhysics(world, player, physics, input.requestedVelocity,
             input.jumpRequested && !input.resetRequested, input.resetRequested ? 0.0 : input.frameSeconds,CollisionDefaultCellLimit,input.mouseCaptured&&input.jumpKeyWasDown,input.swim);
         if (simulation.status != PlayerPhysicsStatus::Completed
@@ -474,13 +490,18 @@ int main(int argc,char* argv[]) {
         renderer.submerged=waterAtPoint(world,view.eye);
 
         // Apply a fresh data query; the visual target is recalculated after synchronization
+        if(!input.developer && input.editAction==EditAction::Place &&
+           !inventory.counts[unsigned(input.placementType)])input.editAction=EditAction::None;
         if (input.editAction != EditAction::None) {
             const glm::vec3 editDirection = cameraForward(camera);
             const EditResult edit = applyPlayerViewEdit(world, player, physics, input.interpolationEnabled, input.editAction,
                 {editDirection.x, editDirection.y, editDirection.z}, input.placementType);
             std::cout << formatEditResult(edit) << '\n';
             if(edit.status==EditStatus::Applied){waterSimulation.notify(edit.position);torchSceneDirty=true;localLighting.invalidate(edit.position,edit.before,edit.after);staticLighting.invalidate(edit.position);}
-            if(edit.status==EditStatus::Applied&&edit.action==EditAction::Break)collectBrokenBlock(inventory,edit.before);
+            if(!input.developer && edit.status==EditStatus::Applied){
+                if(edit.action==EditAction::Break)collectBrokenBlock(inventory,edit.before);
+                if(edit.action==EditAction::Place)--inventory.counts[unsigned(input.placementType)];
+            }
             // Reverting the last edit in a region can free a cache slot.
             if (terrain && edit.status == EditStatus::Applied) {
                 invalidatePlantPlacement(renderer.plantPlacementCache,edit.position);
@@ -610,7 +631,7 @@ int main(int argc,char* argv[]) {
         const double staticMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-staticBegin).count();
         sessionFrame.stages[13]=staticMs;
         const bool lightDirty=torchSceneDirty;
-        if(!localLighting.updateAsync(renderer,world,terrain?&stream.regions:nullptr,view.eye,input.hotbar.item()==PaletteItem::Torch,lightDirty,input.frameSeconds)){applicationFailed=true;break;}
+        if(!localLighting.updateAsync(renderer,world,terrain?&stream.regions:nullptr,view.eye,(input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.counts[unsigned(BlockType::Torch)])),lightDirty,input.frameSeconds)){applicationFailed=true;break;}
         stage(8);sessionFrame.stages[8]-=staticMs;
         if(torchSceneDirty||torchStaticRevision!=staticLighting.sceneRevision){if(!torches.rebuild(staticLighting.torches())){applicationFailed=true;break;}torchSceneDirty=false;torchStaticRevision=staticLighting.sceneRevision;}
         stage(9);
@@ -636,7 +657,7 @@ int main(int argc,char* argv[]) {
             refreshOverlay = true;
         }
         const auto torchDrawBegin=std::chrono::steady_clock::now();
-        torches.draw(camera,frameBufferWidth,frameBufferHeight,input.hotbar.item()==PaletteItem::Torch,renderer.animationSeconds,counters,&renderer);
+        torches.draw(camera,frameBufferWidth,frameBufferHeight,(input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.counts[unsigned(BlockType::Torch)])),renderer.animationSeconds,counters,&renderer);
         const double torchDrawMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-torchDrawBegin).count();
         sessionFrame.stages[9]+=torchDrawMs;
         const auto panelArea=statsPanelArea(frameBufferWidth,frameBufferHeight,input.largeStats);
@@ -651,7 +672,7 @@ int main(int argc,char* argv[]) {
         sessionFrame.activeInterval=input.frameSeconds;
         sessionFrame.x=view.eye[0];sessionFrame.y=view.eye[1];sessionFrame.z=view.eye[2];
         sessionFrame.view=input.viewDistance;sessionFrame.width=frameBufferWidth;sessionFrame.height=frameBufferHeight;
-        sessionFrame.toggles=int(input.effectsEnabled)|(int(input.lightingEnabled)<<1)|(int(input.fogEnabled)<<2)|(int(input.skyEnabled)<<3)|(int(input.hotbar.item()==PaletteItem::Torch)<<4)|(int(input.interpolationEnabled)<<5);
+        sessionFrame.toggles=int(input.effectsEnabled)|(int(input.lightingEnabled)<<1)|(int(input.fogEnabled)<<2)|(int(input.skyEnabled)<<3)|(int((input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.counts[unsigned(BlockType::Torch)])))<<4)|(int(input.interpolationEnabled)<<5);
         sessionFrame.coverage=renderer.horizonCoverage.presented;sessionFrame.prepared=renderer.horizonCoverage.prepared;sessionFrame.fallback=renderer.horizonCoverage.fallback;
         sessionFrame.draws=counters.drawCalls;sessionFrame.triangles=submittedTriangles(counters);
         sessionFrame.lightReads=localLighting.sourceChunkReads-lightReadsBefore;sessionFrame.lightRebuilds=localLighting.rebuilds-lightRebuildsBefore;
