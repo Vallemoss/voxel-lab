@@ -347,7 +347,7 @@ int main(int argc,char* argv[]) {
     std::size_t torchStaticRevision=0;
     // Complete initial sky coverage during loading, before the first interactive frame.
     const auto initialView=samplePlayerView(world,player,physics,false);
-    if(!localLighting.update(renderer,world,terrain?&stream.regions:nullptr,initialView.eye,(input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.counts[unsigned(BlockType::Torch)])),true)){
+    if(!localLighting.update(renderer,world,terrain?&stream.regions:nullptr,initialView.eye,(input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.count(survival::Item::Torch))),true)){
         localLighting.release();hotbarOverlay.release();torches.release();shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;
     }
     if(!torches.initialize()||!torches.rebuild(world)){hotbarOverlay.release();detachInput(window,input);shutdownRenderer(renderer);glfwDestroyWindow(window);glfwTerminate();return 1;}
@@ -490,17 +490,31 @@ int main(int argc,char* argv[]) {
         renderer.submerged=waterAtPoint(world,view.eye);
 
         // Apply a fresh data query; the visual target is recalculated after synchronization
-        if(!input.developer && input.editAction==EditAction::Place &&
-           !inventory.counts[unsigned(input.placementType)])input.editAction=EditAction::None;
         if (input.editAction != EditAction::None) {
-            const glm::vec3 editDirection = cameraForward(camera);
-            const EditResult edit = applyPlayerViewEdit(world, player, physics, input.interpolationEnabled, input.editAction,
-                {editDirection.x, editDirection.y, editDirection.z}, input.placementType);
+            const glm::vec3 forwardEdit=cameraForward(camera);
+            const RayVector direction{forwardEdit.x,forwardEdit.y,forwardEdit.z};
+            auto proposed=inventory;
+            if(!input.developer){
+                if(input.editAction==EditAction::Place){
+                    if(!proposed.takeOne(survival::blocks[input.hotbar.selected].item))
+                        input.editAction=EditAction::None;
+                }else{
+                    const auto hit=castBlockRay(world,view.eye,direction,BlockSelectionReach);
+                    const auto drop=survival::collectedItem(hit.type);
+                    if(drop!=survival::Item::Empty&&!proposed.insert(survival::fresh(drop))){
+                        std::cout<<"Inventory full. Block preserved.\n";
+                        input.editAction=EditAction::None;
+                    }
+                }
+            }
+            const EditResult edit=applyPlayerViewEdit(world,player,physics,input.interpolationEnabled,
+                input.editAction,direction,input.placementType);
             std::cout << formatEditResult(edit) << '\n';
-            if(edit.status==EditStatus::Applied){waterSimulation.notify(edit.position);torchSceneDirty=true;localLighting.invalidate(edit.position,edit.before,edit.after);staticLighting.invalidate(edit.position);}
-            if(!input.developer && edit.status==EditStatus::Applied){
-                if(edit.action==EditAction::Break)collectBrokenBlock(inventory,edit.before);
-                if(edit.action==EditAction::Place)--inventory.counts[unsigned(input.placementType)];
+            if(edit.status==EditStatus::Applied){
+                inventory=proposed;
+                waterSimulation.notify(edit.position);torchSceneDirty=true;
+                localLighting.invalidate(edit.position,edit.before,edit.after);
+                staticLighting.invalidate(edit.position);
             }
             // Reverting the last edit in a region can free a cache slot.
             if (terrain && edit.status == EditStatus::Applied) {
@@ -631,7 +645,7 @@ int main(int argc,char* argv[]) {
         const double staticMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-staticBegin).count();
         sessionFrame.stages[13]=staticMs;
         const bool lightDirty=torchSceneDirty;
-        if(!localLighting.updateAsync(renderer,world,terrain?&stream.regions:nullptr,view.eye,(input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.counts[unsigned(BlockType::Torch)])),lightDirty,input.frameSeconds)){applicationFailed=true;break;}
+        if(!localLighting.updateAsync(renderer,world,terrain?&stream.regions:nullptr,view.eye,(input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.count(survival::Item::Torch))),lightDirty,input.frameSeconds)){applicationFailed=true;break;}
         stage(8);sessionFrame.stages[8]-=staticMs;
         if(torchSceneDirty||torchStaticRevision!=staticLighting.sceneRevision){if(!torches.rebuild(staticLighting.torches())){applicationFailed=true;break;}torchSceneDirty=false;torchStaticRevision=staticLighting.sceneRevision;}
         stage(9);
@@ -657,7 +671,7 @@ int main(int argc,char* argv[]) {
             refreshOverlay = true;
         }
         const auto torchDrawBegin=std::chrono::steady_clock::now();
-        torches.draw(camera,frameBufferWidth,frameBufferHeight,(input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.counts[unsigned(BlockType::Torch)])),renderer.animationSeconds,counters,&renderer);
+        torches.draw(camera,frameBufferWidth,frameBufferHeight,(input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.count(survival::Item::Torch))),renderer.animationSeconds,counters,&renderer);
         const double torchDrawMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-torchDrawBegin).count();
         sessionFrame.stages[9]+=torchDrawMs;
         const auto panelArea=statsPanelArea(frameBufferWidth,frameBufferHeight,input.largeStats);
@@ -672,7 +686,7 @@ int main(int argc,char* argv[]) {
         sessionFrame.activeInterval=input.frameSeconds;
         sessionFrame.x=view.eye[0];sessionFrame.y=view.eye[1];sessionFrame.z=view.eye[2];
         sessionFrame.view=input.viewDistance;sessionFrame.width=frameBufferWidth;sessionFrame.height=frameBufferHeight;
-        sessionFrame.toggles=int(input.effectsEnabled)|(int(input.lightingEnabled)<<1)|(int(input.fogEnabled)<<2)|(int(input.skyEnabled)<<3)|(int((input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.counts[unsigned(BlockType::Torch)])))<<4)|(int(input.interpolationEnabled)<<5);
+        sessionFrame.toggles=int(input.effectsEnabled)|(int(input.lightingEnabled)<<1)|(int(input.fogEnabled)<<2)|(int(input.skyEnabled)<<3)|(int((input.hotbar.item()==PaletteItem::Torch && (input.developer||inventory.count(survival::Item::Torch))))<<4)|(int(input.interpolationEnabled)<<5);
         sessionFrame.coverage=renderer.horizonCoverage.presented;sessionFrame.prepared=renderer.horizonCoverage.prepared;sessionFrame.fallback=renderer.horizonCoverage.fallback;
         sessionFrame.draws=counters.drawCalls;sessionFrame.triangles=submittedTriangles(counters);
         sessionFrame.lightReads=localLighting.sourceChunkReads-lightReadsBefore;sessionFrame.lightRebuilds=localLighting.rebuilds-lightRebuildsBefore;

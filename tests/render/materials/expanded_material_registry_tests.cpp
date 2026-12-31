@@ -61,9 +61,10 @@ int run(){
  assert(internal==8);
  assert(setBlock(oak,1,2,1,BlockType::Air));
  assert(highestSkyBlock(3,[&](int y){return queryBlock(oak,1,y,1);})==1);
- BlockInventory inventory;assert(collectBrokenBlock(inventory,BlockType::Stone));assert(inventory.counts[4]==1);
- assert(!craftOakPlanks(inventory));assert(collectBrokenBlock(inventory,BlockType::OakLog)&&craftOakPlanks(inventory));assert(inventory.counts[5]==4&&inventory.counts[6]==0);
- inventory.counts[6]=1;inventory.counts[5]=std::numeric_limits<std::uint32_t>::max();auto previous=inventory.counts;assert(!craftOakPlanks(inventory)&&inventory.counts==previous);
+ BlockInventory inventory;assert(collectBrokenBlock(inventory,BlockType::Stone));assert(inventory.count(survival::Item::Cobblestone)==1);
+ assert(!craftOakPlanks(inventory));assert(collectBrokenBlock(inventory,BlockType::OakLog)&&craftOakPlanks(inventory));assert(inventory.count(survival::Item::Planks)==4&&inventory.count(survival::Item::Log)==0);
+ for(unsigned n=0;n<inventory.capacity();++n)inventory.slots[n]=survival::fresh(survival::Item::Log,64);
+ auto previous=inventory;assert(!craftOakPlanks(inventory)&&inventory==previous);
  for(unsigned type=0;type<BlockTypeCount;++type){WorldSave save;save.edits={{{0,4,0},BlockType(type)}};auto bytes=encodeWorldSave(save);WorldSave out;assert(!bytes.empty()&&decodeWorldSave(bytes,out)&&out.edits[0].type==BlockType(type));}
  for(unsigned i=0;i<6;++i){auto kind=AnimatedTexture(i);assert(textureAnimationLayer(kind,0)==AnimationLayers[i][0]);assert(textureAnimationLayer(kind,1.0/AnimationFps[i])==AnimationLayers[i][1]);assert(textureAnimationLayer(kind,std::numeric_limits<double>::infinity())==AnimationLayers[i][0]);}
 return 0;
