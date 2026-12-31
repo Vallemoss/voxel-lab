@@ -3,16 +3,30 @@
 // See LICENSE for local-use permissions and redistribution restrictions.
 
 #pragma once
-#include "Stack.hpp"
+#include "Equipment.hpp"
 #include <algorithm>
 
 namespace survival {
 struct Inventory {
     static constexpr unsigned Base=24, Extra=8;
     std::array<Stack,Base+Extra> slots{};
-    unsigned capacity()const{return Base;}
+    std::array<Stack,unsigned(Slot::Count)> equipment{};
+    unsigned capacity()const{
+        return Base+(equipment[unsigned(Slot::Pack)].empty()?0:Extra);
+    }
+    // Swap with a storage slot. Removing a pack must leave every extension slot empty.
+    bool equip(unsigned index,Slot slot){
+        if(index>=capacity()||!accepts(slot,slots[index].item))return false;
+        auto next=*this;
+        std::swap(next.slots[index],next.equipment[unsigned(slot)]);
+        if(!next.valid())return false;
+        *this=next;
+        return true;
+    }
     bool operator==(const Inventory&)const=default;
     bool valid()const{
+        for(unsigned i=0;i<equipment.size();++i)
+            if(!equipment[i].valid()||!accepts(Slot(i),equipment[i].item))return false;
         for(unsigned i=0;i<slots.size();++i)
             if(!slots[i].valid()||(i>=capacity()&&!slots[i].empty()))return false;
         return true;
