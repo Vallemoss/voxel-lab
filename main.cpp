@@ -43,6 +43,7 @@
 #include "src/player/BlockInventory.hpp"
 #include "src/survival/Mining.hpp"
 #include "src/survival/Rewards.hpp"
+#include "src/survival/Construction.hpp"
 #include "src/render/vegetation/FeatureRenderer.hpp"
 #include "src/render/water/WaterEffectRenderer.hpp"
 #include "src/diagnostics/RenderBenchmark.hpp"
@@ -322,6 +323,7 @@ int main(int argc,char* argv[]) {
 #endif
     survival::ToolChoice tools;
     survival::Mining mining;
+    survival::GroundItems drops;
     bool tapMining=false;
     std::string notice;
     double noticeTime=0;
@@ -565,23 +567,24 @@ int main(int argc,char* argv[]) {
                 rewards=survival::harvestRewards(world,hit);
                 if(!input.developer&&!mining.matches(hit))input.editAction=EditAction::None;
             }
-            if(!input.developer){
-                if(input.editAction==EditAction::Place){
-                    if(!proposed.takeOne(shortcuts.item()))
-                        input.editAction=EditAction::None;
-                }else{
-                    if(!rewards.offer(proposed)){
-                        std::cout<<"Inventory full. Block preserved.\n";
-                        input.editAction=EditAction::None;
-                    }
-                }
+            if(!input.developer&&input.editAction==EditAction::Break&&!rewards.offer(proposed)){
+                notifyPlayer("Inventory full. Block preserved.");
+                input.editAction=EditAction::None;
             }
-            const EditResult edit=applyPlayerViewEdit(world,player,physics,input.interpolationEnabled,
-                input.editAction,direction,input.placementType);
+            const auto apply=[&](BlockType block){
+                return applyPlayerViewEdit(world,player,physics,input.interpolationEnabled,
+                    input.editAction,direction,block);
+            };
+            EditResult edit;
+            if(!input.developer&&input.editAction==EditAction::Place){
+                const auto hit=castBlockRay(world,view.eye,direction,BlockSelectionReach);
+                edit=survival::placeFromStorage(inventory,drops,shortcuts.item(),hit,apply);
+                if(edit.status==EditStatus::NoAction)notifyPlayer("No material in storage");
+            }else edit=apply(input.placementType);
             std::cout << formatEditResult(edit) << '\n';
             if(edit.status==EditStatus::Applied){
-                inventory=proposed;
                 if(!input.developer&&edit.action==EditAction::Break){
+                    inventory=proposed;
                     const auto wear=survival::useTool(inventory,mining.item,edit.before);
                     if(wear==survival::Wear::Broken)notifyPlayer("Tool broken");
                     if(wear==survival::Wear::Low)notifyPlayer("Tool almost broken - 5 uses or fewer");
