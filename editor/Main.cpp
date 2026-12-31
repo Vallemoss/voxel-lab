@@ -21,6 +21,7 @@ using namespace studio;
 namespace ui = ImGui;
 namespace {
 DragCheck dragCheck;
+bool waterCheck=false;
 bool pt = true;
 const char *tr(const char *en, const char *br) { return pt ? br : en; }
 const char* oreLabel(int i){
@@ -275,7 +276,7 @@ void diagnostics(Maps &maps, Snapshot p) {
         }
         ui::TreePop();
     }
-    static bool noise = false, hydro = false;
+    static bool noise = false, hydro = waterCheck;
     static int line = 64;
     ui::TextDisabled("%s", tr("SURFACE", "SUPERFÍCIE"));
     if (ui::RadioButton(tr("Height", "Altura"), !noise && !hydro))
@@ -311,7 +312,14 @@ void diagnostics(Maps &maps, Snapshot p) {
         if(missing)ui::TextWrapped("%s",tr("No match in this preview","Sem resultado nesta prévia"));
     }
     int row = line / p->step;
-    static bool recharge=false;
+    if(waterCheck && maps.source!=p){
+        const int i=p->nextSection(Preview::Feature::Aquifer,0,1);
+        if(i>=0){
+            line=i/p->side*p->step;
+            focus=i%p->side*p->step;
+        }
+    }
+    static bool recharge=waterCheck;
     if(hydro)ui::Checkbox(tr("Recharge index","Índice de recarga"),&recharge);
     maps.refresh(p, row, noise, hydro, hydro && recharge);
     if(hydro && recharge)ui::TextWrapped("%s",tr("Amber 0 / Cyan 255 / Dark: no source",
@@ -475,6 +483,11 @@ struct Session {
 int run(bool smoke, GLFWwindow *window, const char* fixture) {
     Recipe r;
     if(fixture && !load(fixture,r))return 10;
+    if(waterCheck){
+        r.schema=4;
+        r.x=-468;
+        r.z=-948;
+    }
     const auto autosave = "studio-projects/autosave.vls";
     const auto project = "studio-projects/biome.vls";
     bool blocked = !smoke && std::filesystem::exists(autosave) && !load(autosave, r);
@@ -625,6 +638,10 @@ int run(bool smoke, GLFWwindow *window, const char* fixture) {
 
             if (smoke && view.shown)
                 ++smokeFrames;
+            if(waterCheck && view.shown){
+                if(!maps.surface || !maps.cut || !maps.hydrology || !maps.recharge ||
+                   view.shown->nextSection(Preview::Feature::Aquifer,0,1)<0)return 11;
+            }
             if (smoke && view.shown && !playTested) {
                 if (!session.enter(view, nullptr) || !session.walk(view, nullptr) || !view.draw(480, 320))
                     return 7;
@@ -659,7 +676,7 @@ int run(bool smoke, GLFWwindow *window, const char* fixture) {
             std::vector<unsigned char> pixels(w * h * 3);
             glPixelStorei(GL_PACK_ALIGNMENT, 1);
             glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
-            std::ofstream f("studio-smoke.ppm", std::ios::binary);
+            std::ofstream f(waterCheck?"studio-water.ppm":"studio-smoke.ppm", std::ios::binary);
             f << "P6\n" << w << " " << h << "\n255\n";
             for (int y = h - 1; y >= 0; y--)
                 f.write(reinterpret_cast<char *>(pixels.data() + y * w * 3), w * 3);
@@ -674,7 +691,8 @@ int run(bool smoke, GLFWwindow *window, const char* fixture) {
 } // namespace
 int main(int argc, char **argv) {
     dragCheck.enabled = argc == 2 && std::string_view(argv[1]) == "--drag-check";
-    bool smoke = dragCheck.enabled || ((argc == 2 || argc == 3) && std::string_view(argv[1]) == "--smoke");
+    waterCheck=argc==2 && std::string_view(argv[1])=="--water-check";
+    bool smoke = waterCheck || dragCheck.enabled || ((argc == 2 || argc == 3) && std::string_view(argv[1]) == "--smoke");
     if (argc > 1 && !smoke)
         return 1;
     if (!glfwInit())

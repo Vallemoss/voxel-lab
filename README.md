@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.287](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Reduce water path search allocations.
+World milestone [3.288](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) - Verify drainage, preview fidelity and replay stability.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
@@ -46,7 +46,7 @@ Current performance/terrain milestone: **3.190**. Exact visibility and water now
 
 Voxel Lab World Studio is an opt-in development tool. The player build excludes it by default. The bilingual editor blends three named habitats with climate, octave, soil, river, lake, cave and vegetation controls. Drag sliders for live drafts and release to refine the terrain. Play uses permanent 2x flight with Space to ascend and Shift to descend.
 
-Save a recipe with Ctrl+S. Run `.\build\studio\voxel.exe --studio-recipe studio-projects/biome.vls` for a transient streamed world in the developer build. Select **Upgrade to coastal drainage (VLS 4)** for spring, waterfall and ore controls. At seed 1337 with zero bend, inspect the stepped fall at X -396, Z 18. Saved VLS 4 studies use the revised coastal and river sampler when regenerated. See the [test sites and Release flight survey](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio). VLS 3 recipes use oak logs and leaf blocks in both the full preview and the streamed world. Earlier recipes keep the original terrain rules and preview silhouettes.
+Save a recipe with Ctrl+S. Run `.\build\studio\voxel.exe --studio-recipe studio-projects/biome.vls` for a transient streamed world in the developer build. Select **Upgrade to coastal drainage (VLS 4)** for spring, waterfall, groundwater and ore controls. Under **Analysis > Water**, cycle through features, inspect recharge and focus the section on 64 layers around the selected column. The editor keeps thin water seams visible during slider drags at sampled locations. At seed 1337 with zero bend, inspect the stepped fall at X -396, Z 18. Saved VLS 4 studies use the revised coastal and river sampler when regenerated. See the [test sites and Release flight survey](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio). VLS 3 recipes use oak logs and leaf blocks in both the full preview and the streamed world. Earlier recipes keep the original terrain rules and preview silhouettes.
 
 ```powershell
 cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DVOXEL_BUILD_EDITOR=ON
@@ -154,6 +154,8 @@ The current block textures are reconstructed directly from the approved ImageGen
 Environment art is packaged as one padded atlas PNG per quality. [Texture atlas and tile continuity](https://github.com/Vallemoss/voxel-lab/wiki/Texture-Atlas) documents the layout, validation and paired measurements. Its 77 active layers are uploaded to a single 2D texture array. Matching tile edges reduce hard seams, and a visible chunk uses one indexed terrain draw. The central artwork is preserved. Periodic motifs remain visible because one tile per material still repeats.
 
 ## Water comparison
+
+With testing enabled, the water trace regression checks 240 simulation ticks in each of two mirrored channels. [Flight and water measurements](https://github.com/Vallemoss/voxel-lab/wiki/Water-and-World-Studio) cover both the camera route and moving water.
 
 Build the optional CPU probe with `cmake --build build/release --target water_comparison`. Run `.\build\release\water_comparison.exe` to compare the game and a finite slice over 240 steps. The player executable keeps its existing flow rules.
 

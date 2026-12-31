@@ -5,6 +5,7 @@
 #include "terrain/CoastalChart.hpp"
 #include "terrain/GeologyFields.hpp"
 #include <fstream>
+#include <iterator>
 #include "terrain/recipe/Sampler.hpp"
 #include <cassert>
 #include <cstring>
@@ -136,6 +137,16 @@ int main() {
     tuning.springs.rechargePercent=0;
     tuning.springs.seeps=tuning.springs.joints=tuning.springs.perched=false;
     assert(save("ground.vls",tuning)&&load("ground.vls",restored)&&restored==tuning);
+    // Missing optional records use the basin defaults. Malformed records must
+    // leave the previous document untouched.
+    std::ifstream saved("ground.vls");
+    std::string text((std::istreambuf_iterator<char>(saved)),{});
+    const auto offset=text.find("AQUIFER1");
+    assert(offset!=std::string::npos);
+    std::ofstream("legacy-water.vls")<<text.substr(0,offset);
+    assert(load("legacy-water.vls",restored)&&restored==watershed);
+    std::ofstream("broken-water.vls")<<text.substr(0,offset)<<"AQUIFER1 201 1 1 1\n";
+    assert(!load("broken-water.vls",restored)&&restored==watershed);
     int differences=0;
     for(int z=-969;z<=-940;++z)for(int x=-480;x<=-456;++x){
         auto a=column(watershed,x,z), b=column(tuning,x,z);

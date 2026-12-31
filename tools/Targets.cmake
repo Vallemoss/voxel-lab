@@ -9,6 +9,11 @@ target_compile_options(water_comparison PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(water_lab EXCLUDE_FROM_ALL tools/probes/water_lab.cpp)
 target_link_libraries(water_lab PRIVATE voxel_world)
+if(BUILD_TESTING)
+    set_target_properties(water_lab PROPERTIES EXCLUDE_FROM_ALL FALSE)
+    add_test(NAME regression.water_trace COMMAND water_lab)
+    set_tests_properties(regression.water_trace PROPERTIES LABELS "regression;world")
+endif()
 
 add_executable(spring_audit EXCLUDE_FROM_ALL tools/probes/spring_audit.cpp)
 target_link_libraries(spring_audit PRIVATE voxel_terrain)
