@@ -36,6 +36,9 @@ Snapshot generate(const Recipe &r, bool draft, const std::function<bool()> &canc
                 const int stride = draft ? 8 : 1;
                 for (int y = c.oak.trunk ? std::max(c.water,c.oak.root+c.oak.trunk+2) : c.water; y >= -256;) {
                     int run = y >= c.height - sampler.roof ? 1 : stride;
+                    // Never smear the roof, seam or its floor across a draft run.
+                    if (c.aquiferTop!=-300 && y>=c.aquiferBottom-2 && y-run+1<=c.aquiferTop+2)
+                        run=1;
                     auto t = cell(sampler, c, wx, y, wz);
                     for (int dy = 0; dy < run && y - dy >= -256; dy++)
                         out->blocks[x + n * (z + n * (y - dy + 256))] =

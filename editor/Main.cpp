@@ -353,7 +353,13 @@ void diagnostics(Maps &maps, Snapshot p) {
     ui::TextDisabled("%s", tr("GEOLOGICAL SECTION", "CORTE GEOLÓGICO"));
     ui::SetNextItemWidth(-1);
     ui::SliderInt("##row", &line, 0, 127, "Z +%d", ImGuiSliderFlags_AlwaysClamp);
-    ui::Text("Z %d    /    Y +256 .. -256", p->recipe.z - 64 + row * p->step);
+    static bool detail=true;
+    if(hydro)ui::Checkbox(tr("Focus 64 layers","Focar 64 camadas"),&detail);
+    const auto& selected=p->columns[focus/p->step+row*p->side];
+    const int depth=selected.aquiferTop!=-300 ? selected.aquiferTop : selected.water;
+    const int levels=hydro && detail ? 64 : 513;
+    const int start=std::clamp(256-depth-levels/2,0,513-levels);
+    ui::Text("Z %d   Y %d .. %d",p->recipe.z-64+row*p->step,256-start,257-start-levels);
     float h = std::clamp(ui::GetContentRegionAvail().y - 65, 115.f, 425.f);
     if(hydro){
         const auto& c=p->columns[focus/p->step+row*p->side];
@@ -361,11 +367,11 @@ void diagnostics(Maps &maps, Snapshot p) {
                  c.aquiferTop!=-300?c.aquiferTop:c.water);
     }
     const auto corner=ui::GetCursorScreenPos();
-    ui::Image(ImTextureID(maps.cut), {w, h});
+    ui::Image(ImTextureID(maps.cut), {w, h}, {0,start/513.f}, {1,(start+levels)/513.f});
     if(hydro)ui::GetWindowDrawList()->AddLine({corner.x+marker,corner.y},
         {corner.x+marker,corner.y+h},IM_COL32(255,235,174,170));
     if (ui::IsItemHovered()) {
-        int y = 256 - std::clamp(int((ui::GetMousePos().y - ui::GetItemRectMin().y) * 513 / h), 0, 512);
+        int y = 256 - start - std::clamp(int((ui::GetMousePos().y - ui::GetItemRectMin().y) * levels / h), 0, levels-1);
         int x=std::clamp(int((ui::GetMousePos().x-ui::GetItemRectMin().x)*p->side/w),0,p->side-1);
         const char* label=tr("Above ground","Acima do terreno");
         switch(p->section(x,y,row)){

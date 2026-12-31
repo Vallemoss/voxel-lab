@@ -112,6 +112,24 @@ int main() {
         foundSeam=true;
     }
     assert(foundSeam);
+    // A groundwater band can be thinner than the draft vertical stride.
+    auto aquifer=watershed;
+    aquifer.x=-468;
+    aquifer.z=-948;
+    auto draftAquifer=generate(aquifer,true);
+    assert(draftAquifer);
+    int covered=0, wrong=0;
+    for(int i=0;i<draftAquifer->side*draftAquifer->side;++i){
+        const auto& col=draftAquifer->columns[i];
+        if(col.aquiferTop==-300)continue;
+        ++covered;
+        int x=i%draftAquifer->side,z=i/draftAquifer->side;
+        for(int y=col.aquiferBottom-2;y<=col.aquiferTop+2;++y){
+            auto expected=cell(aquifer,col,aquifer.x-64+x*4,y,aquifer.z-64+z*4);
+            wrong+=draftAquifer->at(x,y,z)!=expected;
+        }
+    }
+    assert(covered && !wrong);
     auto tuning=watershed;
     tuning.springs.rechargePercent=201;
     assert(!valid(tuning));
