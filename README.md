@@ -4,7 +4,7 @@ A C++ voxel-game study project with an original renderer, developed through test
 
 ## Current state
 
-World milestone [3.293](https://github.com/Vallemoss/voxel-lab/wiki/Exact-Terrain-Performance) - Schedule exact terrain work across CPU cores.
+World milestone [3.294](https://github.com/Vallemoss/voxel-lab/wiki/Exact-Terrain-Performance) - Pack exact quads by render pass.
 
 The game and renderer use C++20, OpenGL 3.3 Core, GLFW, GLAD and GLM.
 
