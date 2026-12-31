@@ -10,6 +10,31 @@
 #include <iostream>
 
 namespace {
+// Preserve representative patches across generator revisions, independent of load order.
+std::uint64_t terrainSignature(TerrainProfile profile,int x,int z){
+    const auto settings=terrainPreset(profile,1337);
+    std::uint64_t hash=14695981039346656037ull;
+    for(int dz=-32;dz<=32;++dz)for(int dx=-32;dx<=32;++dx){
+        const auto f=sampleGeologyFields(settings,x+dx,z+dz);
+        for(int value:{f.height,geologyWaterHeight(f,f.height),f.fallKind,f.fallBase,
+                       f.aquiferBottom,f.aquiferTop,f.sealY,f.bar,int(f.springVent),int(f.lake)})
+            hash=(hash^std::uint32_t(value))*1099511628211ull;
+    }
+    return hash;
+}
+
+int frozenWater(){
+    static_assert(unsigned(TerrainProfile::GeologyV9)==22);
+    const auto v8=TerrainProfile::GeologyV8, v9=TerrainProfile::GeologyV9;
+    assert(terrainSignature(v8,527,-289)==18134281043897522356ull);
+    assert(terrainSignature(v9,527,-289)==1419006898811175135ull);
+    assert(terrainSignature(v8,-396,18)==8590823362518266121ull);
+    assert(terrainSignature(v9,-396,18)==13064224436308628785ull);
+    assert(terrainSignature(v8,-468,-946)==214940060261913992ull);
+    assert(terrainSignature(v9,-468,-946)==4336918587227978397ull);
+    return 0;
+}
+const bool frozen=test_harness::add("watershed_profile_signatures",frozenWater);
 void checkBanks(unsigned seed,int centerX,int centerZ,int bottom=0){
     World world;
     const auto settings=terrainPreset(TerrainProfile::GeologyV9,seed);
